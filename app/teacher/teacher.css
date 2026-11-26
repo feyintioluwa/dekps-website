@@ -1,65 +1,393 @@
-.tch,.tch *,.tch *::before,.tch *::after{box-sizing:border-box}
-.tch{
-  --navy:#071f3d;--navy2:#0c315d;--blue:#1e5c98;--gold:#d4ad58;--ink:#18212f;--muted:#667085;--line:#dfe4ea;--bg:#f4f6f9;--red:#9e1824;
-  min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Poppins",Arial,Helvetica,sans-serif;line-height:1.5
-}
-.tch h1,.tch h2,.tch p{margin:0}
-.tch-header{background:linear-gradient(135deg,var(--navy),var(--navy2));border-bottom:4px solid var(--gold);color:#fff}
-.tch-header-in{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.tch-brand{display:flex;align-items:center;gap:12px}
-.tch-brand img {width:46px;height:46px;object-fit:contain;background:transparent;border-radius:0;padding:0}
-.tch-brand strong{display:block;font-size:.9rem;letter-spacing:.03em}
-.tch-brand small{color:var(--gold);font-weight:700;letter-spacing:.12em;font-size:.72rem}
-.tch-me{display:flex;align-items:center;gap:12px}
-.tch-me span{text-align:right;line-height:1.25}
-.tch-me b{display:block;font-size:.9rem}
-.tch-me small{color:#c9d6e6;font-size:.75rem}
-.tch-main{max-width:1100px;margin:0 auto;padding:28px 20px 48px}
-.tch-main h1{color:var(--navy);font-size:1.5rem;font-weight:800;margin-bottom:4px}
-.tch-center{text-align:center;padding:40px 0}
-.tch-narrow{max-width:440px;margin:20px auto 0}
-.tch-card{background:#fff;border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:14px;padding:24px;box-shadow:0 8px 24px rgba(7,31,61,.07)}
-.tch-card h2{color:var(--navy);font-size:1.15rem;font-weight:700}
-.tch-muted{color:var(--muted);font-size:.9rem}
-.tch-error{min-height:22px;margin:8px 0;color:var(--red);font-weight:600;font-size:.85rem}
-.tch label{display:block;margin:16px 0 6px;font-size:.85rem;font-weight:700;color:#344054}
-.tch input{width:100%;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:8px;font:inherit;outline:none;background:#fff}
-.tch input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(30,92,152,.12)}
-.tch-pw{display:flex;gap:8px;align-items:center}
-.tch-btn{min-height:46px;padding:0 22px;border:0;border-radius:8px;background:var(--navy);color:#fff;font:inherit;font-weight:700;cursor:pointer}
-.tch-btn:hover:not(:disabled){background:var(--navy2)}
-.tch-btn:disabled{opacity:.55;cursor:not-allowed}
-.tch-card form .tch-btn{width:100%}
-.tch-light{background:rgba(255,255,255,.14);min-height:38px;padding:0 16px}
-.tch-link{background:none;border:0;color:var(--blue);font:inherit;font-weight:600;font-size:.88rem;cursor:pointer;padding:8px}
-.tch-back{padding-left:0;margin-bottom:6px}
-.tch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;margin-top:18px}
-.tch-grid .tch-card{display:flex;flex-direction:column;gap:10px}
-.tch-class-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.tch-badge{background:#e7f6ee;color:#138a57;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:50px}
-.tch-chips{display:flex;flex-wrap:wrap;gap:6px}
-.tch-chip{background:#edf3fa;color:var(--blue);font-size:.78rem;font-weight:600;padding:3px 10px;border-radius:50px}
-.tch-grid .tch-btn{margin-top:auto}
-.tch-empty{text-align:center;padding:40px 20px;margin-top:18px}
-.tch-search{margin:16px 0 !important}
-.tch-table-wrap{overflow-x:auto}
-.tch-table{width:100%;border-collapse:collapse;font-size:.92rem}
-.tch-table th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:10px 12px;border-bottom:2px solid var(--line)}
-.tch-table td{padding:11px 12px;border-bottom:1px solid var(--line)}
-.tch-assign-card{text-decoration:none;color:inherit;cursor:pointer}
-.tch-assign-card:hover{border-color:var(--blue)}
-@media (max-width:560px){
-  .tch-header-in{padding:10px 14px}
-  .tch-brand strong{font-size:.72rem}
-  .tch-brand div{display:none}
-  .tch-me span{display:none}
-  .tch-me a.tch-light{display:none}
-  .tch-back-link{display:none}
-  .tch-card{padding:18px}
+
+.tch,
+.tch *,
+.tch *::before,
+.tch *::after {
+  box-sizing: border-box;
 }
 
+.tch {
+  --navy: #071f3d;
+  --navy2: #0c315d;
+  --blue: #1e5c98;
+  --gold: #d4ad58;
+  --ink: #18212f;
+  --muted: #667085;
+  --line: #dfe4ea;
+  --bg: #f4f6f9;
+  --red: #9e1824;
 
-/* DKPS — Student names typography refinement */
+  min-height: 100vh;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Poppins", Arial, Helvetica, sans-serif;
+  line-height: 1.5;
+}
+
+.tch h1,
+.tch h2,
+.tch p {
+  margin: 0;
+}
+
+/* ---------- Header ---------- */
+
+.tch-header {
+  background: linear-gradient(
+    135deg,
+    var(--navy),
+    var(--navy2)
+  );
+  border-bottom: 4px solid var(--gold);
+  color: #fff;
+}
+
+.tch-header-in {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tch-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tch-brand img {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  object-fit: contain;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+}
+
+.tch-brand strong {
+  display: block;
+  font-size: .9rem;
+  letter-spacing: .03em;
+}
+
+.tch-brand small {
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: .12em;
+  font-size: .72rem;
+}
+
+.tch-me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tch-me span {
+  text-align: right;
+  line-height: 1.25;
+}
+
+.tch-me b {
+  display: block;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+.tch-me small {
+  color: #c9d6e6;
+  font-size: .75rem;
+}
+
+/* ---------- Main layout ---------- */
+
+.tch-main {
+  max-width: 1100px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+}
+
+.tch-main h1 {
+  color: var(--navy);
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.tch-center {
+  text-align: center;
+  padding: 40px 0;
+}
+
+.tch-narrow {
+  max-width: 440px;
+  min-width: 0;
+  margin: 20px auto 0;
+}
+
+/* ---------- Cards ---------- */
+
+.tch-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 8px 24px rgba(7, 31, 61, .07);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tch-card h2 {
+  color: var(--navy);
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tch-muted {
+  color: var(--muted);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+.tch-error {
+  min-height: 22px;
+  margin: 8px 0;
+  color: var(--red);
+  font-weight: 600;
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Form controls ---------- */
+
+.tch label {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: .85rem;
+  font-weight: 700;
+  color: #344054;
+}
+
+.tch input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  outline: none;
+  background: #fff;
+}
+
+.tch input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(30, 92, 152, .12);
+}
+
+.tch-pw {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tch-pw input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tch-pw button {
+  flex-shrink: 0;
+}
+
+/* ---------- Buttons ---------- */
+
+.tch-btn {
+  min-height: 46px;
+  max-width: 100%;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--navy);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tch-btn:hover:not(:disabled) {
+  background: var(--navy2);
+}
+
+.tch-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.tch-btn:focus-visible,
+.tch-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.tch-card form .tch-btn {
+  width: 100%;
+}
+
+.tch-light {
+  background: rgba(255, 255, 255, .14);
+  min-height: 38px;
+  padding: 0 16px;
+}
+
+.tch-link {
+  background: none;
+  border: 0;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 600;
+  font-size: .88rem;
+  cursor: pointer;
+  padding: 8px;
+}
+
+.tch-back {
+  padding-left: 0;
+  margin-bottom: 6px;
+}
+
+/* ---------- Class grid ---------- */
+
+.tch-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  gap: 18px;
+  margin-top: 18px;
+  min-width: 0;
+}
+
+.tch-grid .tch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tch-class-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tch-badge {
+  background: #e7f6ee;
+  color: #138a57;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 50px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tch-chip {
+  background: #edf3fa;
+  color: var(--blue);
+  font-size: .78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 50px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tch-grid .tch-btn {
+  margin-top: auto;
+}
+
+.tch-empty {
+  text-align: center;
+  padding: 40px 20px;
+  margin-top: 18px;
+}
+
+.tch-search {
+  margin: 16px 0 !important;
+}
+
+/* ---------- Tables ---------- */
+
+.tch-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .92rem;
+}
+
+.tch-table th {
+  text-align: left;
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+  padding: 10px 12px;
+  border-bottom: 2px solid var(--line);
+}
+
+.tch-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- Assignment cards ---------- */
+
+.tch-assign-card {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tch-assign-card:hover {
+  border-color: var(--blue);
+}
+
+/* ---------- Student names typography ---------- */
 
 .tch-table tbody td:nth-child(2) {
   font-family: inherit;
@@ -79,17 +407,7 @@
   vertical-align: middle;
 }
 
-@media (max-width: 600px) {
-  .tch-table tbody td:nth-child(2) {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0;
-    line-height: 1.45;
-  }
-}
-
-
-/* DKPS — Student Login ID typography */
+/* ---------- Student Login ID typography ---------- */
 
 .tch-table tbody td:nth-child(3) {
   font-family: inherit;
@@ -102,11 +420,150 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Mobile */
+/* ==========================================================
+   TABLET
+   ========================================================== */
+
+@media (max-width: 768px) {
+  .tch-main {
+    padding-inline: 16px;
+  }
+
+  .tch-grid {
+    gap: 14px;
+  }
+
+  .tch-card {
+    padding: 20px;
+  }
+
+  .tch input:not([type]),
+  .tch input[type="text"],
+  .tch input[type="email"],
+  .tch input[type="password"],
+  .tch input[type="search"],
+  .tch input[type="tel"],
+  .tch input[type="url"] {
+    font-size: 16px;
+  }
+}
+
+/* ---------- Mobile table typography ---------- */
+
 @media (max-width: 600px) {
+  .tch-table tbody td:nth-child(2) {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.45;
+  }
+
   .tch-table tbody td:nth-child(3) {
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.1px;
+  }
+}
+
+/* ==========================================================
+   MOBILE
+   ========================================================== */
+
+@media (max-width: 560px) {
+  .tch-header-in {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .tch-brand strong {
+    font-size: .72rem;
+  }
+
+  .tch-brand div {
+    display: none;
+  }
+
+  .tch-me span {
+    display: none;
+  }
+
+  .tch-me a.tch-light {
+    display: none;
+  }
+
+  .tch-back-link {
+    display: none;
+  }
+
+  .tch-main {
+    padding-inline: 14px;
+  }
+
+  .tch-main h1 {
+    font-size: 1.3rem;
+  }
+
+  .tch-card {
+    padding: 18px;
+    border-radius: 12px;
+  }
+
+  .tch-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .tch-card h2 {
+    font-size: 1.05rem;
+  }
+
+  .tch-pw .tch-link {
+    min-height: 44px;
+  }
+
+  .tch-empty {
+    padding: 30px 14px;
+  }
+}
+
+/* ---------- Small phones ---------- */
+
+@media (max-width: 360px) {
+  .tch-main {
+    padding-inline: 10px;
+  }
+
+  .tch-header-in {
+    padding-inline: 10px;
+  }
+
+  .tch-card {
+    padding: 14px;
+  }
+
+  .tch-main h1 {
+    font-size: 1.2rem;
+  }
+
+  .tch-btn {
+    padding-inline: 14px;
+  }
+
+  .tch-pw {
+    gap: 6px;
+  }
+
+  .tch input {
+    padding-inline: 10px;
+  }
+}
+
+/* ---------- Touchscreen behaviour ---------- */
+
+@media (hover: none) and (pointer: coarse) {
+  .tch-btn,
+  .tch-link {
+    touch-action: manipulation;
   }
 }

@@ -1,9 +1,33 @@
+
+/* ==========================================================
+   DKPS GLOBAL STYLES
+   Draft 1 — Stage 3.1A
+   Mobile-first responsive foundation
+   ========================================================== */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
+  min-width: 0;
 }
+
+/* Responsive media */
+
+img,
+video {
+  max-width: 100%;
+}
+
+/* Shared Home button */
+
 .home-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 8px 18px;
   border-radius: 999px;
@@ -15,14 +39,21 @@ body {
   font-weight: 600;
   text-decoration: none;
   transition: background 0.15s;
+  box-sizing: border-box;
+  max-width: 100%;
 }
+
 .home-btn:hover {
   background: #e4bd68;
 }
+
 .home-btn:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* Shared form controls */
+
 input,
 select,
 textarea,
@@ -30,4 +61,57 @@ button {
   box-sizing: border-box;
   max-width: 100%;
   font-family: inherit;
+}
+
+/* ==========================================================
+   MOBILE AND TABLET
+   ========================================================== */
+
+@media (max-width: 768px) {
+  .home-btn {
+    min-height: 44px;
+  }
+
+  /*
+   * Prevent automatic zoom when focusing text fields
+   * on mobile browsers, particularly iOS Safari.
+   *
+   * Compact score-entry fields and other specialized
+   * controls retain their existing page-specific styles.
+   */
+
+  :where(
+    input:not([type]),
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="search"],
+    input[type="tel"],
+    input[type="url"],
+    select,
+    textarea
+  ) {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================
+   TOUCHSCREEN INTERACTION
+   ========================================================== */
+
+@media (hover: none) and (pointer: coarse) {
+  .home-btn {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
+
+/* ==========================================================
+   ACCESSIBILITY
+   ========================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .home-btn {
+    transition: none;
+  }
 }

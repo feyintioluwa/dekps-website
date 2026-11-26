@@ -1,37 +1,472 @@
-/* Shared admin page styling (used inside the admin shell) */
-.adm,.adm *,.stat-grid *,.tile-grid *{box-sizing:border-box}
-.adm{background:#fff;border:1px solid #dfe4ea;border-radius:14px;padding:26px;box-shadow:0 10px 30px rgba(7,31,61,.06);font-family:Poppins,Arial,sans-serif;color:#18212f;max-width:100%;min-width:0;overflow-x:auto}
-.adm h1{font-size:1.25rem;color:#071f3d;margin:0 0 6px}
-.adm h2{font-size:1.02rem;color:#071f3d;margin:26px 0 12px;padding-left:12px;border-left:4px solid #d4ad58}
-.adm h3{font-size:.95rem;color:#071f3d;margin:18px 0 8px}
-.adm p{color:#687385;font-size:.9rem}
-.adm input,.adm select,.adm textarea{width:100%;max-width:100%;padding:11px 13px;border:1px solid #cfd6df;border-radius:8px;margin-bottom:12px;font:inherit;font-size:.92rem;background:#fff;color:#18212f}
-.adm input:focus,.adm select:focus,.adm textarea:focus{outline:none;border-color:#1e5c98;box-shadow:0 0 0 3px rgba(30,92,152,.12)}
-.adm input[type=checkbox]{width:auto;margin:0 8px 0 0}
-.adm button{background:#071f3d;color:#fff;border:0;padding:11px 20px;border-radius:8px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;margin-bottom:8px;transition:background .15s;max-width:100%;white-space:normal}
-.adm button:hover:not(:disabled){background:#0c315d}
-.adm button:disabled{opacity:.45;cursor:not-allowed}
-.adm-row{display:flex;gap:10px;flex-wrap:wrap}
-.adm-row>input,.adm-row>select{flex:1;min-width:150px;margin-bottom:12px}
-.adm-row>div{flex:1;min-width:150px}
-.adm-msg{background:#fdf0f1;border:1px solid #f2c7cb;color:#9e1824;padding:11px 14px;border-radius:8px;font-weight:600;font-size:.9rem;margin:12px 0}
-.adm label{display:block;padding:7px 10px;border-radius:6px;font-size:.92rem}
-.adm label:hover{background:#f4f6f9}
-.adm table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem}
-.adm th{background:#071f3d;color:#fff;text-align:left;padding:10px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
-.adm td{padding:10px;border-bottom:1px solid #e8ebef}
-.adm tbody tr:nth-child(even){background:#fafbfc}
-.adm-sheet{margin-top:24px;border-top:2px dashed #cfd6df;padding-top:8px}
-/* dashboard */
-.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:8px}
-.stat{background:#fff;border:1px solid #dfe4ea;border-radius:12px;padding:18px;border-top:4px solid #d4ad58;box-shadow:0 8px 24px rgba(7,31,61,.05);min-width:0}
-.stat strong{display:block;font-size:1.9rem;color:#071f3d;line-height:1.1}
-.stat span{color:#687385;font-size:.82rem}
-.sec-title{color:#071f3d;font-size:1.05rem;margin:26px 0 12px;font-family:Poppins,Arial,sans-serif}
-.tile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
-.tile{display:block;background:#fff;border:1px solid #dfe4ea;border-radius:12px;padding:20px;text-decoration:none;color:#18212f;transition:.15s;box-shadow:0 8px 24px rgba(7,31,61,.05);font-family:Poppins,Arial,sans-serif;min-width:0}
-.tile:hover{transform:translateY(-2px);border-color:#d4ad58}
-.tile-ic{width:44px;height:44px;border-radius:10px;background:#edf3fa;display:grid;place-items:center;font-size:1.3rem;margin-bottom:10px}
-.tile b{color:#071f3d}
-.tile p{color:#687385;font-size:.85rem;margin-top:4px}
-@media print{.adm-noprint{display:none!important}.adm{border:0;box-shadow:none;padding:0}}
+
+/* ==========================================================
+   DKPS SHARED ADMIN PAGE STYLING
+   Draft 1 — Stage 3.1B
+   Responsive forms and containers
+   ========================================================== */
+
+.adm,
+.adm *,
+.stat-grid *,
+.tile-grid * {
+  box-sizing: border-box;
+}
+
+/* ---------- Shared admin container ---------- */
+
+.adm {
+  background: #fff;
+  border: 1px solid #dfe4ea;
+  border-radius: 14px;
+  padding: 26px;
+  box-shadow: 0 10px 30px rgba(7, 31, 61, .06);
+  font-family: Poppins, Arial, sans-serif;
+  color: #18212f;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.adm h1 {
+  font-size: 1.25rem;
+  color: #071f3d;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.adm h2 {
+  font-size: 1.02rem;
+  color: #071f3d;
+  margin: 26px 0 12px;
+  padding-left: 12px;
+  border-left: 4px solid #d4ad58;
+  overflow-wrap: anywhere;
+}
+
+.adm h3 {
+  font-size: .95rem;
+  color: #071f3d;
+  margin: 18px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.adm p {
+  color: #687385;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Form controls ---------- */
+
+.adm input,
+.adm select,
+.adm textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid #cfd6df;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font: inherit;
+  font-size: .92rem;
+  background: #fff;
+  color: #18212f;
+}
+
+.adm input:focus,
+.adm select:focus,
+.adm textarea:focus {
+  outline: none;
+  border-color: #1e5c98;
+  box-shadow: 0 0 0 3px rgba(30, 92, 152, .12);
+}
+
+.adm input[type=checkbox] {
+  width: auto;
+  margin: 0 8px 0 0;
+}
+
+/* ---------- Buttons ---------- */
+
+.adm button {
+  background: #071f3d;
+  color: #fff;
+  border: 0;
+  padding: 11px 20px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-bottom: 8px;
+  transition: background .15s;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.adm button:hover:not(:disabled) {
+  background: #0c315d;
+}
+
+.adm button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.adm button:focus-visible {
+  outline: 2px solid #1e5c98;
+  outline-offset: 3px;
+}
+
+/* ---------- Responsive form rows ---------- */
+
+.adm-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.adm-row > input,
+.adm-row > select {
+  flex: 1;
+  min-width: min(150px, 100%);
+  margin-bottom: 12px;
+}
+
+.adm-row > div {
+  flex: 1;
+  min-width: min(150px, 100%);
+  max-width: 100%;
+}
+
+/* ---------- Messages and labels ---------- */
+
+.adm-msg {
+  background: #fdf0f1;
+  border: 1px solid #f2c7cb;
+  color: #9e1824;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: .9rem;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.adm label {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: .92rem;
+  overflow-wrap: anywhere;
+}
+
+.adm label:hover {
+  background: #f4f6f9;
+}
+
+/* ---------- Tables ---------- */
+
+.adm table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  font-size: .9rem;
+}
+
+.adm th {
+  background: #071f3d;
+  color: #fff;
+  text-align: left;
+  padding: 10px;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.adm td {
+  padding: 10px;
+  border-bottom: 1px solid #e8ebef;
+}
+
+.adm tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.adm-sheet {
+  margin-top: 24px;
+  border-top: 2px dashed #cfd6df;
+  padding-top: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ---------- Dashboard statistics ---------- */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.stat {
+  background: #fff;
+  border: 1px solid #dfe4ea;
+  border-radius: 12px;
+  padding: 18px;
+  border-top: 4px solid #d4ad58;
+  box-shadow: 0 8px 24px rgba(7, 31, 61, .05);
+  min-width: 0;
+}
+
+.stat strong {
+  display: block;
+  font-size: 1.9rem;
+  color: #071f3d;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.stat span {
+  color: #687385;
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+
+.sec-title {
+  color: #071f3d;
+  font-size: 1.05rem;
+  margin: 26px 0 12px;
+  font-family: Poppins, Arial, sans-serif;
+}
+
+/* ---------- Dashboard tiles ---------- */
+
+.tile-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.tile {
+  display: block;
+  background: #fff;
+  border: 1px solid #dfe4ea;
+  border-radius: 12px;
+  padding: 20px;
+  text-decoration: none;
+  color: #18212f;
+  transition: .15s;
+  box-shadow: 0 8px 24px rgba(7, 31, 61, .05);
+  font-family: Poppins, Arial, sans-serif;
+  min-width: 0;
+}
+
+.tile:hover {
+  transform: translateY(-2px);
+  border-color: #d4ad58;
+}
+
+.tile-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #edf3fa;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  margin-bottom: 10px;
+}
+
+.tile b {
+  color: #071f3d;
+  overflow-wrap: anywhere;
+}
+
+.tile p {
+  color: #687385;
+  font-size: .85rem;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================
+   TABLET
+   ========================================================== */
+
+@media screen and (max-width: 768px) {
+  .adm {
+    padding: 18px;
+    border-radius: 12px;
+  }
+
+  .adm input:not([type]),
+  .adm input[type="text"],
+  .adm input[type="email"],
+  .adm input[type="password"],
+  .adm input[type="search"],
+  .adm input[type="tel"],
+  .adm input[type="url"],
+  .adm select,
+  .adm textarea {
+    font-size: 16px;
+  }
+
+  .adm h2 {
+    margin-top: 22px;
+  }
+
+  .stat-grid,
+  .tile-grid {
+    gap: 12px;
+  }
+
+  .stat {
+    padding: 16px;
+  }
+
+  .tile {
+    padding: 16px;
+  }
+}
+
+/* ==========================================================
+   MOBILE
+   ========================================================== */
+
+@media screen and (max-width: 480px) {
+  .adm {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .adm h1 {
+    font-size: 1.15rem;
+  }
+
+  .adm h2 {
+    font-size: 1rem;
+    margin-top: 20px;
+    padding-left: 10px;
+  }
+
+  .adm-row {
+    gap: 8px;
+  }
+
+  .adm-row > input:not([type=checkbox]):not([type=radio]),
+  .adm-row > select,
+  .adm-row > div {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .adm-row > button {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+
+  .adm input:not([type=checkbox]):not([type=radio]),
+  .adm select {
+    min-height: 44px;
+  }
+
+  .adm-msg {
+    padding: 10px 12px;
+    font-size: .85rem;
+  }
+
+  .adm-sheet {
+    margin-top: 18px;
+  }
+
+  .stat-grid {
+    gap: 10px;
+  }
+
+  .stat {
+    padding: 14px;
+  }
+
+  .stat strong {
+    font-size: 1.6rem;
+  }
+
+  .tile-grid {
+    gap: 10px;
+  }
+
+  .tile {
+    padding: 14px;
+  }
+}
+
+/* ---------- Small mobile screens ---------- */
+
+@media screen and (max-width: 360px) {
+  .adm {
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  .adm h1 {
+    font-size: 1.05rem;
+  }
+
+  .adm label {
+    padding: 6px;
+  }
+
+  .stat,
+  .tile {
+    padding: 12px;
+  }
+}
+
+/* ---------- Touchscreen behaviour ---------- */
+
+@media (hover: none) and (pointer: coarse) {
+  .adm button {
+    touch-action: manipulation;
+  }
+
+  .tile:hover {
+    transform: none;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .adm button,
+  .tile {
+    transition: none;
+  }
+
+  .tile:hover {
+    transform: none;
+  }
+}
+
+/* ---------- Printing ---------- */
+
+@media print {
+  .adm-noprint {
+    display: none !important;
+  }
+
+  .adm {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+}
