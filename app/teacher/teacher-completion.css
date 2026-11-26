@@ -1,6 +1,18 @@
 
+/* ==========================================================
+   DKPS TEACHER SCORE ENTRY PROGRESS
+   Mobile-first circular progress indicators
+   ========================================================== */
+
 .tch-completion {
-  margin: 24px 0;
+  --completion-navy: #071f3d;
+  --completion-muted: #64748b;
+  --completion-blue: #2563eb;
+  --completion-green: #16a34a;
+  --completion-grey: #94a3b8;
+  --completion-border: #e2e8f0;
+
+  margin: 20px 0;
   min-width: 0;
 }
 
@@ -9,47 +21,51 @@
   box-sizing: border-box;
 }
 
+/* ---------- Section heading ---------- */
+
 .tch-completion-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .tch-completion-header h2 {
   margin: 0 0 6px;
-  color: #071f3d;
-  font-size: 1.25rem;
+  color: var(--completion-navy);
+  font-size: 1.13rem;
   font-weight: 750;
 }
 
 .tch-completion-header p {
   margin: 0;
-  color: #64748b;
-  font-size: 0.9rem;
+  color: var(--completion-muted);
+  font-size: .82rem;
   line-height: 1.5;
 }
 
 .tch-completion-summary {
-  padding: 8px 12px;
+  padding: 7px 11px;
   border-radius: 999px;
   background: #eef4ff;
   color: #174ea6;
-  font-size: 0.8rem;
+  font-size: .73rem;
   font-weight: 700;
   white-space: nowrap;
 }
 
-/* Compact overall progress */
+/* ==========================================================
+   OVERALL COMPLETION
+   ========================================================== */
 
 .tch-completion-overview {
-  padding: 20px;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid var(--completion-border);
+  border-radius: 14px;
   background: #fff;
-  box-shadow: 0 3px 12px rgba(7, 31, 61, 0.04);
+  box-shadow: 0 3px 12px rgba(7, 31, 61, .04);
 }
 
 .tch-completion-overview-top {
@@ -57,7 +73,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px;
 }
 
 .tch-completion-overview-top > div:first-child {
@@ -67,14 +83,14 @@
 }
 
 .tch-completion-eyebrow {
-  color: #64748b;
-  font-size: 0.78rem;
+  color: var(--completion-muted);
+  font-size: .75rem;
   font-weight: 600;
 }
 
 .tch-completion-overall-value {
-  color: #071f3d;
-  font-size: 1.65rem;
+  color: var(--completion-navy);
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.2;
 }
@@ -82,19 +98,19 @@
 .tch-completion-overview-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  color: #64748b;
-  font-size: 0.8rem;
+  gap: 10px;
+  color: var(--completion-muted);
+  font-size: .76rem;
 }
 
 .tch-completion-overview-counts strong {
-  color: #071f3d;
+  color: var(--completion-navy);
   font-weight: 800;
 }
 
 .tch-completion-overall-track {
-  height: 9px;
-  margin-top: 16px;
+  height: 8px;
+  margin-top: 13px;
   overflow: hidden;
   border-radius: 999px;
   background: #e9eef5;
@@ -103,79 +119,86 @@
 .tch-completion-overall-fill {
   height: 100%;
   border-radius: inherit;
-  background: #2563eb;
-  transition: width 0.35s ease;
+  background: var(--completion-blue);
+  transition: width .35s ease;
 }
 
 .tch-completion-overview-note {
-  margin: 10px 0 0;
-  color: #64748b;
-  font-size: 0.73rem;
+  margin: 9px 0 0;
+  color: var(--completion-muted);
+  font-size: .7rem;
   line-height: 1.5;
 }
 
-/* Search and filters */
+/* ==========================================================
+   SEARCH AND FILTERS
+   ========================================================== */
 
 .tch-completion-controls {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 18px 0 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 15px 0 12px;
 }
 
 .tch-completion-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   padding: 4px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--completion-border);
   border-radius: 12px;
   background: #f1f5f9;
 }
 
 .tch-completion-filters button {
-  min-height: 36px;
-  padding: 7px 12px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 4px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: #52627a;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: .7rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  touch-action: manipulation;
+  transition: background .15s, color .15s;
 }
 
 .tch-completion-filters button:hover {
-  color: #071f3d;
+  color: var(--completion-navy);
 }
 
 .tch-completion-filters button.is-active {
-  background: #071f3d;
+  background: var(--completion-navy);
   color: #fff;
 }
 
 .tch-completion-search {
-  flex: 1;
-  min-width: 190px;
-  max-width: 300px;
+  display: block;
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  margin: 0;
 }
 
 .tch-completion-search input {
   display: block;
   width: 100%;
   min-height: 44px;
+  margin: 0;
   padding: 10px 13px;
   border: 1px solid #dce3ec;
   border-radius: 10px;
   outline: none;
   background: #fff;
-  color: #071f3d;
+  color: var(--completion-navy);
   font: inherit;
-  font-size: 0.84rem;
+  font-size: 16px;
 }
 
 .tch-completion-search input::placeholder {
@@ -183,8 +206,8 @@
 }
 
 .tch-completion-search input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--completion-blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .1);
 }
 
 .tch-completion-sr-only {
@@ -199,233 +222,416 @@
   border: 0;
 }
 
-/* Subject progress list */
+/* ==========================================================
+   SUBJECT PROGRESS GRID
+   Two subjects per row on mobile
+   ========================================================== */
 
 .tch-completion-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  align-items: stretch;
+  gap: 0;
+  padding: 7px;
+  border: 1px solid var(--completion-border);
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(7, 31, 61, .035);
 }
 
 .tch-completion-item {
+  --ring-color: var(--completion-blue);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   min-width: 0;
-  padding: 16px 18px;
-  border: 1px solid #e2e8f0;
-  border-radius: 13px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(7, 31, 61, 0.035);
+  padding: 13px 7px;
+  text-align: center;
 }
 
-.tch-completion-item-main {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+.tch-completion-item.is-complete {
+  --ring-color: var(--completion-green);
 }
+
+.tch-completion-item.is-not-started {
+  --ring-color: var(--completion-grey);
+}
+
+/* ---------- Circular progress indicator ---------- */
+
+.tch-completion-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 9px;
+}
+
+.tch-completion-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tch-completion-ring-track {
+  fill: none;
+  stroke: #e9eef5;
+  stroke-width: 7;
+}
+
+.tch-completion-ring-fill {
+  fill: none;
+  stroke: var(--ring-color);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset .35s ease,
+    stroke .2s ease;
+}
+
+.tch-completion-percent {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--completion-navy);
+  font-size: 1.13rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tch-completion-item.is-complete
+.tch-completion-percent {
+  color: #15803d;
+}
+
+.tch-completion-item.is-not-started
+.tch-completion-percent {
+  color: #64748b;
+}
+
+/* ---------- Subject and class names ---------- */
 
 .tch-completion-item-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
   min-width: 0;
+  flex: 1;
 }
 
 .tch-completion-item h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
   margin: 0 0 4px;
-  color: #071f3d;
-  font-size: 0.92rem;
+  padding: 0;
+  border: 0;
+  color: var(--completion-navy);
+  font-size: .79rem;
   font-weight: 700;
   line-height: 1.4;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 
 .tch-completion-item-info p {
-  margin: 0;
-  color: #64748b;
-  font-size: 0.8rem;
+  margin: auto 0 0;
+  color: var(--completion-muted);
+  font-size: .73rem;
+  line-height: 1.4;
 }
 
-.tch-completion-percent {
-  flex-shrink: 0;
-  color: #2563eb;
-  font-size: 1.1rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.tch-completion-percent.is-complete {
-  color: #15803d;
-}
-
-.tch-completion-track {
-  height: 7px;
-  margin-top: 13px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e9eef5;
-}
-
-.tch-completion-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #2563eb;
-  transition: width 0.35s ease;
-}
-
-.tch-completion-fill.is-complete {
-  background: #16a34a;
-}
+/* ---------- Score counts ---------- */
 
 .tch-completion-footer {
   display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 5px 12px;
-  margin-top: 10px;
-  color: #64748b;
-  font-size: 0.75rem;
-  line-height: 1.5;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+  color: var(--completion-muted);
+  font-size: .7rem;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tch-completion-remaining {
+  color: var(--completion-muted);
+  font-size: .67rem;
 }
 
 .tch-completion-done {
   color: #15803d;
   font-weight: 700;
+  font-size: .7rem;
 }
 
-/* Expand and empty states */
+/* ==========================================================
+   EXPAND AND COLLAPSE
+   ========================================================== */
 
 .tch-completion-more {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
   min-height: 44px;
-  margin-top: 14px;
+  margin: 11px 0 0;
   padding: 10px 14px;
   border: 1px solid #d6e0ee;
   border-radius: 11px;
   background: #fff;
   color: #174ea6;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: .8rem;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .tch-completion-more:hover {
   background: #f4f7fc;
 }
 
-.tch-completion-more span {
-  font-size: 1rem;
+.tch-completion-chevron {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  transition: transform .2s ease;
 }
+
+.tch-completion-chevron.is-expanded {
+  transform: rotate(180deg);
+}
+
+.tch-completion-more:focus-visible,
+.tch-completion-filters button:focus-visible {
+  outline: 2px solid #d4ad58;
+  outline-offset: 3px;
+}
+
+/* ---------- Empty and loading states ---------- */
 
 .tch-completion-empty,
 .tch-completion-message {
   padding: 20px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--completion-border);
   border-radius: 12px;
   background: #fff;
-  color: #64748b;
-  font-size: 0.86rem;
+  color: var(--completion-muted);
+  font-size: .86rem;
   line-height: 1.5;
 }
 
-/* Mobile: compact single-column score tracking */
+/* ==========================================================
+   SMALL PHONES
+   ========================================================== */
 
-@media (max-width: 700px) {
-  .tch-completion {
-    margin: 20px 0;
-  }
-
-  .tch-completion-header {
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .tch-completion-header h2 {
-    font-size: 1.13rem;
-  }
-
-  .tch-completion-header p {
-    font-size: 0.82rem;
-  }
-
-  .tch-completion-summary {
-    font-size: 0.73rem;
-  }
-
-  .tch-completion-overview {
-    padding: 16px;
-  }
-
-  .tch-completion-overall-value {
-    font-size: 1.5rem;
-  }
-
-  .tch-completion-controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .tch-completion-filters {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+@media (max-width: 360px) {
+  .tch-completion-overview-counts {
+    gap: 7px;
+    font-size: .73rem;
   }
 
   .tch-completion-filters button {
-    min-width: 0;
-    padding: 8px 4px;
-    font-size: 0.7rem;
-  }
-
-  .tch-completion-search {
-    min-width: 0;
-    max-width: none;
-    width: 100%;
+    font-size: .64rem;
   }
 
   .tch-completion-list {
-    grid-template-columns: 1fr;
-    gap: 9px;
+    padding: 5px;
   }
 
   .tch-completion-item {
-    padding: 14px;
+    padding: 11px 5px;
   }
 
-  .tch-completion-item h3 {
-    font-size: 0.87rem;
+  .tch-completion-ring {
+    width: 68px;
+    height: 68px;
   }
 
   .tch-completion-percent {
     font-size: 1rem;
   }
 
-  .tch-completion-track {
-    margin-top: 11px;
+  .tch-completion-item h3 {
+    font-size: .73rem;
   }
 
   .tch-completion-footer {
-    font-size: 0.72rem;
+    font-size: .66rem;
   }
 }
 
-@media (max-width: 360px) {
+/* ==========================================================
+   TABLET
+   ========================================================== */
+
+@media (min-width: 701px) {
+  .tch-completion {
+    margin: 24px 0;
+  }
+
+  .tch-completion-header {
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .tch-completion-header h2 {
+    font-size: 1.25rem;
+  }
+
+  .tch-completion-header p {
+    font-size: .9rem;
+  }
+
+  .tch-completion-summary {
+    padding: 8px 12px;
+    font-size: .8rem;
+  }
+
+  .tch-completion-overview {
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .tch-completion-overall-value {
+    font-size: 1.65rem;
+  }
+
   .tch-completion-overview-counts {
-    gap: 7px;
-    font-size: 0.73rem;
+    gap: 12px;
+    font-size: .8rem;
+  }
+
+  .tch-completion-overview-track {
+    height: 9px;
+    margin-top: 16px;
+  }
+
+  .tch-completion-overview-note {
+    font-size: .73rem;
+  }
+
+  .tch-completion-controls {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 18px 0 14px;
+  }
+
+  .tch-completion-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .tch-completion-filters button {
-    font-size: 0.64rem;
+    min-height: 40px;
+    padding: 7px 12px;
+    font-size: .78rem;
+  }
+
+  .tch-completion-search {
+    flex: 1;
+    min-width: 190px;
+    max-width: 300px;
+  }
+
+  .tch-completion-search input {
+    font-size: .84rem;
+  }
+
+  .tch-completion-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 10px;
+  }
+
+  .tch-completion-item {
+    padding: 17px 10px;
+  }
+
+  .tch-completion-ring {
+    width: 88px;
+    height: 88px;
+  }
+
+  .tch-completion-percent {
+    font-size: 1.25rem;
+  }
+
+  .tch-completion-item h3 {
+    font-size: .85rem;
+  }
+
+  .tch-completion-item-info p {
+    font-size: .78rem;
+  }
+
+  .tch-completion-footer {
+    font-size: .75rem;
+  }
+
+  .tch-completion-remaining,
+  .tch-completion-done {
+    font-size: .72rem;
+  }
+
+  .tch-completion-more {
+    font-size: .85rem;
   }
 }
+
+/* ==========================================================
+   DESKTOP
+   ========================================================== */
+
+@media (min-width: 1100px) {
+  .tch-completion-list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  .tch-completion-item {
+    padding: 18px 10px;
+  }
+}
+
+/* Keep the two-item collapsed view centered and balanced. */
+
+.tch-completion-list:has(
+  > .tch-completion-item:only-child
+) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tch-completion-list:has(
+  > .tch-completion-item:nth-child(2):last-child
+) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .tch-completion-fill,
+  .tch-completion-ring-fill,
   .tch-completion-overall-fill,
-  .tch-completion-filters button {
+  .tch-completion-filters button,
+  .tch-completion-chevron {
     transition: none;
   }
 }

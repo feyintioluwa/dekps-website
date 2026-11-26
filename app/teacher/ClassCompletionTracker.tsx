@@ -33,7 +33,9 @@ type Props = {
 
 type Filter = "pending" | "completed" | "all";
 
-const PREVIEW_COUNT = 3;
+const PREVIEW_COUNT = 2;
+const RING_RADIUS = 36;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 export default function ClassCompletionTracker({
   classes,
@@ -124,6 +126,7 @@ export default function ClassCompletionTracker({
           <h2 id="tch-completion-title">
             Score Entry Progress
           </h2>
+
           <p>
             Track submitted scores for your assigned
             subjects and classes.
@@ -161,12 +164,15 @@ export default function ClassCompletionTracker({
         </p>
       ) : (
         <>
+          {/* Overall completion */}
+
           <div className="tch-completion-overview">
             <div className="tch-completion-overview-top">
               <div>
                 <span className="tch-completion-eyebrow">
                   Overall completion
                 </span>
+
                 <strong className="tch-completion-overall-value">
                   {overallPercentage}%
                 </strong>
@@ -177,6 +183,7 @@ export default function ClassCompletionTracker({
                   <strong>{completedCount}</strong>
                   {" "}completed
                 </span>
+
                 <span>
                   <strong>{pendingCount}</strong>
                   {" "}remaining
@@ -205,6 +212,8 @@ export default function ClassCompletionTracker({
               assignments, not individual score entries.
             </p>
           </div>
+
+          {/* Search and filters */}
 
           <div className="tch-completion-controls">
             <div
@@ -250,6 +259,7 @@ export default function ClassCompletionTracker({
               <span className="tch-completion-sr-only">
                 Search subjects or classes
               </span>
+
               <input
                 type="search"
                 value={search}
@@ -261,6 +271,8 @@ export default function ClassCompletionTracker({
               />
             </label>
           </div>
+
+          {/* Circular subject progress */}
 
           {filteredItems.length === 0 ? (
             <div className="tch-completion-empty">
@@ -274,64 +286,86 @@ export default function ClassCompletionTracker({
             </div>
           ) : (
             <>
-              <div className="tch-completion-list">
+              <div
+                id="tch-completion-subjects"
+                className="tch-completion-list"
+              >
                 {visibleItems.map((item) => {
                   const percent = Math.min(
                     100,
                     Math.max(0, item.percentage)
                   );
 
+                  const status = item.isComplete
+                    ? "is-complete"
+                    : percent === 0
+                      ? "is-not-started"
+                      : "is-progress";
+
+                  const offset =
+                    RING_LENGTH * (1 - percent / 100);
+
                   return (
                     <article
-                      className="tch-completion-item"
+                      className={`tch-completion-item ${status}`}
                       key={`${item.classId}|${item.subjectId}`}
                     >
-                      <div className="tch-completion-item-main">
-                        <div className="tch-completion-item-info">
-                          <h3>{item.subjectName}</h3>
-                          <p>{item.className}</p>
-                        </div>
-
-                        <strong
-                          className={
-                            item.isComplete
-                              ? "tch-completion-percent is-complete"
-                              : "tch-completion-percent"
-                          }
-                        >
-                          {item.percentage}%
-                        </strong>
-                      </div>
-
                       <div
-                        className="tch-completion-track"
+                        className="tch-completion-ring"
                         role="progressbar"
                         aria-label={`${item.subjectName} in ${item.className}`}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={percent}
                       >
-                        <div
-                          className={
-                            item.isComplete
-                              ? "tch-completion-fill is-complete"
-                              : "tch-completion-fill"
-                          }
-                          style={{ width: `${percent}%` }}
-                        />
+                        <svg
+                          viewBox="0 0 90 90"
+                          aria-hidden="true"
+                          focusable="false"
+                        >
+                          <circle
+                            className="tch-completion-ring-track"
+                            cx="45"
+                            cy="45"
+                            r={RING_RADIUS}
+                          />
+
+                          {percent > 0 && (
+                            <circle
+                              className="tch-completion-ring-fill"
+                              cx="45"
+                              cy="45"
+                              r={RING_RADIUS}
+                              strokeDasharray={RING_LENGTH}
+                              strokeDashoffset={offset}
+                              transform="rotate(-90 45 45)"
+                            />
+                          )}
+                        </svg>
+
+                        <strong
+                          className="tch-completion-percent"
+                          aria-hidden="true"
+                        >
+                          {percent}%
+                        </strong>
+                      </div>
+
+                      <div className="tch-completion-item-info">
+                        <h3>{item.subjectName}</h3>
+                        <p>{item.className}</p>
                       </div>
 
                       <div className="tch-completion-footer">
                         <span>
-                          {item.completed} of {item.required}
-                          {" "}scores entered
+                          {item.completed}/{item.required} entered
                         </span>
 
                         <span
                           className={
                             item.isComplete
                               ? "tch-completion-done"
-                              : ""
+                              : "tch-completion-remaining"
                           }
                         >
                           {item.required === 0
@@ -351,14 +385,31 @@ export default function ClassCompletionTracker({
                   type="button"
                   className="tch-completion-more"
                   aria-expanded={expanded}
-                  onClick={() => setExpanded((value) => !value)}
+                  aria-controls="tch-completion-subjects"
+                  onClick={() =>
+                    setExpanded((value) => !value)
+                  }
                 >
                   {expanded
-                    ? "Show fewer subjects"
+                    ? "Show less"
                     : `View all ${filteredItems.length} subjects`}
-                  <span aria-hidden="true">
-                    {expanded ? "↑" : "↓"}
-                  </span>
+
+                  <svg
+                    className={
+                      expanded
+                        ? "tch-completion-chevron is-expanded"
+                        : "tch-completion-chevron"
+                    }
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </button>
               )}
             </>
