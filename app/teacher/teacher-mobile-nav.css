@@ -85,6 +85,8 @@
   }
 }
 
+/* Navigation notification badges */
+
 @media (max-width: 700px) {
   .teacher-mobile-nav a {
     position: relative;
@@ -112,6 +114,7 @@
 }
 
 /* Hide dashboard Logout on mobile and tablet */
+
 @media (max-width: 900px) {
   .tch-header .tch-desktop-logout {
     display: none !important;
@@ -119,6 +122,7 @@
 }
 
 /* Style Logout inside the mobile More menu */
+
 @media (max-width: 700px) {
   .teacher-mobile-more .teacher-mobile-more-logout {
     display: block;
@@ -143,5 +147,23 @@
   .teacher-mobile-more .teacher-mobile-more-logout:disabled {
     opacity: .6;
     cursor: wait;
+  }
+}
+
+/* ==========================================================
+   DKPS — ARRANGEMENT MODAL NAVIGATION FIX
+
+   Applies to:
+   1. Arrange Student Names
+   2. Arrange Subjects
+
+   Hide mobile navigation while either popup is open.
+   Restore navigation automatically when the popup closes.
+   ========================================================== */
+
+@media (max-width: 700px) {
+  body:has(.tch-na-overlay) .teacher-mobile-nav,
+  body:has(.tch-na-overlay) .teacher-mobile-more {
+    display: none !important;
   }
 }
