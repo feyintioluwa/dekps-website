@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import AssessmentDashboard from "../../components/AssessmentDashboard";
 import "../../admin/students/admin.css";
 import "../teacher.css";
 import { DialogProvider, useConfirm } from "@/lib/dialog";
@@ -57,6 +58,10 @@ function TeacherCbt() {
   const [classIds, setClassIds] = useState<string[]>([]);
   const [alsoSel, setAlsoSel] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const activeId = useRef("");
+  const requestSeq = useRef(0);
+  const resultSeq = useRef(0);
   const [qtext, setQtext] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [qcount, setQcount] = useState(0);
@@ -104,6 +109,7 @@ function TeacherCbt() {
       const d = await post({ action: "createMany", ...f, classIds });
       await load();
       selectAsm(d.ids[0], f.duration, f.instructions);
+      setShowCreate(false);
       setAlsoSel(new Set<string>(d.ids.slice(1)));
       setMsg(
         `Created for ${d.ids.length} class(es). Now add questions below.` +
@@ -127,8 +133,10 @@ function TeacherCbt() {
     try { await post({ action: "publish", assessmentId: sel, value: v }); setMsg(v ? "Published: students can see it." : "Unpublished."); load(); }
     catch (e) { setMsg((e as Error).message); }
   }
-  async function loadResults() {
-    try { const d = await post({ action: "results", assessmentId: sel }); setRows(d.rows); setQcount(d.questionCount); }
+  async function loadResults(id: string = sel) {
+    if (!id) return;
+    const seq = ++resultSeq.current;
+    try { const d = await post({ action: "results", assessmentId: id }); if (activeId.current === id && seq === resultSeq.current) { setRows(d.rows); setQcount(d.questionCount); } }
     catch (e) { setMsg((e as Error).message); }
   }
   async function finalize() {
@@ -138,11 +146,13 @@ function TeacherCbt() {
 
   async function loadQuestions(id: string = sel) {
     if (!id) return;
-    try { const d = await post({ action: "listQuestions", assessmentId: id }); setQlist(d.questions); }
+    const seq = ++requestSeq.current;
+    try { const d = await post({ action: "listQuestions", assessmentId: id }); if (activeId.current === id && seq === requestSeq.current) setQlist(d.questions); }
     catch (e) { setMsg((e as Error).message); }
   }
   function selectAsm(id: string, dur?: string, instr?: string) {
     const a = asms.find((x) => x.id === id);
+    activeId.current = id; resultSeq.current++; requestSeq.current++;
     setSel(id); setRows([]); setQcount(0); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
@@ -222,7 +232,7 @@ function TeacherCbt() {
 
       <main style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 16px 60px" }}>
         <div className="adm">
-          <h1>Tests &amp; Exams (CBT)</h1>
+          <div className="dk-cbt-hero"><h1>Tests &amp; Exams (CBT)</h1><span>Assessment management</span><div><button type="button" disabled={!classes.length || busy} aria-expanded={showCreate} onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close creation form":"+ Create assessment"}</button></div></div>
 
           {msg && <p className="adm-msg">{msg}</p>}
 
@@ -238,7 +248,7 @@ function TeacherCbt() {
 
           {classes.length > 0 && (
             <>
-              <h2>1. New test / exam</h2>
+              {showCreate && <section><h2>New test / exam</h2>
               {terms ? (
                 <select value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })}>
                   <option value="">Select term</option>
@@ -291,14 +301,22 @@ function TeacherCbt() {
                 {classIds.length > 1 ? `Create for ${classIds.length} classes` : "Create"}
               </button>
 
-              <h2>2. Manage</h2>
-              <select value={sel} onChange={(e) => selectAsm(e.target.value)}>
-                <option value="">Select a test/exam</option>
-                {asms.map((a) => <option key={a.id} value={a.id}>{a.kind === "exam" ? "Exam" : "Test"} · {name(classes, a.class_id)} · {name(subjects, a.subject_id)} {a.is_published ? "(published)" : "(draft)"}</option>)}
-              </select>
+              </section>}
+          <h2>Manage assessments</h2>
+          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} selected={sel} disabled={busy} onOpen={async (id,mode)=>{
+            if (id !== sel && (qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))) {
+              if (!(await ask({title:"Switch assessment?",message:"Unsaved question text or details will be discarded.",confirmText:"Switch"}))) return;
+              setQtext("");
+            }
+            if (id !== sel) selectAsm(id);
+            if (mode === "questions") setShowQs(true);
+            if (mode === "results") void loadResults(id);
+            requestAnimationFrame(()=>document.getElementById("dk-cbt-workspace")?.scrollIntoView({block:"start"}));
+          }} />
+          
 
               {sel && (
-                <>
+                <section id="dk-cbt-workspace" className="dk-cbt-workspace"><h2>{cur ? name(subjects,cur.subject_id)+" · "+name(classes,cur.class_id) : "Selected assessment"}</h2>
                   <div className="adm-row" style={{ margin: "8px 0" }}>
                     <button onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
                     <button onClick={loadResults}>View results</button>
@@ -414,7 +432,7 @@ function TeacherCbt() {
                       </table>
                     </>
                   ) : null}
-                </>
+                </section>
               )}
             </>
           )}
