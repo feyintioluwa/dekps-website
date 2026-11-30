@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { assessmentLabel } from "@/lib/cbt-marks";
 import "./assessment-dashboard.css";
 
 type Opt = { id: string; name: string };
@@ -18,7 +19,7 @@ export default function AssessmentDashboard({ assessments, classes, subjects, se
     (!classId || a.class_id === classId) &&
     (!subjectId || a.subject_id === subjectId) &&
     (!status || (status === "published" ? a.is_published : !a.is_published)) &&
-    [name(classes,a.class_id), name(subjects,a.subject_id), a.kind === "exam" ? "examination" : "test", String(a.max_score)].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+    [name(classes,a.class_id), name(subjects,a.subject_id), assessmentLabel(a.kind), String(a.max_score)].join(" ").toLowerCase().includes(query.trim().toLowerCase())
   );
   return <section className="dk-cbt-dashboard" aria-label="Assessment management">
     <div className="dk-cbt-stats">
@@ -35,7 +36,7 @@ export default function AssessmentDashboard({ assessments, classes, subjects, se
     <div className="dk-cbt-cards">
       {filtered.map(a=><article key={a.id} className={"dk-cbt-card"+(selected===a.id?" is-selected":"")}>
         <div className="dk-cbt-card-head"><strong>{name(subjects,a.subject_id)}</strong><span className={a.is_published?"dk-cbt-published":"dk-cbt-draft"}>{a.is_published?"Published":"Draft"}</span></div>
-        <p>{name(classes,a.class_id)} · {a.kind==="exam"?"Examination":"Test"}</p>
+        <p>{name(classes,a.class_id)} · {assessmentLabel(a.kind)}</p>
         <p>{a.max_score} marks · {a.duration_minutes} minutes</p>
         <div className="dk-cbt-actions">{(["manage","questions","results"] as const).map(mode=><button key={mode} type="button" disabled={disabled} onClick={()=>onOpen(a.id,mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
       </article>)}
