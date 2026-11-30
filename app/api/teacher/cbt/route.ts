@@ -732,6 +732,7 @@ export async function POST(request: Request) {
     if (!a) {
       return fail("Test not found", 404);
     }
+    if(b.value&&!EXTENDED_CBT_MARKS_READY&&(a.kind==="combined"||a.kind==="test2"))return fail("Extended assessment scoring is not enabled yet",409);
 
     const { error } = await sb
       .from("assessments")
