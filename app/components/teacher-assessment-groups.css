@@ -1,0 +1,38 @@
+.teacher-assessment-groups{margin:16px 0 22px;min-width:0}
+.teacher-assessment-groups__head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.teacher-assessment-groups__head h2{margin:0 0 5px;color:#102c4b;font-size:1.12rem}
+.teacher-assessment-groups__head p{margin:0;color:#687385;font-size:.86rem;line-height:1.5}
+.teacher-assessment-groups__head label{display:grid;gap:5px;min-width:min(220px,100%);font-size:.78rem;color:#687385}
+.teacher-assessment-groups__head select{min-height:42px;padding:8px 10px;border:1px solid #d9e0e8;border-radius:9px;background:#fff;color:#102c4b}
+.teacher-assessment-groups__summary{margin:8px 0 12px;color:#687385;font-size:.8rem}
+.teacher-assessment-groups__empty,.teacher-assessment-groups__empty-inline{padding:14px;border:1px dashed #d8e0e9;border-radius:10px;color:#687385;font-size:.86rem}
+.teacher-assessment-groups__subject{margin:9px 0;border:1px solid #dce3eb;border-radius:13px;background:#fff;overflow:hidden}
+.teacher-assessment-groups__subject>summary,.teacher-assessment-groups__class>summary{display:flex;align-items:center;gap:10px;min-height:58px;padding:12px 14px;cursor:pointer;list-style:none}
+.teacher-assessment-groups__subject>summary::-webkit-details-marker,.teacher-assessment-groups__class>summary::-webkit-details-marker{display:none}
+.teacher-assessment-groups__subject>summary{background:#f7f9fc}
+.teacher-assessment-groups__subject[open]>summary{border-bottom:1px solid #e6ebf1}
+.teacher-assessment-groups__subject-name{font-weight:750;color:#102c4b;flex:1;min-width:0;overflow-wrap:anywhere}
+.teacher-assessment-groups__meta{font-size:.78rem;color:#687385;white-space:nowrap}
+.teacher-assessment-groups__chevron{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#eaf0f6;color:#254766;transition:transform .18s ease;flex-shrink:0}
+details[open]>.teacher-assessment-groups__subject>summary .teacher-assessment-groups__chevron,details[open]>summary .teacher-assessment-groups__chevron{transform:rotate(180deg)}
+.teacher-assessment-groups__subject-body{padding:10px 12px}
+.teacher-assessment-groups__class{border:1px solid #e4e9ef;border-radius:10px;margin:7px 0;overflow:hidden}
+.teacher-assessment-groups__class>summary{min-height:48px;background:#fff}
+.teacher-assessment-groups__class>summary>span:first-child{font-weight:650;color:#203a55;flex:1;min-width:0;overflow-wrap:anywhere}
+.teacher-assessment-groups__class[open]>summary{background:#fbfcfe;border-bottom:1px solid #edf0f4}
+.teacher-assessment-groups__class-body{padding:10px}
+.teacher-assessment-groups__class-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;color:#687385;font-size:.78rem}
+.teacher-assessment-groups button{min-height:42px;padding:8px 12px;border:1px solid #cbd6e2;border-radius:9px;background:#fff;color:#163a5d;font:inherit;font-size:.82rem;font-weight:650;cursor:pointer}
+.teacher-assessment-groups button:disabled{opacity:.5;cursor:not-allowed}
+.teacher-assessment-groups__class-actions button{background:#102f50;color:#fff;border-color:#102f50}
+.teacher-assessment-groups__assessment{display:flex;align-items:center;gap:10px;padding:10px;margin:8px 0;border:1px solid #e3e9f0;border-radius:10px;min-width:0}
+.teacher-assessment-groups__assessment.is-selected{border-color:#c69a45;background:#fffcf4}
+.teacher-assessment-groups__assessment-copy{display:grid;gap:3px;flex:1;min-width:0}
+.teacher-assessment-groups__assessment-copy strong{font-size:.9rem;color:#102c4b}
+.teacher-assessment-groups__assessment-copy span{font-size:.76rem;color:#687385;overflow-wrap:anywhere}
+.teacher-assessment-groups__status{font-size:.7rem;font-weight:700;border-radius:99px;padding:4px 8px;white-space:nowrap}
+.teacher-assessment-groups__status.is-published{color:#166534;background:#edf8f0}
+.teacher-assessment-groups__status.is-draft{color:#805b16;background:#fbf4e5}
+.teacher-assessment-groups__duplicate-note{font-size:.78rem;color:#8a5a12;background:#fff8e9;border-radius:8px;padding:9px;line-height:1.45}
+.teacher-assessment-groups__empty-inline{margin:8px 0}
+@media(max-width:600px){.teacher-assessment-groups__head{align-items:stretch}.teacher-assessment-groups__head label{width:100%}.teacher-assessment-groups__subject>summary{gap:7px;padding:11px}.teacher-assessment-groups__meta{font-size:.7rem}.teacher-assessment-groups__assessment{flex-wrap:wrap}.teacher-assessment-groups__assessment-copy{flex-basis:calc(100% - 10px)}.teacher-assessment-groups__status{margin-right:auto}.teacher-assessment-groups__assessment button{flex:0 0 auto}.teacher-assessment-groups__class-body{padding:8px}.teacher-assessment-groups__class-actions{align-items:flex-start}}
