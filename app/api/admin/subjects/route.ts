@@ -372,6 +372,40 @@ export async function POST(request: Request) {
   }
 
   // ======================================================
+  // RENAME A GROUP OF DUPLICATE-NAME SUBJECT RECORDS
+  // Preserve every subject ID so existing scores and links remain intact.
+  // ======================================================
+  if (b.action === "renameMany") {
+    const ids: string[] = Array.isArray(b.subjectIds)
+      ? Array.from(new Set<string>(b.subjectIds.map((id: unknown) => String(id ?? "").trim())))
+      : [];
+    const expectedName = clean(b.expectedName).toLocaleLowerCase();
+    const name = clean(b.name);
+    if (!ids.length || ids.length > 100 || !name || !expectedName) {
+      return fail("Choose valid subject records and enter a new name.", 400);
+    }
+    const { data: selected, error: selectedError } = await sb
+      .from("subjects").select("id, name").in("id", ids);
+    if (selectedError) return fail(selectedError.message);
+    if ((selected ?? []).length !== ids.length ||
+        (selected ?? []).some((subject) => clean(subject.name).toLocaleLowerCase() !== expectedName)) {
+      return fail("The subject list changed. Reload and try again.", 409);
+    }
+    const { data: all, error: allError } = await sb.from("subjects").select("id, name");
+    if (allError) return fail(allError.message);
+    const clash = (all ?? []).find((subject) =>
+      !ids.includes(subject.id) &&
+      clean(subject.name).toLocaleLowerCase() === name.toLocaleLowerCase()
+    );
+    if (clash) {
+      return fail("Another subject is already called \"" + clash.name + "\".", 400);
+    }
+    const { error } = await sb.from("subjects").update({ name }).in("id", ids);
+    if (error) return fail(error.message);
+    return NextResponse.json({ ok: true, updated: ids.length });
+  }
+
+  // ======================================================
   // RENAME SUBJECT GLOBALLY
   // ======================================================
 
