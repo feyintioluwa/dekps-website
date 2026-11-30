@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { adminClient } from "@/lib/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -54,6 +55,10 @@ export async function POST(request: Request) {
   const fail = (m: string, s = 500) => NextResponse.json({ error: m }, { status: s });
 
   if (b.action === "createMany") {
+    const marks=assessmentMarks(b.kind,b.maxScore);
+    if(!marks)return fail("Invalid assessment type or marks",400);
+    if(!EXTENDED_CBT_MARKS_READY && (marks.kind==="test2"||marks.kind==="combined"))return fail("Extended assessment scoring is not enabled yet",409);
+    if(!Number.isInteger(Number(b.duration))||Number(b.duration)<1||Number(b.duration)>600)return fail("Time allowed must be between 1 and 600 minutes",400);
     const classIds = ((b.classIds ?? []) as string[]).map(String);
     if (!b.termId || !b.subjectId || !classIds.length) return fail("Choose a term, at least one class and a subject", 400);
     const { data: lk } = await sb.from("class_subjects").select("class_id").eq("subject_id", b.subjectId).in("class_id", classIds);
@@ -63,9 +68,8 @@ export async function POST(request: Request) {
     if (!good.length) return fail("None of the ticked classes take that subject", 400);
     const rows = good.map((class_id) => ({
       term_id: b.termId, class_id, subject_id: b.subjectId,
-      kind: b.kind === "exam" ? "exam" : "test1",
+      ...marks,
       mode: "cbt",
-      max_score: b.kind === "exam" ? 60 : Number(b.maxScore) === 20 ? 20 : 40,
       duration_minutes: Number(b.duration),
       start_at: b.startAt || null, end_at: b.endAt || null,
       opens_at: b.startAt || null, closes_at: b.endAt || null,
@@ -79,11 +83,14 @@ export async function POST(request: Request) {
   }
 
   if (b.action === "create") {
+    const marks=assessmentMarks(b.kind,b.maxScore);
+    if(!marks)return fail("Invalid assessment type or marks",400);
+    if(!EXTENDED_CBT_MARKS_READY && (marks.kind==="test2"||marks.kind==="combined"))return fail("Extended assessment scoring is not enabled yet",409);
+    if(!Number.isInteger(Number(b.duration))||Number(b.duration)<1||Number(b.duration)>600)return fail("Time allowed must be between 1 and 600 minutes",400);
     const row = {
       term_id: b.termId, class_id: b.classId, subject_id: b.subjectId,
-      kind: b.kind === "exam" ? "exam" : "test1",
+      ...marks,
       mode: "cbt",
-      max_score: b.kind === "exam" ? 60 : Number(b.maxScore) === 20 ? 20 : 40,
       duration_minutes: Number(b.duration),
       start_at: b.startAt || null, end_at: b.endAt || null,
       opens_at: b.startAt || null, closes_at: b.endAt || null,
