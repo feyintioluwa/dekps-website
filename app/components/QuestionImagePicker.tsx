@@ -24,8 +24,8 @@ export default function QuestionImagePicker({file,onChange,disabled,uploading}:P
           const next=e.target.files?.[0];
           e.target.value="";
           if(!next)return;
-          if(!["image/png","image/jpeg","image/webp"].includes(next.type)||!next.size||next.size>5*1024*1024){
-            setError("Choose a JPEG, PNG or WebP image up to 5 MB.");return;
+          if(!["image/png","image/jpeg","image/webp"].includes(next.type)||!next.size||next.size>4*1024*1024){
+            setError("Choose a JPEG, PNG or WebP image up to 4 MB.");return;
           }
           setError("");onChange(next);
         }} style={{width:"100%",minHeight:44}}/>
@@ -37,6 +37,6 @@ export default function QuestionImagePicker({file,onChange,disabled,uploading}:P
       <button type="button" disabled={disabled||uploading} onClick={()=>{onChange(null);setError("");}} style={{minHeight:44}}>Remove image</button>
     </div>}
     {uploading&&<p role="status">Uploading image…</p>}
-    <small>JPEG, PNG or WebP. Maximum 5 MB. Images remain private.</small>
+    <small>JPEG, PNG or WebP. Maximum 4 MB. Images remain private.</small>
   </div>;
 }
