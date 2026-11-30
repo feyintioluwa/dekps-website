@@ -24,3 +24,27 @@
 .adm .dk-cbt-hero button:hover:not(:disabled){background:#e5c77d}
 .adm .dk-cbt-workspace{border-top:2px solid #d4ad58;margin-top:20px;padding-top:12px;scroll-margin-top:20px}
 @media(min-width:700px){.adm .dk-cbt-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.adm .dk-cbt-filters label:last-child{grid-column:auto}.adm .dk-cbt-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Task 6.9: only CBT management, not shared portal layout. */
+.adm.dk-cbt-page,.adm .dk-cbt-workspace,.adm .dk-cbt-card,.adm .dk-cbt-stats>div{min-width:0;max-width:100%;box-sizing:border-box}
+.adm .dk-cbt-card,.adm .dk-cbt-workspace,.adm .dk-cbt-stats>div{overflow-wrap:anywhere}
+.adm .dk-cbt-card button,.adm .dk-cbt-workspace button,.adm .dk-cbt-hero button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.adm .dk-cbt-card input[type=file]{max-width:100%;min-width:0;box-sizing:border-box}
+.adm .dk-cbt-card fieldset,.adm .dk-cbt-workspace fieldset{min-inline-size:0;max-width:100%;box-sizing:border-box}
+.adm .dk-cbt-card legend,.adm .dk-cbt-workspace legend{max-width:100%;overflow-wrap:anywhere}
+.adm .dk-cbt-actions button{min-width:0}
+.adm .dk-cbt-results-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.adm .dk-cbt-results-scroll:focus-visible{outline:2px solid #1e5c98;outline-offset:2px}
+@media(max-width:480px){
+  .adm .dk-cbt-cards{max-height:none;overflow-y:visible;padding:0}
+  .adm .dk-cbt-hero{padding:14px}
+  .adm .dk-cbt-card{padding:11px}
+  .adm .dk-cbt-workspace{scroll-margin-top:84px;scroll-margin-bottom:100px}
+  .adm .dk-cbt-stats{gap:5px}
+  .adm .dk-cbt-stats>div{padding:9px 6px}
+  .adm .dk-cbt-stats span{font-size:.72rem}
+  .adm .dk-cbt-actions button{font-size:.72rem;padding:7px 2px}
+  .adm .dk-cbt-workspace .adm-row>button{flex:1 1 135px}
+  .adm .dk-cbt-card input:not([type=radio]):not([type=checkbox]),.adm .dk-cbt-card select,.adm .dk-cbt-card textarea{font-size:16px}
+}
+@media(max-width:360px){.adm .dk-cbt-filters{grid-template-columns:minmax(0,1fr)}.adm .dk-cbt-actions{gap:4px}}
