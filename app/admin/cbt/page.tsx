@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { parseQuestions as parse } from "@/lib/cbt-question-parser";
 import AssessmentDashboard from "../../components/AssessmentDashboard";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
+import QuestionImportPreview from "../../components/QuestionImportPreview";
 import "../students/admin.css";
 import { useAdminKey } from "../AdminShell";
 import { useConfirm } from "../Dialog";
@@ -34,6 +35,7 @@ export default function AdminCbt() {
   const requestSeq = useRef(0);
   const resultSeq = useRef(0);
   const [qtext, setQtext] = useState("");
+  const importResult = useMemo(()=>qtext.trim()?parse(qtext):{qs:[],errors:[]},[qtext]);
   const [rows, setRows] = useState<Row[]>([]);
   const [qcount, setQcount] = useState(0);
   const [qlist, setQlist] = useState<QRow[]>([]);
@@ -372,7 +374,8 @@ export default function AdminCbt() {
               )}
 
               <textarea rows={12} value={qtext} onChange={(e) => setQtext(e.target.value)} />
-              <button disabled={!qtext.trim() || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
+              {qtext.trim() && <QuestionImportPreview result={importResult} />}
+                  <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
 
               {cur?.kind === "exam" && (
                 <>
