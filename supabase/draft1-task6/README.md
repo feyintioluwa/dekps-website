@@ -1,20 +1,26 @@
 # Draft 1 — Task 6 database migration package
 
-**Status: preparation only; not approved for production execution.**
+**Preparation only. No script has been executed or verified against the live database.**
 
-Keep these scripts outside the automatic migrations directory until reviewed. Do not deploy the application branch or apply SQL during active examinations.
+Do not deploy this branch to production or run SQL during active examinations. Keep scripts outside automatic migrations.
 
-## Execution order
-1. Back up the database and confirm the target project.
-2. Run `00_preflight.sql` (read-only) and review the results against the application code.
-3. Review and test each subsequent migration in a separate development database before production approval.
-4. Verify permissions, existing assessments, attempts, CA/exam scores, manual adjustments and rollback procedures before deploying.
+## 6.8 forward sequence
+1. Back up the target database and storage; confirm the development project.
+2. Run `00_preflight.sql` (read-only). Verify UUID keys, constraints, function signatures, existing policies, and roles.
+3. Review `01_cbt_images.sql`: private bucket. Inspect ALL storage.objects policies for unintended client access before allowing images.
+4. Run `02_question_content.sql`: nullable supporting-content fields.
+5. Run `02a_question_content_guard.sql`: service-role-only guarded write RPC. Review lock impact in development.
+6. Run `02b_verify_question_content.sql` (read-only). Check bucket, columns, permissions and missing objects. Exercise real authorized and unauthorized test cases.
+7. Verify text-only tests, new passages, image upload/replacement/removal, linked-question read-only behavior, teacher isolation, student shuffle/resume/submit, and mobile preview. Build and deploy to a development environment first.
+8. Approve production migration and deployment separately after examination activity ends.
 
-## Planned scripts (not yet implemented)
-- 01_cbt_images.sql — private image storage and access controls.
-- 02_comprehension.sql — passage support, if schema changes are necessary.
+`02c_DISABLE_question_content.sql` is an emergency disable script, NOT a forward migration. It preserves existing data and objects. Revert to a compatible deployment before disabling. Old or replaced storage objects may remain; do not delete them blindly.
+
+The app accepts images up to 4 MiB to allow multipart overhead on Vercel; the bucket limit is 5 MiB. Passages are copied into selected saved questions within a single assessment; they are not linked across assessments. The new editor edits saved questions, not unsaved bulk text.
+
+## Remaining Task 6 SQL (not prepared)
 - 03_assessment_marks.sql — assessment types and marks constraints.
 - 04_score_sync.sql — safe score synchronization, if required.
-- 05_verification.sql — final checks.
+- 05_verification.sql — final cross-feature checks.
 
-Do not treat planned filenames as executable migrations. Exact SQL depends on verified schema and existing scoring rules. Rollback scripts must be reviewed individually; never drop existing data to roll back a feature.
+Exact later SQL depends on verified schema and existing scoring rules. Never drop existing data to roll back a feature.
