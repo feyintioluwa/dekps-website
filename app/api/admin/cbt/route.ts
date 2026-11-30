@@ -54,6 +54,13 @@ export async function POST(request: Request) {
   if (!b) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   const fail = (m: string, s = 500) => NextResponse.json({ error: m }, { status: s });
 
+  if (b.action === "duplicate") {
+    if(!b.assessmentId||!b.termId||!b.classId)return fail("Select a source, target term and class",400);
+    const result=await sb.rpc("dkps_duplicate_assessment",{p_source:b.assessmentId,p_term:b.termId,p_class:b.classId});
+    if(result.error)return fail(result.error.code==="PGRST202"?"Assessment duplication migration is not installed.":result.error.message,409);
+    return NextResponse.json({ok:true,id:result.data});
+  }
+
   if (b.action === "createMany") {
     const marks=assessmentMarks(b.kind,b.maxScore);
     if(!marks)return fail("Invalid assessment type or marks",400);
