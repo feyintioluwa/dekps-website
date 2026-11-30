@@ -645,7 +645,7 @@ function TeacherScores() {
 
               <p style={{ fontSize: ".85rem", color: "#687385", marginTop: 10 }}>
 
-                CA is out of 40 and Exam is out of 60. Saving again replaces the scores you saved before. Results are published by the school admin.
+                CA is out of 40 and Exam is out of 60, regardless of the maximum marks of an individual CBT. Enter the complete CA total, including practical or other manual marks (for example, 16 CBT + 20 practical = 36 CA). Saving replaces the current score; it does not add to it. Refresh the scores after CBT submissions before preparing an upload. Results are published by the school admin.
 
               </p>
 
