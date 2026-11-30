@@ -6,7 +6,7 @@ import QuestionContentEditor from "../../components/QuestionContentEditor";
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question-parser";
-import AssessmentDashboard from "../../components/AssessmentDashboard";
+import TeacherAssessmentGroups from "../../components/TeacherAssessmentGroups";
 import DuplicateAssessment from "../../components/DuplicateAssessment";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
@@ -172,6 +172,14 @@ function TeacherCbt() {
     setBusy(true);
     try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
+  function startAssessmentFor(classId:string,subjectId:string){
+    setClassIds([classId]);
+    setF(previous=>({...previous,subjectId}));
+    setAlsoSel(new Set());
+    setShowCreate(true);
+    setCreateStep(1);
+    requestAnimationFrame(()=>document.getElementById("dk-cbt-create")?.scrollIntoView({behavior:"smooth",block:"start"}));
+  }
   const duplicateAssessment=(termId:string,classId:string)=>guard(async()=>{
     if(!(await ask({title:"Duplicate assessment?",message:"Create a new unpublished draft from the saved assessment. No student results or attempts will be copied.",confirmText:"Duplicate"})))return;
     const d=await post({action:"duplicate",assessmentId:sel,termId,classId});
@@ -264,7 +272,7 @@ function TeacherCbt() {
 
           {classes.length > 0 && (
             <>
-              {showCreate && <section className="dk-cbt-card"><h2>New test / exam</h2>
+              {showCreate && <section id="dk-cbt-create" className="dk-cbt-card"><h2>New test / exam</h2>
           <div className="dk-cbt-stats" aria-label="Creation steps">{["Details","Settings","Review"].map((label,i)=><div key={label} style={{borderColor:createStep===i+1?"#b58a37":undefined}} aria-current={createStep===i+1?"step":undefined}><strong>{i+1}</strong><span>{label}</span></div>)}</div>
           <div hidden={createStep!==1}>
               {terms ? (
@@ -335,17 +343,26 @@ function TeacherCbt() {
           </div>
 
               </section>}
-          <h2>Manage assessments</h2>
-          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} selected={sel} disabled={busy||creating} onOpen={async (id,mode)=>{
-            if (id !== sel && (qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))) {
-              if (!(await ask({title:"Switch assessment?",message:"Unsaved question text or details will be discarded.",confirmText:"Switch"}))) return;
-              setQtext("");
-            }
-            if (id !== sel) selectAsm(id);
-            if (mode === "questions") setShowQs(true);
-            if (mode === "results") void loadResults(id);
-            requestAnimationFrame(()=>document.getElementById("dk-cbt-workspace")?.scrollIntoView({block:"start"}));
-          }} />
+          <TeacherAssessmentGroups
+            assessments={asms}
+            classes={classes}
+            subjects={subjects}
+            links={links}
+            terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))}
+            selected={sel}
+            disabled={busy||creating}
+            onCreate={startAssessmentFor}
+            onOpen={async (id,mode)=>{
+              if (id !== sel && (qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))) {
+                if (!(await ask({title:"Switch assessment?",message:"Unsaved question text or details will be discarded.",confirmText:"Switch"}))) return;
+                setQtext("");
+              }
+              if (id !== sel) selectAsm(id);
+              if (mode === "questions") setShowQs(true);
+              if (mode === "results") void loadResults(id);
+              requestAnimationFrame(()=>document.getElementById("dk-cbt-workspace")?.scrollIntoView({block:"start"}));
+            }}
+          />
           
 
               {sel && (
