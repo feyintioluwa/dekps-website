@@ -166,7 +166,7 @@ export default function AdminCbt() {
     setMsg(`${d.deleted} draft(s) deleted` + (d.skipped ? `, ${d.skipped} kept (started by students or used in an exam).` : "."));
   });
   const toText = (q: QRow) =>
-    `$<QuestionMath text={q.question}/>\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
+    `${q.question}\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
   const saveQuestion = (id: string) => guard(async () => {
     const { qs, errors } = parse(editQText);
     if (errors.length || qs.length !== 1) { setMsg("Keep one question: the question, A) to D) lines, then Answer: B"); return; }
