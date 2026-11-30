@@ -42,6 +42,8 @@ function TeacherCbt() {
   const [alsoSel, setAlsoSel] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [createStep,setCreateStep]=useState(1);
+  const [creating,setCreating]=useState(false);
   const [preview, setPreview] = useState(false);
   const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({});
   const activeId = useRef("");
@@ -90,18 +92,21 @@ function TeacherCbt() {
   }
 
   async function create() {
+    if (creating || !f.termId || !classIds.length || !f.subjectId || !Number.isInteger(Number(f.duration)) || Number(f.duration)<1 || Number(f.duration)>600) return;
+    setCreating(true);
     try {
       setMsg("Creating...");
       const d = await post({ action: "createMany", ...f, classIds });
       await load();
       selectAsm(d.ids[0], f.duration, f.instructions);
-      setShowCreate(false);
+      setShowCreate(false); setCreateStep(1);
       setAlsoSel(new Set<string>(d.ids.slice(1)));
       setMsg(
         `Created for ${d.ids.length} class(es). Now add questions below.` +
         (d.skipped?.length ? ` Skipped (you do not teach this subject there): ${d.skipped.join(", ")}.` : "")
       );
     } catch (e) { setMsg("Could not create: " + (e as Error).message); }
+    finally { setCreating(false); }
   }
   async function addQuestions() {
     const { qs, errors } = parse(qtext);
@@ -235,7 +240,9 @@ function TeacherCbt() {
 
           {classes.length > 0 && (
             <>
-              {showCreate && <section><h2>New test / exam</h2>
+              {showCreate && <section className="dk-cbt-card"><h2>New test / exam</h2>
+          <div className="dk-cbt-stats" aria-label="Creation steps">{["Details","Settings","Review"].map((label,i)=><div key={label} style={{borderColor:createStep===i+1?"#b58a37":undefined}} aria-current={createStep===i+1?"step":undefined}><strong>{i+1}</strong><span>{label}</span></div>)}</div>
+          <div hidden={createStep!==1}>
               {terms ? (
                 <select value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })}>
                   <option value="">Select term</option>
@@ -266,7 +273,9 @@ function TeacherCbt() {
                 {classSubjects.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, maxScore: e.target.value === "exam" ? "60" : "40" })}><option value="test1">Test</option><option value="exam">Exam (60 marks)</option></select>
-              <div className="adm-row">
+              </div>
+          <div hidden={createStep!==2}>
+          <div className="adm-row">
                 <div style={{ flex: 1 }}>
                   <label style={labelStyle}>Maximum score (marks)</label>
                   {f.kind === "exam" ? (
@@ -284,9 +293,20 @@ function TeacherCbt() {
                 </div>
               </div>
               <textarea rows={2} placeholder="Instructions shown to students (optional)" value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />
-              <button disabled={!f.termId || !classIds.length || !f.subjectId} onClick={create}>
-                {classIds.length > 1 ? `Create for ${classIds.length} classes` : "Create"}
-              </button>
+              </div>
+          {createStep===3 && <div className="dk-cbt-card">
+            <h3>Review assessment</h3>
+            <p><strong>{name(subjects,f.subjectId)}</strong> · {f.kind==="exam"?"Examination":"Test"}</p>
+            <p>{f.maxScore} marks · {f.duration} minutes</p>
+            <p>Classes: {classes.filter(x=>classIds.includes(x.id)).map(x=>x.name).join(", ")}</p>
+            <p>Term: {terms?.find(t=>String(t.id)===f.termId)?termLabel(terms.find(t=>String(t.id)===f.termId)!):f.termId}</p>
+            <p style={{whiteSpace:"pre-wrap"}}>Instructions: {f.instructions||"None"}</p>
+            <p>Only eligible classes will receive a new unpublished draft. Add questions after creation, then publish when ready.</p>
+          </div>}
+          <div className="adm-row">
+            {createStep>1 && <button type="button" disabled={creating} onClick={()=>setCreateStep(s=>s-1)}>Back</button>}
+            {createStep<3 ? <button type="button" disabled={createStep===1?(!f.termId||!classIds.length||!f.subjectId):(!Number.isInteger(Number(f.duration))||Number(f.duration)<1||Number(f.duration)>600)} onClick={()=>setCreateStep(s=>s+1)}>Continue</button> : <button type="button" disabled={creating||busy} onClick={create}>{creating?"Creating…":"Create unpublished draft"}</button>}
+          </div>
 
               </section>}
           <h2>Manage assessments</h2>
