@@ -16,14 +16,14 @@ export default function QuestionBank({sources,label,load,onAdd,disabled}:{source
  return <section className="dk-cbt-card" style={{marginBottom:12}}>
  <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?"Close question bank":"Browse question bank"}</button>
  {open&&<>
- <p>Reuse questions from accessible assessments in the same subject. Copies are added to your editable draft only.</p>
+ <p>Reuse questions from accessible assessments in the same subject. Copies contain question text, options and answers only. Images and passages must be added separately after saving.</p>
  <select aria-label="Source assessment" value={source} disabled={disabled} onChange={e=>void choose(e.target.value)}><option value="">Choose source assessment</option>{sources.map(a=><option key={a.id} value={a.id}>{label(a)}</option>)}</select>
  <p role="status">{loading?"Loading questions…":message}</p>
  <input type="search" placeholder="Search question text" value={query} onChange={e=>setQuery(e.target.value)}/>
  <button type="button" disabled={loading||!visible.length} onClick={()=>setSelected(p=>new Set([...p,...visible.map(q=>q.id)]))}>Select visible</button>
  <button type="button" onClick={()=>setSelected(new Set())}>Clear selection</button>
  <div style={{maxHeight:"45vh",overflowY:"auto"}}>
- {visible.map(q=><label key={q.id} style={{display:"flex",alignItems:"flex-start",gap:8,padding:8,overflowWrap:"anywhere"}}><input type="checkbox" style={{width:"auto",margin:0}} checked={selected.has(q.id)} onChange={()=>setSelected(p=>{const s=new Set(p);if(s.has(q.id))s.delete(q.id);else s.add(q.id);return s;})}/><span>{q.question}</span></label>)}
+ {visible.map(q=><label key={q.id} style={{display:"flex",alignItems:"flex-start",gap:8,padding:8,minHeight:44,overflowWrap:"anywhere"}}><input type="checkbox" style={{width:"auto",margin:0,flexShrink:0}} checked={selected.has(q.id)} onChange={()=>setSelected(p=>{const s=new Set(p);if(s.has(q.id))s.delete(q.id);else s.add(q.id);return s;})}/><span>{q.question}</span></label>)}
  </div>
  <button type="button" disabled={disabled||loading||!selected.size} onClick={()=>{const clean=(s:string|null)=>String(s??"").trim().replace(/\s*\n\s*/g," ");const blocks=questions.filter(q=>selected.has(q.id)).map(q=>[clean(q.question),"A) "+clean(q.option_a),"B) "+clean(q.option_b),...(q.option_c?["C) "+clean(q.option_c)]:[]),...(q.option_d?["D) "+clean(q.option_d)]:[]),"Answer: "+q.correct].join("\n"));onAdd(blocks.join("\n\n"));setSelected(new Set());setMessage("Questions copied to draft. Review validation before saving.");}}>Copy {selected.size} questions to draft</button>
  </>}
