@@ -8,7 +8,8 @@ export async function POST(request:Request) {
   if(!form||!isCbtId(id)) return Response.json({error:"Invalid assessment"},{status:400});
   const a=await auth.db.from("assessments").select("class_id,subject_id").eq("id",id).maybeSingle();
   if(a.error||!a.data) return Response.json({error:"Assessment unavailable"},{status:404});
-  if(!auth.subjectLinks.some(l=>l.class_id===a.data.class_id&&l.subject_id===a.data.subject_id)){
+  const assessment=a.data;
+  if(!auth.subjectLinks.some(l=>l.class_id===assessment.class_id&&l.subject_id===assessment.subject_id)){
     if(!auth.classTeacherIds.includes(a.data.class_id)) return Response.json({error:"Not allowed"},{status:403});
     const link=await auth.db.from("class_subjects").select("class_id").eq("class_id",a.data.class_id).eq("subject_id",a.data.subject_id).maybeSingle();
     if(link.error||!link.data) return Response.json({error:"Not allowed"},{status:403});
