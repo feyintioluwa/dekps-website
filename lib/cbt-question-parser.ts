@@ -36,6 +36,7 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
     const question:string[]=[];
     const issues:string[]=[];
     let last:"a"|"b"|"c"|"d"|null=null;
+    const optionsSeen=new Set<string>();
     if(seen.has(n)) issues.push("duplicate question number");
     seen.add(n);
     for(const line of block.lines){
@@ -43,7 +44,7 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
       const a=line.match(/^answer\s*[:=-]\s*([a-d])(?:\s*[.)])?\s*$/i);
       if(a){if(q.correct)issues.push("multiple answers");q.correct=a[1].toUpperCase();last=null;}
       else if(/^answer\s*[:=-]/i.test(line)){issues.push("invalid answer");last=null;}
-      else if(o){last=o[1].toLowerCase() as "a"|"b"|"c"|"d";if(q[last])issues.push("duplicate option "+last.toUpperCase());q[last]=o[2];}
+      else if(o){last=o[1].toLowerCase() as "a"|"b"|"c"|"d";if(optionsSeen.has(last))issues.push("duplicate option "+last.toUpperCase());optionsSeen.add(last);q[last]=o[2];}
       else if(last)q[last]+=" "+line;
       else if(q.correct)issues.push("unexpected text after answer");
       else question.push(line);
@@ -62,4 +63,23 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
   for(const n of key.keys())if(!seen.has(n))errors.push("Answer key references missing question "+n);
   if(!blocks.length)errors.push("No questions detected");
   return {qs,errors};
+}
+
+
+// Convert independently valid drafts to unnumbered inline-answer blocks before
+// combining them. This prevents a trailing answer key from swallowing new
+// questions and prevents duplicate numbering from separate imported files.
+export function appendQuestionDraft(existing:string,incoming:string):string {
+  const canonical=(value:string)=>{
+    const raw=value.trim();
+    if(!raw)return "";
+    const result=parseQuestions(raw);
+    if(result.errors.length||!result.qs.length)return raw;
+    return result.qs.map(q=>[
+      q.question,"A) "+q.a,"B) "+q.b,
+      ...(q.c?["C) "+q.c]:[]),...(q.d?["D) "+q.d]:[]),
+      "Answer: "+q.correct
+    ].join("\n")).join("\n\n");
+  };
+  return [canonical(existing),canonical(incoming)].filter(Boolean).join("\n\n");
 }
