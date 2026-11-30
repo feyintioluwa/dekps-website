@@ -1,4 +1,5 @@
 "use client";
+import QuestionMath from "./QuestionMath";
 import { useState } from "react";
 import type { ParsedQuestion } from "@/lib/cbt-question-parser";
 export default function QuestionImportPreview({result}:{result:{qs:ParsedQuestion[];errors:string[]}}){
@@ -16,8 +17,8 @@ export default function QuestionImportPreview({result}:{result:{qs:ParsedQuestio
     {!!qs.length && <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Hide import preview":"Review "+qs.length+" valid questions"}</button>}
     {expanded && <div style={{maxHeight:"55vh",overflowY:"auto"}}>
       {qs.map((q,i)=><article key={i} className="dk-cbt-card" style={{marginBottom:8,overflowWrap:"anywhere"}}>
-        <strong style={{whiteSpace:"pre-wrap"}}>Valid question {i+1}: {q.question}</strong>
-        {(["a","b","c","d"] as const).filter(l=>q[l]).map(l=><p key={l} style={{fontWeight:q.correct===l.toUpperCase()?700:400,color:q.correct===l.toUpperCase()?"#176339":undefined}}>{l.toUpperCase()}) {q[l]} {q.correct===l.toUpperCase()?" — Correct answer":""}</p>)}
+        <strong style={{whiteSpace:"pre-wrap"}}>Valid question {i+1}: <QuestionMath text={q.question}/></strong>
+        {(["a","b","c","d"] as const).filter(l=>q[l]).map(l=><p key={l} style={{fontWeight:q.correct===l.toUpperCase()?700:400,color:q.correct===l.toUpperCase()?"#176339":undefined}}>{l.toUpperCase()}) <QuestionMath text={q[l]}/> {q.correct===l.toUpperCase()?" — Correct answer":""}</p>)}
       </article>)}
     </div>}
   </section>;
