@@ -390,6 +390,15 @@ export async function POST(request: Request) {
     return q;
   }
 
+  if(b.action==="duplicate"){
+    const source=await own(b.assessmentId);
+    if(!source)return fail("Assessment not found",404);
+    if(!b.termId||!b.classId||!ok.has(pk(String(b.classId),source.subject_id)))return fail("Choose an authorized destination class and term",403);
+    const result=await sb.rpc("dkps_duplicate_assessment",{p_source:source.id,p_term:b.termId,p_class:b.classId});
+    if(result.error)return fail(result.error.code==="PGRST202"?"Assessment duplication migration is not installed.":result.error.message,409);
+    return NextResponse.json({ok:true,id:result.data});
+  }
+
   // Create tests/exams for selected eligible classes.
   if (b.action === "createMany") {
     const marks=assessmentMarks(b.kind,b.maxScore);
