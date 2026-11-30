@@ -1,0 +1,26 @@
+.adm .dk-cbt-dashboard{min-width:0;margin:16px 0 24px}
+.adm .dk-cbt-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.adm .dk-cbt-stats>div{background:#f4f7fb;border:1px solid #dfe4ea;border-radius:12px;padding:12px 8px;display:flex;flex-direction:column;gap:4px}
+.adm .dk-cbt-stats strong{color:#071f3d;font-size:1.35rem}
+.adm .dk-cbt-stats span,.adm .dk-cbt-label,.adm .dk-cbt-filters label{font-size:.8rem;color:#46566a;min-width:0}
+.adm .dk-cbt-label{display:block}
+.adm .dk-cbt-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.adm .dk-cbt-filters label:last-child{grid-column:1/-1}
+.adm .dk-cbt-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;max-height:65vh;overflow-y:auto;padding:3px}
+.adm .dk-cbt-card{border:1px solid #dfe4ea;border-radius:12px;padding:14px;min-width:0;background:#fff}
+.adm .dk-cbt-card.is-selected{border-color:#b58a37;box-shadow:inset 3px 0 #d4ad58}
+.adm .dk-cbt-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#071f3d;overflow-wrap:anywhere}
+.adm .dk-cbt-card-head span{font-size:.72rem;padding:4px 8px;border-radius:20px}
+.adm .dk-cbt-published{background:#e5f5eb;color:#176339}
+.adm .dk-cbt-draft{background:#f3eee3;color:#795b20}
+.adm .dk-cbt-card p{margin:6px 0}
+.adm .dk-cbt-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+.adm .dk-cbt-actions button{padding:8px 3px;min-height:44px;margin:0;font-size:.75rem}
+.adm .dk-cbt-actions button:not(:first-child){background:#eef2f7;color:#071f3d}
+.adm .dk-cbt-actions button:not(:first-child):hover:not(:disabled){background:#dce5ef}
+.adm .dk-cbt-hero{background:linear-gradient(120deg,#071f3d,#123e70);border-radius:14px;padding:18px;color:white;margin-bottom:16px}
+.adm .dk-cbt-hero h1{color:white;margin-bottom:8px}
+.adm .dk-cbt-hero button{background:#d4ad58;color:#071f3d;margin:8px 0 0}
+.adm .dk-cbt-hero button:hover:not(:disabled){background:#e5c77d}
+.adm .dk-cbt-workspace{border-top:2px solid #d4ad58;margin-top:20px;padding-top:12px;scroll-margin-top:20px}
+@media(min-width:700px){.adm .dk-cbt-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.adm .dk-cbt-filters label:last-child{grid-column:auto}.adm .dk-cbt-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
