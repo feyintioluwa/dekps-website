@@ -964,7 +964,7 @@ function BroadsheetInner() {
                   {caEntered}
                   <em> / {eligible.length}</em>
                 </strong>
-                <small>Maximum 40 marks</small>
+                <small>Maximum 40 marks, including CBT and practical marks</small>
               </div>
               <div className="bs-stat">
                 <span>Exam entered</span>
