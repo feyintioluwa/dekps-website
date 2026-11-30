@@ -1,5 +1,7 @@
 "use client";
 import QuestionMath from "../../components/QuestionMath";
+import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
+import QuestionContentEditor from "../../components/QuestionContentEditor";
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import { parseQuestions as parse } from "@/lib/cbt-question-parser";
@@ -47,6 +49,18 @@ function TeacherCbt() {
   const [createStep,setCreateStep]=useState(1);
   const [creating,setCreating]=useState(false);
   const [preview, setPreview] = useState(false);
+  const [support, setSupport] = useState<{assessmentId:string;items:SupportingContent[]}>({assessmentId:"",items:[]});
+  const supportItems = support.assessmentId===sel?support.items:[];
+  async function previewContent(id:string) {
+    const form=new FormData();form.set("assessmentId",id);form.set("action","load");
+    try {
+      const r=await fetch("/api/teacher/cbt/content",{method:"POST",body:form});
+      const d=await r.json();
+      if(activeId.current!==id)return;
+      if(r.ok)setSupport({assessmentId:id,items:d.items??[]});
+      else if(r.status!==503)setMsg(d.error||"Could not load question content");
+    }catch{if(activeId.current===id)setMsg("Could not load supporting question content");}
+  }
   const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({});
   const activeId = useRef("");
   const requestSeq = useRef(0);
@@ -362,12 +376,13 @@ function TeacherCbt() {
                       {showQs ? "Hide questions" : "Show questions"}
                     </button>
                   </div>
-                  <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});}}>{preview?"Close preview":"Preview assessment"}</button>
+                  <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});if(!preview)void previewContent(sel);}}>{preview?"Close preview":"Preview assessment"}</button>
                   {preview && <section className="dk-cbt-card" aria-label="Read-only assessment preview">
                     <h3>Student question preview</h3>
                     <p>Preview only. Answers are not submitted or saved.</p>
                     {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
                       <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/></legend>
+                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id)}/>
                       {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;})}
                     </fieldset>)}
                   </section>}
@@ -387,7 +402,7 @@ function TeacherCbt() {
                           <p style={{ color: "#18212f", fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. <QuestionMath text={q.question}/>{q.pulled ? " (pulled from a test)" : ""}</p>
                           {(["A", "B", "C", "D"] as const).map((L) => {
                             const t = q[`option_${L.toLowerCase()}` as "option_a"];
-                            return t ? <p key={L} style={{ fontWeight: q.correct === L ? 700 : 400, color: q.correct === L ? "#1b7a3a" : "#687385" }}>{L}) {t}{q.correct === L ? " ✓" : ""}</p> : null;
+                            return t ? <p key={L} style={{ fontWeight: q.correct === L ? 700 : 400, color: q.correct === L ? "#1b7a3a" : "#687385" }}>{L}) <QuestionMath text={t}/>{q.correct === L ? " ✓" : ""}</p> : null;
                           })}
                           <div className="adm-row" style={{ marginTop: 8 }}>
                             {!q.pulled && <button disabled={busy} onClick={() => { setEditQ(q.id); setEditQText(toText(q)); }}>Edit</button>}
@@ -400,10 +415,11 @@ function TeacherCbt() {
                     </div>
                   ))}
 
-                  <h3>Add questions</h3>
+                  <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(activeId.current===sel)setSupport({assessmentId:sel,items});}} />
+              <h3>Add questions</h3>
                   <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+(a.kind==="exam"?"Exam":"Test")+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
                   <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
-                  <ManualQuestionBuilder disabled={busy} onAdd={(block)=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
+                  <ManualQuestionBuilder key={sel} disabled={busy} onAdd={(block)=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
                   <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
 
                   {siblings.length > 0 && (
