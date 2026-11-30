@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { getTeacher, teacherDenied, type TeacherCtx } from "@/lib/teacher";
 
 type Pair = {
@@ -391,6 +392,9 @@ export async function POST(request: Request) {
 
   // Create tests/exams for selected eligible classes.
   if (b.action === "createMany") {
+    const marks=assessmentMarks(b.kind,b.maxScore);
+    if(!marks)return fail("Invalid assessment type or marks",400);
+    if(!EXTENDED_CBT_MARKS_READY && (marks.kind==="test2"||marks.kind==="combined"))return fail("Extended assessment scoring is not enabled yet",409);
     const classIds = (
       (b.classIds ?? []) as string[]
     ).map(String);
@@ -436,14 +440,8 @@ export async function POST(request: Request) {
       term_id: b.termId,
       class_id,
       subject_id: subjectId,
-      kind: b.kind === "exam" ? "exam" : "test1",
+      ...marks,
       mode: "cbt",
-      max_score:
-        b.kind === "exam"
-          ? 60
-          : Number(b.maxScore) === 20
-            ? 20
-            : 40,
       duration_minutes: duration,
       start_at: null,
       end_at: null,
