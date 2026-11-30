@@ -17,6 +17,8 @@ import { useConfirm } from "../Dialog";
 type Opt = { id: string; name: string };
 
 type Item = { subject_id: string; position: number };
+type SubjectGroup = Opt & { subjectIds: string[] };
+const subjectKey = (name: string) => name.trim().normalize("NFKC").replace(/\s+/g, " ").toLocaleLowerCase();
 
 
 
@@ -210,7 +212,12 @@ export default function ClassSubjects() {
 
 
 
-      const next: Item[] = d.items;
+      const seen = new Set<string>();
+      const next: Item[] = (d.items ?? []).filter((item: Item) => {
+        if (seen.has(item.subject_id)) return false;
+        seen.add(item.subject_id);
+        return true;
+      });
 
 
 
@@ -332,19 +339,29 @@ export default function ClassSubjects() {
 
 
 
-  const rows = items
+  const rows: SubjectGroup[] = (() => {
+    const groups = new Map<string, SubjectGroup>();
+    for (const item of items) {
+      const subject = subjects.find((s) => s.id === item.subject_id);
+      if (!subject) continue;
+      const key = subjectKey(subject.name);
+      const group = groups.get(key) ?? { id: subject.id, name: subject.name.trim(), subjectIds: [] };
+      if (!group.subjectIds.includes(subject.id)) group.subjectIds.push(subject.id);
+      groups.set(key, group);
+    }
+    return Array.from(groups.values());
+  })();
 
-    .map((it) => subjects.find((s) => s.id === it.subject_id))
-
-    .filter((s): s is Opt => !!s);
-
-
-
-  const available = subjects.filter(
-
-    (s) => !items.some((i) => i.subject_id === s.id)
-
-  );
+  const assignedNames = new Set(rows.map((subject) => subjectKey(subject.name)));
+  const available = (() => {
+    const seen = new Set<string>();
+    return subjects.filter((subject) => {
+      const key = subjectKey(subject.name);
+      if (!key || assignedNames.has(key) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
 
 
 
