@@ -5,7 +5,7 @@ const fail = (error: string, status = 400) => NextResponse.json({error}, {status
 import { adminClient } from "@/lib/admin";
 export async function POST(request: Request) {
   const auth = adminClient(request);
-  if ("error" in auth) return fail(auth.error, auth.status);
+  if ("error" in auth) return fail(auth.error ?? "Admin authorization failed", auth.status ?? 500);
   const db = auth.sb;
   const form = await request.formData().catch(() => null);
   const id = form?.get("assessmentId");
