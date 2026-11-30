@@ -18,6 +18,10 @@ Do not deploy this branch to production or run SQL during active examinations. K
 
 The app accepts images up to 4 MiB to allow multipart overhead on Vercel; the bucket limit is 5 MiB. Passages are copied into selected saved questions within a single assessment; they are not linked across assessments. The new editor edits saved questions, not unsaved bulk text.
 
+## Additional prepared scripts
+- `02d_duplicate_assessment.sql`: after 02a, review and install the atomic draft duplication function. It copies saved questions and supporting content to a different class or term, not student work or dates. Shared immutable image references must be retained. Verify duplicate conflicts and permissions.
+- `03a_marks_preflight.sql`: read-only scoring schema and function inspection; required before preparing the actual scoring migration.
+
 ## Remaining Task 6 SQL (not prepared)
 - 03_assessment_marks.sql — assessment types and marks constraints.
 - 04_score_sync.sql — safe score synchronization, if required.
