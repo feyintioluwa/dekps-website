@@ -59,6 +59,8 @@ function TeacherCbt() {
   const [alsoSel, setAlsoSel] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({});
   const activeId = useRef("");
   const requestSeq = useRef(0);
   const resultSeq = useRef(0);
@@ -153,6 +155,7 @@ function TeacherCbt() {
   function selectAsm(id: string, dur?: string, instr?: string) {
     const a = asms.find((x) => x.id === id);
     activeId.current = id; resultSeq.current++; requestSeq.current++;
+    setPreview(false); setPreviewAnswers({});
     setSel(id); setRows([]); setQcount(0); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
@@ -169,7 +172,7 @@ function TeacherCbt() {
   const deleteTest = () => guard(async () => {
     if (!(await ask({ title: "Delete this test/exam?", message: "This deletes the test/exam and all its questions. This cannot be undone. It only works if no student has started it.", confirmText: "Delete", danger: true }))) return;
     await post({ action: "deleteAssessment", assessmentId: sel });
-    setSel(""); setQlist([]); setRows([]); await load(); setMsg("Deleted.");
+    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); await load(); setMsg("Deleted.");
   });
   const toText = (q: QRow) =>
     `${q.question}\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
@@ -319,7 +322,7 @@ function TeacherCbt() {
                 <section id="dk-cbt-workspace" className="dk-cbt-workspace"><h2>{cur ? name(subjects,cur.subject_id)+" · "+name(classes,cur.class_id) : "Selected assessment"}</h2>
                   <div className="adm-row" style={{ margin: "8px 0" }}>
                     <button onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
-                    <button onClick={loadResults}>View results</button>
+                    <button onClick={()=>loadResults()}>View results</button>
                     <button onClick={finalize}>Finalize overdue</button>
                   </div>
                   <h3>Test details</h3>
@@ -348,11 +351,20 @@ function TeacherCbt() {
                   </p>
 
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                    <h3>Questions ({qlist.length})</h3>
+                    <h3 id="dk-cbt-questions">Questions ({qlist.length})</h3>
                     <button type="button" onClick={() => setShowQs((v) => !v)}>
                       {showQs ? "Hide questions" : "Show questions"}
                     </button>
                   </div>
+                  <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});}}>{preview?"Close preview":"Preview assessment"}</button>
+                  {preview && <section className="dk-cbt-card" aria-label="Read-only assessment preview">
+                    <h3>Student question preview</h3>
+                    <p>Preview only. Answers are not submitted or saved.</p>
+                    {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
+                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. {q.question}</legend>
+                      {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) {option}</label>:null;})}
+                    </fieldset>)}
+                  </section>}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
                   {showQs && qlist.map((q, i) => (
                     <div key={q.id} style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
