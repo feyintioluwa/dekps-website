@@ -1,5 +1,6 @@
 
 "use client";
+import QuestionMath from "../components/QuestionMath";
 import {
   FormEvent,
   useCallback,
@@ -490,7 +491,7 @@ function CbtPageInner() {
                     </span>
                   </div>
                   <h2 className="cbt-question-text">
-                    {q.question}
+                    <QuestionMath text={q.question}/>
                   </h2>
                   <div
                     className="cbt-options"
@@ -519,7 +520,7 @@ function CbtPageInner() {
                             {letter}
                           </span>
                           <span className="cbt-answer-text">
-                            {option}
+                            <QuestionMath text={option}/>
                           </span>
                           {selected && (
                             <span
