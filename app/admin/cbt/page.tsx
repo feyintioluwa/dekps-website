@@ -47,6 +47,8 @@ export default function AdminCbt() {
   const [alsoSel, setAlsoSel] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({});
   const activeId = useRef("");
   const requestSeq = useRef(0);
   const resultSeq = useRef(0);
@@ -132,6 +134,7 @@ export default function AdminCbt() {
   function selectAsm(id: string, dur?: string, instr?: string) {
     const a = asms.find((x) => x.id === id);
     activeId.current = id; resultSeq.current++; requestSeq.current++;
+    setPreview(false); setPreviewAnswers({});
     setSel(id); setRows([]); setQcount(0); setSrcSel(new Set()); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false);
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
@@ -148,7 +151,7 @@ export default function AdminCbt() {
   const deleteTest = () => guard(async () => {
     if (!(await ask({ title: "Delete this test/exam?", message: "This deletes the test/exam and all its questions. This cannot be undone.", confirmText: "Delete", danger: true }))) return;
     await post({ action: "deleteAssessment", assessmentId: sel });
-    setSel(""); setQlist([]); setRows([]); await load(); setMsg("Deleted.");
+    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); await load(); setMsg("Deleted.");
   });
   const deleteEverything = () => guard(async () => {
     if (!(await ask({
@@ -159,7 +162,7 @@ export default function AdminCbt() {
       typeToConfirm: "DELETE",
     }))) return;
     await post({ action: "deleteAll", assessmentId: sel, confirm: "DELETE" });
-    setSel(""); setQlist([]); setRows([]); setEditQ(null);
+    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); setEditQ(null);
     await load();
     setMsg("Deleted, including the students' attempts and answers.");
   });
@@ -167,7 +170,7 @@ export default function AdminCbt() {
     const n = asms.filter((a) => !a.is_published).length;
     if (!(await ask({ title: `Delete all ${n} draft tests/exams?`, message: "Drafts that students have started, or whose questions are used in an exam, are kept. This cannot be undone.", confirmText: "Delete drafts", danger: true }))) return;
     const d = await post({ action: "deleteDrafts" });
-    setSel(""); setQlist([]); setRows([]); setEditQ(null);
+    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); setEditQ(null);
     await load();
     setMsg(`${d.deleted} draft(s) deleted` + (d.skipped ? `, ${d.skipped} kept (started by students or used in an exam).` : "."));
   });
@@ -295,7 +298,7 @@ export default function AdminCbt() {
             <section id="dk-cbt-workspace" className="dk-cbt-workspace"><h2>{cur ? name(subjects,cur.subject_id)+" · "+name(classes,cur.class_id) : "Selected assessment"}</h2>
               <div className="adm-row" style={{ margin: "8px 0" }}>
                 <button onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
-                <button onClick={loadResults}>View results</button>
+                <button onClick={()=>loadResults()}>View results</button>
                 <button onClick={finalize}>Finalize overdue</button>
               </div>
               <h3>Test details</h3>
@@ -323,12 +326,21 @@ export default function AdminCbt() {
               )}
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <h3>Questions ({qlist.length})</h3>
+                <h3 id="dk-cbt-questions">Questions ({qlist.length})</h3>
                 <button type="button" onClick={() => setShowQs((v) => !v)}>
                   {showQs ? "Hide questions" : "Show questions"}
                 </button>
               </div>
-              {showQs && qlist.length === 0 && <p>No questions yet.</p>}
+              <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});}}>{preview?"Close preview":"Preview assessment"}</button>
+                  {preview && <section className="dk-cbt-card" aria-label="Read-only assessment preview">
+                    <h3>Student question preview</h3>
+                    <p>Preview only. Answers are not submitted or saved.</p>
+                    {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
+                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. {q.question}</legend>
+                      {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) {option}</label>:null;})}
+                    </fieldset>)}
+                  </section>}
+                  {showQs && qlist.length === 0 && <p>No questions yet.</p>}
               {showQs && qlist.map((q, i) => (
                 <div key={q.id} style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
                   {editQ === q.id ? (
