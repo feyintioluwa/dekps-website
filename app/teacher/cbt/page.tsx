@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { parseQuestions as parse } from "@/lib/cbt-question-parser";
 import AssessmentDashboard from "../../components/AssessmentDashboard";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import "../../admin/students/admin.css";
@@ -11,30 +12,9 @@ type Opt = { id: string; name: string };
 type Asm = { id: string; kind: string; class_id: string; subject_id: string; max_score: number; duration_minutes: number; start_at: string | null; end_at: string | null; is_published: boolean; instructions: string | null };
 type Link = { class_id: string; subject_id: string };
 type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; pulled: boolean };
-type Q = { question: string; a: string; b: string; c: string; d: string; correct: string };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
 
 const API = "/api/teacher/cbt";
-
-// Format: question line, A) B) C) D) lines, "Answer: B", blank line between questions
-function parse(text: string): { qs: Q[]; errors: string[] } {
-  const qs: Q[] = [], errors: string[] = [];
-  text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).forEach((block, i) => {
-    const q: Q = { question: "", a: "", b: "", c: "", d: "", correct: "" };
-    const qLines: string[] = [];
-    for (const line of block.split("\n").map((l) => l.trim())) {
-      const o = line.match(/^([A-Da-d])[).:]\s*(.+)$/);
-      const a = line.match(/^answer\s*[:=-]\s*([A-Da-d])/i);
-      if (a) q.correct = a[1].toUpperCase();
-      else if (o) (q as unknown as Record<string, string>)[o[1].toLowerCase()] = o[2];
-      else qLines.push(line);
-    }
-    q.question = qLines.join("\n").replace(/^\d+[).]\s*/, "");
-    if (!q.question || !q.a || !q.b || !q.correct) errors.push(`Question ${i + 1} is incomplete`);
-    else qs.push(q);
-  });
-  return { qs, errors };
-}
 
 export default function TeacherCbtPage() {
   // watchMessages: the message at the top of the page also pops up as a toast
