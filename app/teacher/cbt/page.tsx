@@ -4,7 +4,7 @@ import QuestionSupportingContent, {type SupportingContent} from "../../component
 import QuestionContentEditor from "../../components/QuestionContentEditor";
 
 import { useEffect, useState, useRef, useMemo } from "react";
-import { parseQuestions as parse } from "@/lib/cbt-question-parser";
+import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question-parser";
 import AssessmentDashboard from "../../components/AssessmentDashboard";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
@@ -144,7 +144,7 @@ function TeacherCbt() {
     if (!id) return;
     const seq = ++resultSeq.current;
     try { const d = await post({ action: "results", assessmentId: id }); if (activeId.current === id && seq === resultSeq.current) { setRows(d.rows); setQcount(d.questionCount); } }
-    catch (e) { setMsg((e as Error).message); }
+    catch (e) { if(activeId.current===id && seq===resultSeq.current)setMsg((e as Error).message); }
   }
   async function finalize() {
     try { const d = await post({ action: "finalize", assessmentId: sel }); setMsg(`${d.finalized} overdue attempts finalized.`); loadResults(); }
@@ -155,7 +155,7 @@ function TeacherCbt() {
     if (!id) return;
     const seq = ++requestSeq.current;
     try { const d = await post({ action: "listQuestions", assessmentId: id }); if (activeId.current === id && seq === requestSeq.current) setQlist(d.questions); }
-    catch (e) { setMsg((e as Error).message); }
+    catch (e) { if(activeId.current===id && seq===requestSeq.current)setMsg((e as Error).message); }
   }
   function selectAsm(id: string, dur?: string, instr?: string) {
     const a = asms.find((x) => x.id === id);
@@ -239,7 +239,7 @@ function TeacherCbt() {
       </div>
 
       <main style={{ maxWidth: 1100, margin: "0 auto", padding: "20px 16px 60px" }}>
-        <div className="adm">
+        <div className="adm dk-cbt-page">
           <div className="dk-cbt-hero"><h1>Tests &amp; Exams (CBT)</h1><span>Assessment management</span><div><button type="button" disabled={!classes.length || busy} aria-expanded={showCreate} onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close creation form":"+ Create assessment"}</button></div></div>
 
           {msg && <p className="adm-msg">{msg}</p>}
@@ -326,7 +326,7 @@ function TeacherCbt() {
 
               </section>}
           <h2>Manage assessments</h2>
-          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} selected={sel} disabled={busy} onOpen={async (id,mode)=>{
+          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} selected={sel} disabled={busy||creating} onOpen={async (id,mode)=>{
             if (id !== sel && (qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))) {
               if (!(await ask({title:"Switch assessment?",message:"Unsaved question text or details will be discarded.",confirmText:"Switch"}))) return;
               setQtext("");
@@ -417,9 +417,9 @@ function TeacherCbt() {
 
                   <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(activeId.current===sel)setSupport({assessmentId:sel,items});}} />
               <h3>Add questions</h3>
-                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+(a.kind==="exam"?"Exam":"Test")+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
-                  <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
-                  <ManualQuestionBuilder key={sel} disabled={busy} onAdd={(block)=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
+                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+(a.kind==="exam"?"Exam":"Test")+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <ManualQuestionBuilder key={sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
 
                   {siblings.length > 0 && (
@@ -464,10 +464,10 @@ function TeacherCbt() {
                   {rows.length > 0 || qcount > 0 ? (
                     <>
                       <h3>Results ({qcount} questions)</h3>
-                      <table>
+                      <div className="dk-cbt-results-scroll" role="region" aria-label="Assessment results" tabIndex={0}><table>
                         <thead><tr><th>Name</th><th>Login ID</th><th>Status</th><th>Score</th></tr></thead>
                         <tbody>{rows.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.loginId}</td><td>{r.submitted_at ? "Submitted" : "In progress"}</td><td>{r.score ?? "-"}</td></tr>)}</tbody>
-                      </table>
+                      </table></div>
                     </>
                   ) : null}
                 </section>
