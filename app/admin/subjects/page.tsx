@@ -1377,10 +1377,10 @@ export default function ClassSubjects() {
                                 </div>
 
                               ) : (
-
-                                <strong>{s.name}</strong>
-                                    {s.subjectIds.length > 1 && <small>{s.subjectIds.length} matching records grouped together</small>}
-
+                                <>
+                                  <strong>{s.name}</strong>
+                                  {s.subjectIds.length > 1 && <small>{s.subjectIds.length} matching records grouped together</small>}
+                                </>
                               )}
 
                             </div>
