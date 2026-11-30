@@ -1289,6 +1289,7 @@ export default function StudentEntry({
                 CA /40 · Exam /60 · Total /100
 
               </p>
+              <p>Enter the full CA total, including CBT and manual or practical marks. A saved CA replaces the previous CA, not adds to it.</p>
 
             </div>
 
