@@ -1,4 +1,5 @@
 "use client";
+import QuestionMath from "../../components/QuestionMath";
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import { parseQuestions as parse } from "@/lib/cbt-question-parser";
@@ -165,7 +166,7 @@ function TeacherCbt() {
     activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); await load(); setMsg("Deleted.");
   });
   const toText = (q: QRow) =>
-    `${q.question}\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
+    `$<QuestionMath text={q.question}/>\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
   const saveQuestion = (id: string) => guard(async () => {
     const { qs, errors } = parse(editQText);
     if (errors.length || qs.length !== 1) { setMsg("Keep one question: the question, A) to D) lines, then Answer: B"); return; }
@@ -366,8 +367,8 @@ function TeacherCbt() {
                     <h3>Student question preview</h3>
                     <p>Preview only. Answers are not submitted or saved.</p>
                     {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
-                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. {q.question}</legend>
-                      {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) {option}</label>:null;})}
+                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/></legend>
+                      {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;})}
                     </fieldset>)}
                   </section>}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
@@ -383,7 +384,7 @@ function TeacherCbt() {
                         </>
                       ) : (
                         <>
-                          <p style={{ color: "#18212f", fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. {q.question}{q.pulled ? " (pulled from a test)" : ""}</p>
+                          <p style={{ color: "#18212f", fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. <QuestionMath text={q.question}/>{q.pulled ? " (pulled from a test)" : ""}</p>
                           {(["A", "B", "C", "D"] as const).map((L) => {
                             const t = q[`option_${L.toLowerCase()}` as "option_a"];
                             return t ? <p key={L} style={{ fontWeight: q.correct === L ? 700 : 400, color: q.correct === L ? "#1b7a3a" : "#687385" }}>{L}) {t}{q.correct === L ? " ✓" : ""}</p> : null;
