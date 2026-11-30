@@ -1,6 +1,7 @@
 
 "use client";
 import QuestionMath from "../components/QuestionMath";
+import QuestionSupportingContent from "../components/QuestionSupportingContent";
 import {
   FormEvent,
   useCallback,
@@ -28,6 +29,8 @@ type Item = {
 };
 type Question = {
   id: string;
+  passage_text?: string | null;
+  image_url?: string | null;
   question: string;
   option_a: string;
   option_b: string;
@@ -490,6 +493,7 @@ function CbtPageInner() {
                       Select one answer
                     </span>
                   </div>
+                  <QuestionSupportingContent content={q}/>
                   <h2 className="cbt-question-text">
                     <QuestionMath text={q.question}/>
                   </h2>
