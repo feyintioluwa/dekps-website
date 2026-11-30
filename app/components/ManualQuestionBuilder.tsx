@@ -1,4 +1,5 @@
 "use client";
+import QuestionMath from "./QuestionMath";
 import { useState } from "react";
 const letters = ["A","B","C","D"] as const;
 export default function ManualQuestionBuilder({disabled,onAdd}:{disabled:boolean;onAdd:(block:string)=>void}) {
@@ -28,6 +29,11 @@ export default function ManualQuestionBuilder({disabled,onAdd}:{disabled:boolean
           {symbols.map(s=><button key={s} type="button" disabled={disabled} aria-label={"Append "+s} onClick={()=>insertSymbol(s)} style={{minHeight:44,minWidth:0,padding:4,fontSize:"1.1rem"}}>{s}</button>)}
         </div>
         <small>Symbols are appended to the selected question or option.</small>
+        <p>Formatted expressions: replace the sample values after inserting a template.</p>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+          {["[[frac:2x+5|3]]","[[sqrt:x+1]]","[[pow:x|2]]","[[sub:H|2]]"].map((s,i)=><button key={s} type="button" disabled={disabled} onClick={()=>insertSymbol(s)}>{["Fraction","Root","Power","Subscript"][i]}</button>)}
+        </div>
+        <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>Preview: <QuestionMath text={target==="question"?question:options[Number(target)]}/></p>
       </div>
       <p>Enter four options and select the correct answer.</p>
       {letters.map((letter,i)=><div key={letter} style={{display:"flex",gap:8,alignItems:"center"}}>
