@@ -919,3 +919,12 @@
     animation: none !important;
   }
 }
+
+/* Task 6.9: prevent long passages and equations from widening the exam. */
+.cbt-question-card,.cbt-options,.cbt-answer-option,.cbt-answer-text{min-width:0}
+.cbt-question-card .dk-cbt-supporting-content{overflow-wrap:anywhere}
+.cbt-question-card .dk-cbt-supporting-content img{max-width:100%;height:auto}
+@media(max-width:650px){
+  .cbt-question-number{min-height:44px}
+  .cbt-question-card .dk-cbt-supporting-content section{padding:10px}
+}
