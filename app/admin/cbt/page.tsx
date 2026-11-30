@@ -1,5 +1,6 @@
 "use client";
 import QuestionMath from "../../components/QuestionMath";
+import { assessmentLabel, defaultMaxScore, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
 import QuestionContentEditor from "../../components/QuestionContentEditor";
 
@@ -161,7 +162,7 @@ export default function AdminCbt() {
   const deleteEverything = () => guard(async () => {
     if (!(await ask({
       title: "Delete permanently?",
-      message: `This permanently deletes this ${cur?.kind === "exam" ? "exam" : "test"}, its questions, and ALL student attempts and answers. It cannot be undone.`,
+      message: `This permanently deletes this ${assessmentLabel(cur?.kind??"").toLowerCase()}, its questions, and ALL student attempts and answers. It cannot be undone.`,
       confirmText: "Delete permanently",
       danger: true,
       typeToConfirm: "DELETE",
@@ -260,14 +261,15 @@ export default function AdminCbt() {
             <option value="">{!classIds.length ? "Tick a class first" : classSubjects.length ? "Select subject" : "No subjects set for these classes"}</option>
             {classSubjects.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, maxScore: e.target.value === "exam" ? "60" : "40" })}><option value="test1">Test</option><option value="exam">Exam (60 marks)</option></select>
+          <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, maxScore: String(defaultMaxScore(e.target.value)) })}><option value="test1">Test (20 or 40 marks)</option><option value="exam">Exam (60 marks)</option><option value="test2" disabled={!EXTENDED_CBT_MARKS_READY}>Test 2 (20 marks)</option><option value="combined" disabled={!EXTENDED_CBT_MARKS_READY}>Combined assessment (100 marks)</option></select>
           </div>
           <div hidden={createStep!==2}>
           <div className="adm-row">
             <div style={{ flex: 1 }}>
               <label style={labelStyle}>Maximum score (marks)</label>
-              {f.kind === "exam" ? (
-                <input value="60" readOnly />
+              {!EXTENDED_CBT_MARKS_READY&&<small>Test 2 and combined assessment will be enabled after scoring migration verification.</small>}
+              {f.kind !== "test1" ? (
+                <input value={String(defaultMaxScore(f.kind))} readOnly aria-label="Fixed maximum marks" />
               ) : (
                 <select value={f.maxScore} onChange={(e) => setF({ ...f, maxScore: e.target.value })}>
                   <option value="20">20 marks</option>
@@ -284,8 +286,9 @@ export default function AdminCbt() {
           </div>
           {createStep===3 && <div className="dk-cbt-card">
             <h3>Review assessment</h3>
-            <p><strong>{name(subjects,f.subjectId)}</strong> · {f.kind==="exam"?"Examination":"Test"}</p>
+            <p><strong>{name(subjects,f.subjectId)}</strong> · {assessmentLabel(f.kind)}</p>
             <p>{f.maxScore} marks · {f.duration} minutes</p>
+            {f.kind==="combined"&&<p>Combined results split into CA (40) and Exam (60).</p>}
             <p>Classes: {classes.filter(x=>classIds.includes(x.id)).map(x=>x.name).join(", ")}</p>
             <p>Term: {terms?.find(t=>String(t.id)===f.termId)?termLabel(terms.find(t=>String(t.id)===f.termId)!):f.termId}</p>
             <p style={{whiteSpace:"pre-wrap"}}>Instructions: {f.instructions||"None"}</p>
@@ -331,7 +334,7 @@ export default function AdminCbt() {
               <textarea rows={2} placeholder="Instructions shown to students (optional)" value={editInstr} onChange={(e) => setEditInstr(e.target.value)} />
               <div className="adm-row">
                 <button disabled={busy} onClick={saveDetails}>Save details</button>
-                <button style={{ background: "#9e1824" }} disabled={busy} onClick={deleteTest}>Delete this {cur?.kind === "exam" ? "exam" : "test"}</button>
+                <button style={{ background: "#9e1824" }} disabled={busy} onClick={deleteTest}>Delete this {assessmentLabel(cur?.kind??"").toLowerCase()}</button>
                 <button
                   style={{ background: "#5c0f17" }}
                   disabled={busy || !!cur?.is_published}
@@ -392,7 +395,7 @@ export default function AdminCbt() {
 
               <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/admin/cbt/content" adminKey={key} disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(activeId.current===sel)setSupport({assessmentId:sel,items});}} />
               <h3>Add questions</h3>
-                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+(a.kind==="exam"?"Exam":"Test")+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(a.kind)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <ManualQuestionBuilder key={sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
               <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
@@ -400,7 +403,7 @@ export default function AdminCbt() {
               {siblings.length > 0 && (
                 <div style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
                   <p style={{ fontSize: ".85rem", color: "#687385", marginBottom: 6 }}>
-                    Also add these questions to the same {cur?.kind === "exam" ? "exam" : "test"} for:
+                    Also add these questions to the same {assessmentLabel(cur?.kind??"").toLowerCase()} for:
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
                     {siblings.map((a) => (
