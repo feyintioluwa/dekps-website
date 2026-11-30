@@ -446,58 +446,26 @@ export default function ClassSubjects() {
 
 
   const move = (subjectId: string, dir: -1 | 1) => {
-
     if (locked || editId) return;
-
-
-
     setItems((current) => {
-
-      const next = [...current];
-
-
-
-      const i = next.findIndex(
-
-        (item) => item.subject_id === subjectId
-
-      );
-
-
-
-      const j = i + dir;
-
-
-
-      if (i < 0 || j < 0 || j >= next.length) {
-
-        return current;
-
+      const grouped = new Map<string, Item[]>();
+      for (const item of current) {
+        const subject = subjects.find((entry) => entry.id === item.subject_id);
+        if (!subject) continue;
+        const key = subjectKey(subject.name);
+        const group = grouped.get(key) ?? [];
+        group.push(item);
+        grouped.set(key, group);
       }
-
-
-
-      [next[i], next[j]] = [next[j], next[i]];
-
-
-
-      return next.map((item, index) => ({
-
-        ...item,
-
-        position: index + 1,
-
-      }));
-
+      const groups = Array.from(grouped.values());
+      const i = groups.findIndex((group) => group.some((item) => item.subject_id === subjectId));
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= groups.length) return current;
+      [groups[i], groups[j]] = [groups[j], groups[i]];
+      return groups.flat().map((item, index) => ({ ...item, position: index + 1 }));
     });
-
-
-
     setMsg("");
-
   };
-
-
 
   const saveArrangement = () =>
 
@@ -581,67 +549,33 @@ export default function ClassSubjects() {
 
 
 
-  const remove = (s: Opt) =>
-
+  const remove = (s: SubjectGroup) =>
     act(async () => {
-
       if (managementLocked) return;
-
-
-
       const confirmed = await ask({
-
         title: "Remove subject?",
-
-        message: `Remove "${s.name}" from ${className}? Scores already saved are NOT deleted, but the subject will no longer appear in this class's template or in newly published results.`,
-
+        message: "Remove \"" + s.name + "\" from " + className + "?" +
+          (s.subjectIds.length > 1 ? " This removes all " + s.subjectIds.length + " matching subject links from this class." : "") +
+          " Existing saved scores are NOT deleted.",
         confirmText: "Remove",
-
         danger: true,
-
       });
-
-
-
       if (!confirmed) return;
-
-
-
-      await post({
-
-        action: "remove",
-
-        classId,
-
-        subjectId: s.id,
-
-      });
-
-
-
-      setSel((cur) => {
-
-        const next = new Set(cur);
-
-        next.delete(s.id);
-
+      for (const subjectId of s.subjectIds) {
+        await post({ action: "remove", classId, subjectId });
+      }
+      setSel((current) => {
+        const next = new Set(current);
+        for (const subjectId of s.subjectIds) next.delete(subjectId);
         return next;
-
       });
-
-
-
       await loadClass(classId);
-
-
-
-      setMsg(`"${s.name}" removed from ${className}.`);
-
+      setMsg("\"" + s.name + "\" removed from " + className + ".");
     });
 
-
-
   // ======================================================
+  
+  // BULK REMOVAL  // ======================================================
 
   // BULK REMOVAL
 
@@ -649,141 +583,52 @@ export default function ClassSubjects() {
 
 
 
-  const toggleRow = (id: string) => {
-
-    setSel((cur) => {
-
-      const next = new Set(cur);
-
-
-
-      if (next.has(id)) {
-
-        next.delete(id);
-
-      } else {
-
-        next.add(id);
-
+  const toggleRow = (group: SubjectGroup) => {
+    setSel((current) => {
+      const next = new Set(current);
+      const selected = group.subjectIds.every((id) => next.has(id));
+      for (const id of group.subjectIds) {
+        if (selected) next.delete(id);
+        else next.add(id);
       }
-
-
-
       return next;
-
     });
-
   };
 
-
-
   const allRowsTicked =
-
-    rows.length > 0 && rows.every((s) => sel.has(s.id));
-
-
+    rows.length > 0 && rows.every((group) => group.subjectIds.every((id) => sel.has(id)));
 
   const toggleAllRows = () =>
-
-    setSel(
-
-      allRowsTicked
-
-        ? new Set()
-
-        : new Set(rows.map((s) => s.id))
-
-    );
-
-
+    setSel(allRowsTicked ? new Set() : new Set(rows.flatMap((group) => group.subjectIds)));
 
   const removeSelected = () =>
-
     act(async () => {
-
       if (managementLocked) return;
-
-
-
-      const chosen = rows.filter((s) => sel.has(s.id));
-
-
-
-      if (chosen.length === 0) return;
-
-
-
-      const names = chosen
-
-        .map((s) => `"${s.name}"`)
-
-        .join(", ");
-
-
-
+      const chosen = rows.filter((group) => group.subjectIds.every((id) => sel.has(id)));
+      if (!chosen.length) return;
+      const names = chosen.map((group) => "\"" + group.name + "\"").join(", ");
+      const ids = chosen.flatMap((group) => group.subjectIds);
       const confirmed = await ask({
-
-        title: `Remove ${chosen.length} subject${
-
-          chosen.length === 1 ? "" : "s"
-
-        }?`,
-
-        message: `Remove ${names} from ${className}? Scores already saved are NOT deleted, but these subjects will no longer appear in this class's template or in newly published results.`,
-
+        title: "Remove " + chosen.length + " selected subject" + (chosen.length === 1 ? "" : "s") + "?",
+        message: "Remove " + names + " from " + className + "? Existing saved scores are NOT deleted.",
         confirmText: "Remove",
-
         danger: true,
-
       });
-
-
-
       if (!confirmed) return;
-
-
-
       try {
-
-        for (const s of chosen) {
-
-          await post({
-
-            action: "remove",
-
-            classId,
-
-            subjectId: s.id,
-
-          });
-
+        for (const subjectId of ids) {
+          await post({ action: "remove", classId, subjectId });
         }
-
       } finally {
-
         setSel(new Set());
-
         await loadClass(classId);
-
       }
-
-
-
-      setMsg(
-
-        `${chosen.length} subject${
-
-          chosen.length === 1 ? "" : "s"
-
-        } removed from ${className}.`
-
-      );
-
+      setMsg(chosen.length + " subject group(s) removed from " + className + ".");
     });
 
-
-
   // ======================================================
+
+  // ADD EXISTING SUBJECTS  // ======================================================
 
   // ADD EXISTING SUBJECTS
 
@@ -917,115 +762,33 @@ export default function ClassSubjects() {
 
 
 
-  const saveRename = (s: Opt) =>
-
+  const saveRename = (s: SubjectGroup) =>
     act(async () => {
-
       if (managementLocked) return;
-
-
-
       const name = editName.trim().replace(/\s+/g, " ");
-
-
-
       if (!name || name === s.name) return;
-
-
-
-      const preview = await fetch(
-
-        `/api/admin/subjects?renamePreview=${encodeURIComponent(
-
-          s.id
-
-        )}`,
-
-        { headers: h }
-
-      );
-
-
-
-      const details = await preview.json();
-
-
-
-      if (!preview.ok) {
-
-        throw new Error(
-
-          details.error || "Could not verify affected classes."
-
-        );
-
-      }
-
-
-
-      const affected: string[] =
-
-        details.affectedClasses ?? [];
-
-
-
+      const duplicateIds = subjects
+        .filter((subject) => subjectKey(subject.name) === subjectKey(s.name))
+        .map((subject) => subject.id);
+      const previews = await Promise.all(duplicateIds.map(async (id) => {
+        const response = await fetch("/api/admin/subjects?renamePreview=" + encodeURIComponent(id), { headers: h });
+        const details = await response.json();
+        if (!response.ok) throw new Error(details.error || "Could not verify affected classes.");
+        return details.affectedClasses ?? [];
+      }));
+      const affected: string[] = Array.from(new Set(previews.flat()));
       const confirmed = await ask({
-
         title: "Rename subject globally?",
-
-        message: `Change "${s.name}" to "${name}" in ${
-
-          affected.length
-
-        } class${affected.length === 1 ? "" : "es"}: ${
-
-          affected.join(", ") || "none currently"
-
-        }. Existing scores and assignments remain linked to the same subject. Already-published results retain their saved names.`,
-
+        message: "Change \"" + s.name + "\" to \"" + name + "\" in " + affected.length + " class(es): " + (affected.join(", ") || "none currently") + ". Existing scores and assignments remain linked to their original subject records.",
         confirmText: "Rename everywhere",
-
       });
-
-
-
       if (!confirmed) return;
-
-
-
-      await post({
-
-        action: "rename",
-
-        subjectId: s.id,
-
-        name,
-
-      });
-
-
-
+      await post({ action: "renameMany", subjectIds: duplicateIds, expectedName: s.name, name });
       setEditId("");
-
-
-
       await loadAll();
-
-
-
-      setMsg(
-
-        `Renamed to "${name}" across ${affected.length} class${
-
-          affected.length === 1 ? "" : "es"
-
-        }. Already-published results keep their saved names.`
-
-      );
-
+      await loadClass(classId);
+      setMsg("Renamed to \"" + name + "\" across " + affected.length + " class(es). Existing scores remain linked.");
     });
-
-
 
   const destinations = classes.filter(c => c.id !== classId);
 
@@ -1445,7 +1208,7 @@ export default function ClassSubjects() {
 
                       <span className="subject-admin__selection">
 
-                        {sel.size} selected
+                        {rows.filter((group) => group.subjectIds.every((id) => sel.has(id))).length} selected
 
                       </span>
 
@@ -1493,11 +1256,11 @@ export default function ClassSubjects() {
 
                               type="checkbox"
 
-                              checked={sel.has(s.id)}
+                              checked={s.subjectIds.every((id) => sel.has(id))}
 
                               disabled={managementLocked}
 
-                              onChange={() => toggleRow(s.id)}
+                              onChange={() => toggleRow(s)}
 
                               aria-label={`Select ${s.name}`}
 
@@ -1616,6 +1379,7 @@ export default function ClassSubjects() {
                               ) : (
 
                                 <strong>{s.name}</strong>
+                                    {s.subjectIds.length > 1 && <small>{s.subjectIds.length} matching records grouped together</small>}
 
                               )}
 
