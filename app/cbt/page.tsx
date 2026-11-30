@@ -1,6 +1,7 @@
 
 "use client";
 import QuestionMath from "../components/QuestionMath";
+import { assessmentLabel } from "@/lib/cbt-marks";
 import QuestionSupportingContent from "../components/QuestionSupportingContent";
 import {
   FormEvent,
@@ -807,7 +808,7 @@ function CbtPageInner() {
                   {statusLabel(it.state)}
                 </span>
                 <span className="cbt-kind">
-                  {it.kind === "exam" ? "EXAM" : "TEST"}
+                  {assessmentLabel(it.kind).toUpperCase()}
                 </span>
               </div>
               <h3>{it.subject}</h3>
@@ -838,7 +839,7 @@ function CbtPageInner() {
                   disabled={busy}
                   onClick={() => void start(it.id)}
                 >
-                  Start {it.kind === "exam" ? "Exam" : "Test"}
+                  Start {assessmentLabel(it.kind)}
                 </button>
               )}
               {it.state === "in_progress" && (
