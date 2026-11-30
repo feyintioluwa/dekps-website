@@ -9,7 +9,7 @@ type SubjectGroup={key:string;name:string;subjectIds:string[];classes:{id:string
 type Props={
   assessments:Assessment[];classes:Opt[];subjects:Opt[];links:Link[];terms:Opt[];
   selected:string;disabled:boolean;
-  onOpen:(id:string,mode:"manage")=>void;
+  onOpen:(id:string,mode:"questions"|"results"|"manage")=>void;
   onCreate:(classId:string,subjectId:string)=>void;
 };
 const normalize=(value:string)=>value.trim().normalize("NFKC").replace(/\s+/g," ").toLocaleLowerCase();
