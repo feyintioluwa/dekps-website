@@ -1,0 +1,14 @@
+"use client";
+import {useState} from "react";
+import QuestionMath from "./QuestionMath";
+export type SupportingContent={id:string;passage_text:string|null;image_url:string|null};
+export default function QuestionSupportingContent({content}:{content?:{passage_text?:string|null;image_url?:string|null}}){
+  const [failed,setFailed]=useState("");
+  if(!content?.passage_text&&!content?.image_url)return null;
+  return <div style={{minWidth:0,margin:"12px 0",overflowWrap:"anywhere"}}>
+    {content.passage_text&&<section aria-label="Reading passage" style={{border:"1px solid #a0a8b5",borderRadius:10,padding:12,marginBottom:10}}>
+      <strong>Reading passage</strong><div style={{whiteSpace:"pre-wrap",lineHeight:1.6,marginTop:8}}><QuestionMath text={content.passage_text}/></div>
+    </section>}
+    {content.image_url&&(failed===content.image_url?<p role="alert">Diagram could not load. Reopen the assessment to refresh it.</p>:<img src={content.image_url} alt="Diagram for this question" onError={()=>setFailed(content.image_url??"")} style={{display:"block",maxWidth:"100%",maxHeight:480,objectFit:"contain",margin:"8px auto"}}/>)}
+  </div>;
+}
