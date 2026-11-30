@@ -7,6 +7,7 @@ import QuestionContentEditor from "../../components/QuestionContentEditor";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question-parser";
 import AssessmentDashboard from "../../components/AssessmentDashboard";
+import DuplicateAssessment from "../../components/DuplicateAssessment";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
 import QuestionFileImport from "../../components/QuestionFileImport";
@@ -16,7 +17,7 @@ import "../teacher.css";
 import { DialogProvider, useConfirm } from "@/lib/dialog";
 
 type Opt = { id: string; name: string };
-type Asm = { id: string; kind: string; class_id: string; subject_id: string; max_score: number; duration_minutes: number; start_at: string | null; end_at: string | null; is_published: boolean; instructions: string | null };
+type Asm = { id: string; term_id: string; kind: string; class_id: string; subject_id: string; max_score: number; duration_minutes: number; start_at: string | null; end_at: string | null; is_published: boolean; instructions: string | null };
 type Link = { class_id: string; subject_id: string };
 type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; pulled: boolean };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
@@ -171,6 +172,12 @@ function TeacherCbt() {
     setBusy(true);
     try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
+  const duplicateAssessment=(termId:string,classId:string)=>guard(async()=>{
+    if(!(await ask({title:"Duplicate assessment?",message:"Create a new unpublished draft from the saved assessment. No student results or attempts will be copied.",confirmText:"Duplicate"})))return;
+    const d=await post({action:"duplicate",assessmentId:sel,termId,classId});
+    await load();
+    setMsg("Duplicate draft created. Open it from the assessment dashboard.");
+  });
   const saveDetails = () => guard(async () => {
     await post({ action: "updateAssessment", assessmentId: sel, duration: editDur, instructions: editInstr });
     await load(); setMsg("Details saved.");
@@ -209,7 +216,7 @@ function TeacherCbt() {
   const classSubjects = subjects.filter((s) => classIds.some((cid) => links.some((l) => l.class_id === cid && l.subject_id === s.id)));
   const cur = asms.find((a) => a.id === sel);
   // Other drafts of the same subject and kind: questions can be added to them in one go
-  const siblings = cur ? asms.filter((a) => a.id !== sel && a.subject_id === cur.subject_id && a.kind === cur.kind && !a.is_published) : [];
+  const siblings = cur ? asms.filter((a) => a.id !== sel && a.subject_id === cur.subject_id && a.kind === cur.kind && a.term_id===cur.term_id && a.max_score===cur.max_score && !a.is_published) : [];
   const termLabel = (t: Record<string, unknown>) =>
     t.term && t.session ? `${t.term} — ${t.session}` : String(t.name ?? t.term ?? t.label ?? t.id);
 
@@ -329,7 +336,7 @@ function TeacherCbt() {
 
               </section>}
           <h2>Manage assessments</h2>
-          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} selected={sel} disabled={busy||creating} onOpen={async (id,mode)=>{
+          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} selected={sel} disabled={busy||creating} onOpen={async (id,mode)=>{
             if (id !== sel && (qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))) {
               if (!(await ask({title:"Switch assessment?",message:"Unsaved question text or details will be discarded.",confirmText:"Switch"}))) return;
               setQtext("");
@@ -418,7 +425,8 @@ function TeacherCbt() {
                     </div>
                   ))}
 
-                  <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(activeId.current===sel)setSupport({assessmentId:sel,items});}} />
+                  {cur&&(cur.kind==="test1"||cur.kind==="exam")&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating} onDuplicate={duplicateAssessment}/>}
+              <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(activeId.current===sel)setSupport({assessmentId:sel,items});}} />
               <h3>Add questions</h3>
                   <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(a.kind)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
