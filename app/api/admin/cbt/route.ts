@@ -146,6 +146,11 @@ export async function POST(request: Request) {
   }
 
   if (b.action === "publish") {
+    if(b.value && !EXTENDED_CBT_MARKS_READY){
+      const a=await sb.from("assessments").select("kind").eq("id",b.assessmentId).maybeSingle();
+      if(a.error||!a.data)return fail("Could not verify assessment type",404);
+      if(a.data.kind==="combined"||a.data.kind==="test2")return fail("Extended assessment scoring is not enabled yet",409);
+    }
     const { error } = await sb.from("assessments").update({ is_published: !!b.value }).eq("id", b.assessmentId);
     if (error) return fail(error.message);
     return NextResponse.json({ ok: true });
