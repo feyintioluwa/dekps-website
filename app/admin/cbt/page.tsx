@@ -5,6 +5,7 @@ import { parseQuestions as parse } from "@/lib/cbt-question-parser";
 import AssessmentDashboard from "../../components/AssessmentDashboard";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
+import QuestionFileImport from "../../components/QuestionFileImport";
 import "../students/admin.css";
 import { useAdminKey } from "../AdminShell";
 import { useConfirm } from "../Dialog";
@@ -353,6 +354,7 @@ export default function AdminCbt() {
               ))}
 
               <h3>Add questions</h3>
+                  <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
                   <ManualQuestionBuilder disabled={busy} onAdd={(block)=>setQtext(prev=>prev.trim()?prev.trim()+"\n\n"+block:block)} />
               <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
 
