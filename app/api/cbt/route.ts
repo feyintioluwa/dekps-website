@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { signQuestionImage } from "@/lib/cbt-question-content";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 type Body = {
@@ -18,19 +19,32 @@ const BLOCK_MS = 15 * 60000;
 const bad = (status: string, code = 400) =>
   NextResponse.json({ status }, { status: code });
 
-async function loadQuestions(sb: SupabaseClient, assessmentId: string) {
+async function loadQuestions(sb: SupabaseClient, assessmentId: string, deadline: string) {
   const ids = new Set<string>();
-  const { data: d } = await sb.from("questions").select("id").eq("assessment_id", assessmentId);
+  const { data: d, error: directError } = await sb.from("questions").select("id").eq("assessment_id", assessmentId);
+  if(directError)throw new Error("Could not load question IDs");
   (d ?? []).forEach((r) => ids.add(r.id));
-  const { data: l } = await sb.from("exam_questions").select("question_id").eq("exam_id", assessmentId);
+  const { data: l, error: linkError } = await sb.from("exam_questions").select("question_id").eq("exam_id", assessmentId);
+  if(linkError)throw new Error("Could not load exam question IDs");
   (l ?? []).forEach((r) => ids.add(r.question_id));
   if (ids.size === 0) return [];
-  const { data } = await sb
+  const { data, error } = await sb
     .from("questions")
     .select("id, position, question, option_a, option_b, option_c, option_d")
     .in("id", [...ids])
     .order("position");
-  return data ?? [];
+  if(error)throw new Error("Could not load questions");
+  const rows=data??[];
+  const metadata=await sb.from("questions").select("id,passage_text,image_path").in("id",[...ids]);
+  // Until the deferred migration is applied, preserve existing text-only exams.
+  if(metadata.error?.code==="42703")return rows;
+  if(metadata.error)throw new Error("Could not load supporting content");
+  const byId=new Map((metadata.data??[]).map(q=>[q.id,q]));
+  const seconds=Math.max(1,(new Date(deadline).getTime()-Date.now())/1000);
+  return Promise.all(rows.map(async q=>{
+    const extra=byId.get(q.id);
+    return {...q,passage_text:extra?.passage_text??null,image_url:await signQuestionImage(sb,extra?.image_path??null,seconds)};
+  }));
 }
 
 // Is the class open, and has this student entered the current code?
@@ -231,7 +245,9 @@ export async function POST(request: Request) {
       attemptId = created.id;
     }
 
-    const questions = await loadQuestions(sb, aid);
+    let questions;
+    try { questions = await loadQuestions(sb, aid, deadline); }
+    catch (e) { console.error("Question loading failed", e); return bad("error",500); }
     const { data: ans } = await sb.from("answers").select("question_id, chosen").eq("attempt_id", attemptId);
     return NextResponse.json({
       status: "ok",
