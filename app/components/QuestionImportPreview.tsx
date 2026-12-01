@@ -1,24 +1,27 @@
 "use client";
 import QuestionMath from "./QuestionMath";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ParsedQuestion } from "@/lib/cbt-question-parser";
+import "./question-management.css";
+
 export default function QuestionImportPreview({result}:{result:{qs:ParsedQuestion[];errors:string[]}}){
   const [expanded,setExpanded]=useState(false);
+  const panelId=useId();
   const {qs,errors}=result;
-  return <section className="dk-cbt-card" style={{marginBottom:12}} aria-label="Question import validation">
-    <h3>Import validation</h3>
-    <div className="dk-cbt-stats">
-      <div><strong>{qs.length}</strong><span>Valid questions</span></div>
-      <div><strong>{errors.length}</strong><span>Issues</span></div>
-      <div><strong style={{fontSize:"1rem"}}>{errors.length?"Blocked":qs.length?"Ready":"Empty"}</strong><span>Import status</span></div>
+  const status=errors.length?"Blocked":qs.length?"Ready":"Empty";
+  return <section className="dk-cbt-card dk-qm-import" aria-label="Question import validation">
+    <div className="dk-qm-import-head"><h3>Import validation</h3><span className={"dk-qm-import-status "+(errors.length?"is-blocked":qs.length?"is-ready":"")}>{status}</span></div>
+    <div className="dk-qm-stats">
+      <div><span>Valid questions</span><strong>{qs.length}</strong></div>
+      <div><span>Issues</span><strong className={errors.length?"is-blocked":""}>{errors.length}</strong></div>
     </div>
-    <p role="status">{errors.length?"Correct every issue before saving. No questions will be imported while errors remain.":qs.length?"Review your questions and correct answers before adding them.":"Enter questions to begin."}</p>
-    {!!errors.length && <ul style={{color:"#a12626",maxHeight:240,overflowY:"auto",paddingLeft:22,overflowWrap:"anywhere"}}>{errors.map((error,i)=><li key={i}>{error}</li>)}</ul>}
-    {!!qs.length && <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Hide import preview":"Review "+qs.length+" valid questions"}</button>}
-    {expanded && <div style={{maxHeight:"55vh",overflowY:"auto"}}>
-      {qs.map((q,i)=><article key={i} className="dk-cbt-card" style={{marginBottom:8,overflowWrap:"anywhere"}}>
-        <strong style={{whiteSpace:"pre-wrap"}}>Valid question {i+1}: <QuestionMath text={q.question}/></strong>
-        {(["a","b","c","d"] as const).filter(l=>q[l]).map(l=><p key={l} style={{fontWeight:q.correct===l.toUpperCase()?700:400,color:q.correct===l.toUpperCase()?"#176339":undefined}}>{l.toUpperCase()}) <QuestionMath text={q[l]}/> {q.correct===l.toUpperCase()?" — Correct answer":""}</p>)}
+    <p className="dk-qm-import-note" role="status">{errors.length?"Correct every issue before saving. No questions will be imported while errors remain.":qs.length?"Review your questions and correct answers before adding them.":"Enter questions to begin."}</p>
+    {!!errors.length && <ul className="dk-qm-issues">{errors.map((error,i)=><li key={i}>{error}</li>)}</ul>}
+    {!!qs.length && <button className="dk-qm-review-btn" type="button" aria-expanded={expanded} aria-controls={panelId} onClick={()=>setExpanded(v=>!v)}>{expanded?"Hide import preview":"Review "+qs.length+" valid questions"}</button>}
+    {expanded && !!qs.length && <div id={panelId} className="dk-qm-import-list">
+      {qs.map((q,i)=><article key={i} className="dk-qm-question">
+        <div className="dk-qm-question-head"><span className="dk-qm-number">{i+1}</span><p><QuestionMath text={q.question}/></p></div>
+        {(["a","b","c","d"] as const).filter(l=>q[l]).map(l=><div key={l} className={"dk-qm-option"+(q.correct===l.toUpperCase()?" is-correct":"")}><span className="dk-qm-letter">{l.toUpperCase()}</span><span className="dk-qm-option-text"><QuestionMath text={q[l]}/></span>{q.correct===l.toUpperCase()&&<span className="dk-qm-correct">Correct</span>}</div>)}
       </article>)}
     </div>}
   </section>;

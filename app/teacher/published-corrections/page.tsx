@@ -1,27 +1,81 @@
-
 "use client";
 
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
+
 import {
   DialogProvider,
   useConfirm,
   useToast,
 } from "@/lib/dialog";
+
 import "../teacher.css";
 import "./corrections.css";
 
-type Option = { id: string; name: string };
+type Option = {
+  id: string;
+  name: string;
+};
+
+type Student = Option & {
+  login_id: string;
+};
+
+type Kind = "test1" | "exam";
+
+type Field = {
+  plan_id: string;
+  component: string;
+  max_score: number;
+  source: string;
+};
+
+type Plan = {
+  id: string;
+  subject_id: string;
+  name: string;
+  fields: Field[];
+};
+
+type ComponentMark = {
+  plan_id: string;
+  student_id: string;
+  component: string;
+  score: number;
+};
+
+type LegacyMark = {
+  student_id: string;
+  subject_id: string;
+  kind: string;
+  score: number;
+};
+
+type Elective = {
+  student_id: string;
+  subject_id: string;
+};
+
+type ScoreOption = {
+  id: string;
+  label: string;
+  kind: Kind | null;
+  max: number;
+  component?: string;
+  current: number | null;
+  protected: boolean;
+};
 
 type Draft = {
   id: number;
   studentId: string;
   subjectId: string;
-  kind: "test1" | "exam";
+  scoreType: string;
   mark: string;
   reason: string;
   error?: string;
@@ -44,18 +98,69 @@ type Correction = {
   class_id: string;
 };
 
-const newDraft = (id: number): Draft => ({
-  id,
-  studentId: "",
-  subjectId: "",
-  kind: "test1",
-  mark: "",
-  reason: "",
-});
+const COMPONENT_LABELS: Record<string, string> = {
+  ca: "CA",
+  cbt_ca: "CBT Test",
+  test1: "Test 1",
+  test2: "Test 2",
+  practical: "Practical",
+  exam: "Exam",
+  cbt_exam: "CBT Examination",
+  obj: "OBJ (CBT)",
+  theory: "Theory",
+  combined: "Combined CBT",
+};
 
-async function json(
-  r: Response
-): Promise<Record<string, any>> {
+const COMPONENT_ORDER = [
+  "ca",
+  "cbt_ca",
+  "test1",
+  "test2",
+  "practical",
+  "exam",
+  "cbt_exam",
+  "obj",
+  "theory",
+  "combined",
+];
+
+function componentLabel(component: string) {
+  return (
+    COMPONENT_LABELS[component] ??
+    component.replace(/_/g, " ")
+  );
+}
+
+function componentKind(
+  component: string
+): Kind | null {
+  if (
+    ["ca", "test1", "test2", "practical"].includes(
+      component
+    )
+  ) {
+    return "test1";
+  }
+
+  if (["exam", "theory"].includes(component)) {
+    return "exam";
+  }
+
+  return null;
+}
+
+function newDraft(id: number): Draft {
+  return {
+    id,
+    studentId: "",
+    subjectId: "",
+    scoreType: "",
+    mark: "",
+    reason: "",
+  };
+}
+
+async function json(r: Response) {
   const raw = await r.text();
   let data: Record<string, any> = {};
 
@@ -80,32 +185,135 @@ async function json(
   return data;
 }
 
+async function jsonFetch(url: string) {
+  return json(
+    await fetch(url, {
+      cache: "no-store",
+    })
+  );
+}
+
+function getStatus(status: string) {
+  return status === "approved"
+    ? "Approved"
+    : status === "rejected"
+      ? "Rejected"
+      : "Pending";
+}
+
+function correctionType(item: Correction) {
+  if (item.component) {
+    return componentLabel(item.component);
+  }
+
+  return item.kind === "test1" ||
+    item.kind === "ca"
+    ? "CA"
+    : "Exam";
+}
+
+function correctionChange(item: Correction) {
+  if (
+    item.component &&
+    item.old_component_score != null &&
+    item.proposed_component_score != null
+  ) {
+    return (
+      `${item.old_component_score} → ` +
+      `${item.proposed_component_score}`
+    );
+  }
+
+  return `${item.old_score} → ${item.proposed_score}`;
+}
+
+function aggregateChange(item: Correction) {
+  if (!item.component) return "";
+
+  const label =
+    item.kind === "test1" ||
+    item.kind === "ca"
+      ? "CA /40"
+      : "Exam /60";
+
+  return (
+    `${label}: ${item.old_score} → ` +
+    `${item.proposed_score}`
+  );
+}
+
 function CorrectionsContent() {
   const toast = useToast();
   const confirm = useConfirm();
 
-  const [classes, setClasses] = useState<Option[]>([]);
-  const [students, setStudents] = useState<Option[]>([]);
-  const [subjects, setSubjects] = useState<Option[]>([]);
+  const operation = useRef(false);
+  const nextId = useRef(2);
+
+  const [classes, setClasses] = useState<Option[]>(
+    []
+  );
+
+  const [students, setStudents] = useState<
+    Student[]
+  >([]);
+
+  const [subjects, setSubjects] = useState<
+    Option[]
+  >([]);
+
+  const [plans, setPlans] = useState<Plan[]>([]);
+
+  const [componentMarks, setComponentMarks] =
+    useState<ComponentMark[]>([]);
+
+  const [legacyMarks, setLegacyMarks] = useState<
+    LegacyMark[]
+  >([]);
+
+  const [electives, setElectives] = useState<
+    Elective[]
+  >([]);
+
+  const [published, setPublished] = useState<
+    string[]
+  >([]);
+
+  const [studentNames, setStudentNames] =
+    useState<Record<string, string>>({});
+
+  const [subjectNames, setSubjectNames] =
+    useState<Record<string, string>>({});
+
+  const [componentEnabled, setComponentEnabled] =
+    useState(false);
+
   const [term, setTerm] = useState("");
   const [cls, setCls] = useState("");
+
   const [rows, setRows] = useState<Draft[]>([
     newDraft(1),
   ]);
-  const [nextId, setNextId] = useState(2);
-  const [items, setItems] = useState<Correction[]>([]);
+
+  const [items, setItems] = useState<Correction[]>(
+    []
+  );
+
   const [loading, setLoading] = useState(true);
-  const [classLoading, setClassLoading] = useState(false);
+  const [classLoading, setClassLoading] =
+    useState(false);
+
   const [busy, setBusy] = useState(false);
   const [pageError, setPageError] = useState("");
+  const [classError, setClassError] = useState("");
 
   const refresh = useCallback(async () => {
-    const d = await json(
-      await fetch("/api/teacher/published-corrections", {
-        cache: "no-store",
-      })
+    const d = await jsonFetch(
+      "/api/teacher/published-corrections"
     );
-    setItems(Array.isArray(d.items) ? d.items : []);
+
+    setItems(
+      Array.isArray(d.items) ? d.items : []
+    );
   }, []);
 
   useEffect(() => {
@@ -113,16 +321,30 @@ function CorrectionsContent() {
 
     Promise.all([
       jsonFetch("/api/teacher/scores"),
-      jsonFetch("/api/teacher/published-corrections"),
+      jsonFetch(
+        "/api/teacher/published-corrections"
+      ),
     ])
-      .then(([s, c]) => {
+      .then(([scores, corrections]) => {
         if (!active) return;
-        setTerm(s.term?.id ?? "");
-        setClasses(s.classes ?? []);
-        setItems(c.items ?? []);
+
+        setTerm(scores.term?.id ?? "");
+        setClasses(scores.classes ?? []);
+
+        setComponentEnabled(
+          scores.componentScoring === true
+        );
+
+        setItems(corrections.items ?? []);
       })
       .catch((e) => {
-        if (active) setPageError(e.message);
+        if (active) {
+          setPageError(
+            e instanceof Error
+              ? e.message
+              : "Could not load corrections."
+          );
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -138,24 +360,157 @@ function CorrectionsContent() {
 
     setStudents([]);
     setSubjects([]);
+    setPlans([]);
+    setLegacyMarks([]);
+    setComponentMarks([]);
+    setElectives([]);
+    setPublished([]);
+    setClassError("");
     setRows([newDraft(1)]);
-    setNextId(2);
 
-    if (!cls) return;
+    nextId.current = 2;
+
+    if (!cls || !term) {
+      setClassLoading(false);
+      return;
+    }
 
     setClassLoading(true);
 
-    jsonFetch(
-      `/api/teacher/scores?classId=${encodeURIComponent(cls)}`
-    )
-      .then((d) => {
-        if (active) {
-          setStudents(d.students ?? []);
-          setSubjects(d.subjects ?? []);
+    const query = encodeURIComponent(cls);
+
+    Promise.all([
+      jsonFetch(
+        `/api/teacher/scores?classId=${query}`
+      ),
+
+      componentEnabled
+        ? jsonFetch(
+            `/api/teacher/components?classId=${query}`
+          )
+        : Promise.resolve(null),
+    ])
+      .then(([legacy, component]) => {
+        if (!active) return;
+
+        if (
+          legacy.term?.id !== term ||
+          (component &&
+            component.term?.id !== term)
+        ) {
+          throw new Error(
+            "The active term has changed. Refresh this page."
+          );
         }
+
+        const configured: Plan[] =
+          component?.plans ?? [];
+
+        const allStudents = new Map<
+          string,
+          Student
+        >();
+
+        const allSubjects = new Map<
+          string,
+          Option
+        >();
+
+        const legacyStudents: Student[] =
+          legacy.students ?? [];
+
+        const configuredStudents: Student[] =
+          component?.students ?? [];
+
+        for (const student of legacyStudents) {
+          allStudents.set(student.id, student);
+        }
+
+        for (const student of configuredStudents) {
+          allStudents.set(student.id, student);
+        }
+
+        const legacySubjects: Option[] =
+          legacy.subjects ?? [];
+
+        for (const subject of legacySubjects) {
+          allSubjects.set(subject.id, subject);
+        }
+
+        for (const plan of configured) {
+          allSubjects.set(plan.subject_id, {
+            id: plan.subject_id,
+            name: plan.name,
+          });
+        }
+
+        const roster = [...allStudents.values()];
+        const subjectList = [
+          ...allSubjects.values(),
+        ];
+
+        setStudents(roster);
+        setSubjects(subjectList);
+        setPlans(configured);
+
+        setLegacyMarks(legacy.scores ?? []);
+
+        setComponentMarks(
+          component?.marks ?? []
+        );
+
+        setPublished(
+          component?.published ?? []
+        );
+
+        const mergedElectives = new Map<
+          string,
+          Elective
+        >();
+
+        const allElectives: Elective[] = [
+          ...(legacy.studentSubjects ?? []),
+          ...(component?.electives ?? []),
+        ];
+
+        for (const entry of allElectives) {
+          mergedElectives.set(
+            `${entry.student_id}|${entry.subject_id}`,
+            entry
+          );
+        }
+
+        setElectives([
+          ...mergedElectives.values(),
+        ]);
+
+        setStudentNames((previous) => ({
+          ...previous,
+          ...Object.fromEntries(
+            roster.map((s) => [s.id, s.name])
+          ),
+        }));
+
+        setSubjectNames((previous) => ({
+          ...previous,
+          ...Object.fromEntries(
+            subjectList.map((s) => [
+              s.id,
+              s.name,
+            ])
+          ),
+        }));
       })
       .catch((e) => {
-        if (active) toast(e.message, "err");
+        if (!active) return;
+
+        const message =
+          e instanceof Error
+            ? e.message
+            : "Could not load class scores.";
+
+        setClassError(message);
+        toast(message, "err");
       })
       .finally(() => {
         if (active) setClassLoading(false);
@@ -164,190 +519,446 @@ function CorrectionsContent() {
     return () => {
       active = false;
     };
-  }, [cls, toast]);
+  }, [cls, term, componentEnabled, toast]);
 
-  function update(id: number, patch: Partial<Draft>) {
-    setRows((old) =>
-      old.map((x) =>
-        x.id === id
-          ? { ...x, ...patch, error: undefined }
-          : x
+  function offeredSubjects(studentId: string) {
+    if (!studentId) return subjects;
+
+    const enrolled = electives.filter(
+      (x) => x.student_id === studentId
+    );
+
+    if (!enrolled.length) return subjects;
+
+    const allowed = new Set(
+      enrolled.map((x) => x.subject_id)
+    );
+
+    return subjects.filter((s) =>
+      allowed.has(s.id)
+    );
+  }
+
+  function getScoreOptions(
+    studentId: string,
+    subjectId: string
+  ): ScoreOption[] {
+    if (!studentId || !subjectId) return [];
+
+    const plan = plans.find(
+      (p) => p.subject_id === subjectId
+    );
+
+    if (!plan) {
+      const ca = legacyMarks.find(
+        (m) =>
+          m.student_id === studentId &&
+          m.subject_id === subjectId &&
+          ["test1", "ca"].includes(m.kind)
+      );
+
+      const exam = legacyMarks.find(
+        (m) =>
+          m.student_id === studentId &&
+          m.subject_id === subjectId &&
+          m.kind === "exam"
+      );
+
+      return [
+        {
+          id: "legacy-ca",
+          label: "CA / 40",
+          kind: "test1",
+          max: 40,
+          current: ca?.score ?? null,
+          protected: false,
+        },
+        {
+          id: "legacy-exam",
+          label: "Exam / 60",
+          kind: "exam",
+          max: 60,
+          current: exam?.score ?? null,
+          protected: false,
+        },
+      ];
+    }
+
+    return [...plan.fields]
+      .sort(
+        (a, b) =>
+          COMPONENT_ORDER.indexOf(
+            a.component
+          ) -
+          COMPONENT_ORDER.indexOf(
+            b.component
+          )
+      )
+      .map((field) => {
+        const current =
+          componentMarks.find(
+            (m) =>
+              m.plan_id === plan.id &&
+              m.student_id === studentId &&
+              m.component === field.component
+          )?.score ?? null;
+
+        const kind = componentKind(
+          field.component
+        );
+
+        const isProtected =
+          field.source !== "manual" ||
+          kind === null;
+
+        return {
+          id: `component-${field.component}`,
+          label:
+            `${componentLabel(field.component)} / ` +
+            `${field.max_score}`,
+          kind,
+          max: field.max_score,
+          component: field.component,
+          current,
+          protected: isProtected,
+        };
+      });
+  }
+
+  function update(
+    id: number,
+    patch: Partial<Draft>
+  ) {
+    setRows((previous) =>
+      previous.map((row) =>
+        row.id === id
+          ? {
+              ...row,
+              ...patch,
+              error: undefined,
+            }
+          : row
       )
     );
   }
 
+  function changeStudent(
+    row: Draft,
+    studentId: string
+  ) {
+    const subjectAvailable = offeredSubjects(
+      studentId
+    ).some((s) => s.id === row.subjectId);
+
+    update(row.id, {
+      studentId,
+      subjectId: subjectAvailable
+        ? row.subjectId
+        : "",
+      scoreType: "",
+      mark: "",
+    });
+  }
+
+  function changeSubject(
+    row: Draft,
+    subjectId: string
+  ) {
+    update(row.id, {
+      subjectId,
+      scoreType: "",
+      mark: "",
+    });
+  }
+
   function add() {
-    setRows((old) => [...old, newDraft(nextId)]);
-    setNextId((x) => x + 1);
+    const id = nextId.current++;
+
+    setRows((previous) => [
+      ...previous,
+      newDraft(id),
+    ]);
   }
 
   function remove(id: number) {
-    setRows((old) => old.filter((x) => x.id !== id));
+    setRows((previous) =>
+      previous.filter((r) => r.id !== id)
+    );
+  }
+
+  async function changeClass(classId: string) {
+    if (busy || operation.current) return;
+
+    const hasChanges = rows.some(
+      (r) => r.mark.trim() || r.reason.trim()
+    );
+
+    if (hasChanges) {
+      const ok = await confirm({
+        title: "Change class?",
+        message:
+          "Your unfinished correction requests will be cleared.",
+        confirmText: "Change class",
+      });
+
+      if (!ok) return;
+    }
+
+    setClassLoading(!!classId);
+    setCls(classId);
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
 
-    if (!term || !cls || classLoading) {
-      toast("Select a class with an active term.", "err");
+    if (operation.current || busy) return;
+
+    if (
+      !term ||
+      !cls ||
+      classLoading ||
+      classError
+    ) {
+      toast(
+        "Select a class with available scores.",
+        "err"
+      );
       return;
     }
 
     const seen = new Set<string>();
 
-    const checked = rows.map((r) => {
-      const value = Number(r.mark);
-      const key = `${r.studentId}:${r.subjectId}:${r.kind}`;
+    const checked = rows.map((row) => {
+      const scoreOption = getScoreOptions(
+        row.studentId,
+        row.subjectId
+      ).find((f) => f.id === row.scoreType);
+
+      const value = Number(row.mark);
       let error = "";
 
       if (
-        !r.studentId ||
-        !r.subjectId ||
-        r.mark.trim() === "" ||
-        !r.reason.trim()
+        !row.studentId ||
+        !row.subjectId ||
+        !scoreOption ||
+        row.mark.trim() === "" ||
+        !row.reason.trim()
       ) {
         error = "Complete all fields.";
       } else if (
-        !Number.isInteger(value) ||
-        value < 0 ||
-        value > (r.kind === "test1" ? 40 : 60)
+        scoreOption.protected ||
+        !scoreOption.kind
       ) {
         error =
-          "Enter a whole mark within the allowed range.";
+          "Automatic CBT marks cannot be manually corrected.";
       } else if (
-        r.reason.trim().length < 10 ||
-        r.reason.trim().length > 1000
+        !offeredSubjects(row.studentId).some(
+          (s) => s.id === row.subjectId
+        )
+      ) {
+        error =
+          "This student does not offer the selected subject.";
+      } else if (
+        !/^\d+$/.test(row.mark.trim()) ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > scoreOption.max
+      ) {
+        error =
+          `Enter a whole mark between 0 and ` +
+          `${scoreOption.max}.`;
+      } else if (
+        scoreOption.component &&
+        scoreOption.current === null
+      ) {
+        error =
+          "The existing component mark is unavailable.";
+      } else if (
+        scoreOption.component &&
+        !published.includes(
+          students.find(
+            (s) => s.id === row.studentId
+          )?.login_id ?? ""
+        )
+      ) {
+        error =
+          "This student's result has not been published.";
+      } else if (
+        scoreOption.current !== null &&
+        value === scoreOption.current
+      ) {
+        error =
+          "The corrected mark must differ from the current mark.";
+      } else if (
+        row.reason.trim().length < 10 ||
+        row.reason.trim().length > 1000
       ) {
         error =
           "Reason must contain 10–1000 characters.";
-      } else if (seen.has(key)) {
-        error =
-          "This student, subject and score type is already listed.";
       }
 
-      seen.add(key);
-      return { ...r, error };
+      const key =
+        `${row.studentId}|${row.subjectId}|` +
+        `${scoreOption?.kind ?? ""}`;
+
+      if (!error && seen.has(key)) {
+        error =
+          "Submit one correction per CA or Exam group at a time for this student and subject.";
+      }
+
+      if (!error) seen.add(key);
+
+      return {
+        ...row,
+        error,
+      };
     });
 
-    if (checked.some((x) => x.error)) {
+    if (checked.some((r) => r.error)) {
       setRows(checked);
+
       toast(
-        "Please correct the highlighted rows.",
+        "Please correct the highlighted requests.",
         "err"
       );
+
       return;
     }
 
-    const ok = await confirm({
-      title: "Submit correction requests?",
-      message: `Send ${rows.length} correction request${
-        rows.length === 1 ? "" : "s"
-      } to School Admin? Marks will not change until approved.`,
-      confirmText: "Submit requests",
-    });
-
-    if (!ok) return;
-
+    operation.current = true;
     setBusy(true);
 
-    const failures: Record<number, string> = {};
-    let sent = 0;
+    try {
+      const ok = await confirm({
+        title: "Submit correction requests?",
+        message:
+          `Send ${checked.length} correction ` +
+          `request${checked.length === 1 ? "" : "s"} ` +
+          "to School Admin? Marks will change only after approval.",
+        confirmText: "Submit requests",
+      });
 
-    // Existing API creates one independently audited request per POST.
-    for (const r of rows) {
+      if (!ok) return;
+
+      const failures: Record<number, string> = {};
+      let sent = 0;
+
+      for (const row of checked) {
+        try {
+          const option = getScoreOptions(
+            row.studentId,
+            row.subjectId
+          ).find(
+            (f) => f.id === row.scoreType
+          );
+
+          if (
+            !option ||
+            option.protected ||
+            !option.kind
+          ) {
+            throw new Error(
+              "This score cannot be corrected."
+            );
+          }
+
+          const payload = {
+            termId: term,
+            classId: cls,
+            studentId: row.studentId,
+            subjectId: row.subjectId,
+            kind: option.kind,
+            proposedScore: Number(row.mark),
+            reason: row.reason.trim(),
+
+            ...(option.component
+              ? {
+                  component: option.component,
+                  expectedComponentScore:
+                    option.current,
+                  proposedComponentScore:
+                    Number(row.mark),
+                }
+              : {}),
+          };
+
+          await json(
+            await fetch(
+              "/api/teacher/published-corrections",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type":
+                    "application/json",
+                },
+                body: JSON.stringify(payload),
+              }
+            )
+          );
+
+          sent++;
+        } catch (e) {
+          failures[row.id] =
+            e instanceof Error
+              ? e.message
+              : "Request failed.";
+        }
+      }
+
+      const remaining = checked
+        .filter((row) => failures[row.id])
+        .map((row) => ({
+          ...row,
+          error: failures[row.id],
+        }));
+
+      if (remaining.length) {
+        setRows(remaining);
+      } else {
+        setRows([
+          newDraft(nextId.current++),
+        ]);
+      }
+
       try {
-        await json(
-          await fetch(
-            "/api/teacher/published-corrections",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                termId: term,
-                classId: cls,
-                studentId: r.studentId,
-                subjectId: r.subjectId,
-                kind: r.kind,
-                proposedScore: Number(r.mark),
-                reason: r.reason.trim(),
-              }),
-            }
-          )
-        );
-        sent++;
+        await refresh();
       } catch (e) {
-        failures[r.id] =
+        toast(
           e instanceof Error
             ? e.message
-            : "Request failed";
+            : "Could not refresh requests.",
+          "err"
+        );
       }
-    }
 
-    setRows((old) =>
-      old
-        .filter((r) => failures[r.id])
-        .map((r) => ({
-          ...r,
-          error: failures[r.id],
-        }))
-    );
-
-    if (Object.keys(failures).length === 0) {
-      setRows([newDraft(nextId)]);
-      setNextId((x) => x + 1);
-    }
-
-    try {
-      await refresh();
-    } catch (e) {
-      toast(
-        e instanceof Error
-          ? e.message
-          : "Could not refresh requests",
-        "err"
-      );
-    }
-
-    setBusy(false);
-
-    if (sent) {
-      toast(
-        `${sent} correction request${
-          sent === 1 ? "" : "s"
-        } sent for approval.${
-          Object.keys(failures).length
-            ? ` ${
-                Object.keys(failures).length
-              } failed; review the rows below.`
-            : ""
-        }`,
-        Object.keys(failures).length ? "info" : "ok"
-      );
-    } else {
-      toast(
-        "No requests were submitted. Review the errors shown on each row.",
-        "err"
-      );
+      if (sent) {
+        toast(
+          `${sent} correction request` +
+            `${sent === 1 ? "" : "s"} submitted.` +
+            (remaining.length
+              ? ` ${remaining.length} failed; review the highlighted requests.`
+              : ""),
+          remaining.length ? "info" : "ok"
+        );
+      } else {
+        toast(
+          "No requests were submitted. Review the highlighted errors.",
+          "err"
+        );
+      }
+    } finally {
+      operation.current = false;
+      setBusy(false);
     }
   }
 
-  const getStudentName = (id: string) =>
-    students.find((s) => s.id === id)?.name ?? "—";
+  function getStudentName(id: string) {
+    return studentNames[id] ?? "—";
+  }
 
-  const getSubjectName = (id: string) =>
-    subjects.find((s) => s.id === id)?.name ?? "—";
-
-  const getStatus = (status: string) =>
-    status === "approved"
-      ? "Approved"
-      : status === "rejected"
-        ? "Rejected"
-        : "Pending";
-
-  const getKind = (kind: string) =>
-    kind === "test1" ? "CA" : "Exam";
+  function getSubjectName(id: string) {
+    return subjectNames[id] ?? "—";
+  }
 
   return (
     <main className="tch">
@@ -361,13 +972,18 @@ function CorrectionsContent() {
             <span className="pc-eyebrow">
               TEACHER PORTAL / RESULTS
             </span>
-            <h1>Published Result Corrections</h1>
+
+            <h1>
+              Published Result Corrections
+            </h1>
+
             <p className="tch-muted">
               Request changes to published scores.
-              School Admin reviews each request before
-              any mark is updated.
+              School Admin reviews every request
+              before any mark is updated.
             </p>
           </div>
+
           <span
             className="pc-heading-icon"
             aria-hidden="true"
@@ -378,16 +994,23 @@ function CorrectionsContent() {
 
         <div className="pc-note">
           <strong>Approval required</strong>
+
           <span>
-            Each student and subject correction is
-            submitted separately for audit. You can
-            prepare several requests together below.
+            Manual assessment marks can be
+            corrected after admin approval.
+            Automatic CBT marks remain protected.
           </span>
         </div>
 
         {pageError && (
           <p className="pc-error" role="alert">
             {pageError}
+          </p>
+        )}
+
+        {classError && (
+          <p className="pc-error" role="alert">
+            {classError}
           </p>
         )}
 
@@ -398,11 +1021,14 @@ function CorrectionsContent() {
           <div className="pc-section-title">
             <div>
               <h2>New correction requests</h2>
+
               <p className="tch-muted">
-                Select a class, then add as many students
-                or subject corrections as needed.
+                Select a class, student, subject
+                and the assessment mark you need
+                to correct.
               </p>
             </div>
+
             <span className="pc-counter">
               {rows.length}{" "}
               {rows.length === 1
@@ -412,199 +1038,354 @@ function CorrectionsContent() {
           </div>
 
           <div className="pc-class-field">
-            <label htmlFor="pc-class">Class</label>
+            <label htmlFor="pc-class">
+              Class
+            </label>
+
             <select
               id="pc-class"
               required
               value={cls}
-              onChange={(e) => setCls(e.target.value)}
               disabled={busy || loading}
+              onChange={(e) =>
+                void changeClass(e.target.value)
+              }
             >
-              <option value="">Select a class</option>
-              {classes.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
+              <option value="">
+                Select a class
+              </option>
+
+              {classes.map((c) => (
+                <option
+                  key={c.id}
+                  value={c.id}
+                >
+                  {c.name}
                 </option>
               ))}
             </select>
           </div>
 
-          {rows.map((r, i) => (
-            <section
-              className="pc-row"
-              key={r.id}
-              aria-label={`Correction ${i + 1}`}
+          {classLoading && (
+            <p
+              className="tch-muted"
+              role="status"
             >
-              <div className="pc-row-head">
-                <strong>
-                  <span className="pc-number">
-                    {i + 1}
-                  </span>
-                  Correction {i + 1}
-                </strong>
-                {rows.length > 1 && (
-                  <button
-                    className="pc-remove"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => remove(r.id)}
+              Loading students and assessment
+              formats…
+            </p>
+          )}
+
+          {rows.map((row, index) => {
+            const scoreOptions =
+              getScoreOptions(
+                row.studentId,
+                row.subjectId
+              );
+
+            const selected =
+              scoreOptions.find(
+                (f) => f.id === row.scoreType
+              );
+
+            const isConfigured = plans.some(
+              (p) =>
+                p.subject_id === row.subjectId
+            );
+
+            const hasManualOption =
+              scoreOptions.some(
+                (f) => !f.protected
+              );
+
+            return (
+              <section
+                className="pc-row"
+                key={row.id}
+                aria-label={`Correction ${index + 1}`}
+              >
+                <div className="pc-row-head">
+                  <strong>
+                    <span className="pc-number">
+                      {index + 1}
+                    </span>
+
+                    Correction {index + 1}
+                  </strong>
+
+                  {rows.length > 1 && (
+                    <button
+                      className="pc-remove"
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        remove(row.id)
+                      }
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                <div className="pc-fields">
+                  <div className="pc-field">
+                    <label
+                      htmlFor={`student-${row.id}`}
+                    >
+                      Student
+                    </label>
+
+                    <select
+                      id={`student-${row.id}`}
+                      required
+                      value={row.studentId}
+                      disabled={
+                        !cls ||
+                        classLoading ||
+                        busy ||
+                        !!classError
+                      }
+                      onChange={(e) =>
+                        changeStudent(
+                          row,
+                          e.target.value
+                        )
+                      }
+                    >
+                      <option value="">
+                        Select student
+                      </option>
+
+                      {students.map((s) => (
+                        <option
+                          key={s.id}
+                          value={s.id}
+                        >
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pc-field">
+                    <label
+                      htmlFor={`subject-${row.id}`}
+                    >
+                      Subject
+                    </label>
+
+                    <select
+                      id={`subject-${row.id}`}
+                      required
+                      value={row.subjectId}
+                      disabled={
+                        !row.studentId ||
+                        classLoading ||
+                        busy ||
+                        !!classError
+                      }
+                      onChange={(e) =>
+                        changeSubject(
+                          row,
+                          e.target.value
+                        )
+                      }
+                    >
+                      <option value="">
+                        Select subject
+                      </option>
+
+                      {offeredSubjects(
+                        row.studentId
+                      ).map((s) => (
+                        <option
+                          key={s.id}
+                          value={s.id}
+                        >
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pc-field">
+                    <label
+                      htmlFor={`kind-${row.id}`}
+                    >
+                      Score type
+                    </label>
+
+                    <select
+                      id={`kind-${row.id}`}
+                      required
+                      value={row.scoreType}
+                      disabled={
+                        busy ||
+                        classLoading ||
+                        !row.studentId ||
+                        !row.subjectId ||
+                        !scoreOptions.length
+                      }
+                      onChange={(e) =>
+                        update(row.id, {
+                          scoreType:
+                            e.target.value,
+                          mark: "",
+                        })
+                      }
+                    >
+                      <option value="">
+                        Select score type
+                      </option>
+
+                      {scoreOptions.map(
+                        (field) => (
+                          <option
+                            key={field.id}
+                            value={field.id}
+                            disabled={
+                              field.protected
+                            }
+                          >
+                            {field.label}
+                            {field.protected
+                              ? " — Protected"
+                              : ""}
+                          </option>
+                        )
+                      )}
+                    </select>
+
+                    {selected &&
+                      selected.current !==
+                        null && (
+                        <small className="tch-muted">
+                          Current score:{" "}
+                          <strong>
+                            {selected.current}/
+                            {selected.max}
+                          </strong>
+                        </small>
+                      )}
+                  </div>
+
+                  <div className="pc-field">
+                    <label
+                      htmlFor={`mark-${row.id}`}
+                    >
+                      Corrected mark
+                    </label>
+
+                    <input
+                      id={`mark-${row.id}`}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      required
+                      value={row.mark}
+                      placeholder={
+                        selected
+                          ? `0–${selected.max}`
+                          : "Select score type"
+                      }
+                      disabled={
+                        busy ||
+                        classLoading ||
+                        !selected ||
+                        selected.protected
+                      }
+                      maxLength={3}
+                      onChange={(e) => {
+                        if (
+                          /^\d{0,3}$/.test(
+                            e.target.value
+                          )
+                        ) {
+                          update(row.id, {
+                            mark: e.target.value,
+                          });
+                        }
+                      }}
+                    />
+                  </div>
+
+                  {isConfigured && (
+                    <div className="pc-field pc-full">
+                      <small className="tch-muted">
+                        {hasManualOption
+                          ? "Only manual assessment components can be corrected. CBT scores are automatically calculated and protected."
+                          : "This subject uses automatic CBT scoring only. No manual score correction is available."}
+                      </small>
+                    </div>
+                  )}
+
+                  {selected?.component &&
+                    selected.current === null && (
+                      <div className="pc-field pc-full">
+                        <p
+                          className="pc-row-error"
+                          role="alert"
+                        >
+                          The existing component
+                          mark is unavailable.
+                          Refresh the page before
+                          requesting a correction.
+                        </p>
+                      </div>
+                    )}
+
+                  <div className="pc-field pc-full">
+                    <label
+                      htmlFor={`reason-${row.id}`}
+                    >
+                      Reason for correction
+                    </label>
+
+                    <textarea
+                      id={`reason-${row.id}`}
+                      required
+                      minLength={10}
+                      maxLength={1000}
+                      rows={2}
+                      placeholder="Explain why this mark needs to be corrected (at least 10 characters)"
+                      value={row.reason}
+                      disabled={busy}
+                      onChange={(e) =>
+                        update(row.id, {
+                          reason: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                {row.error && (
+                  <p
+                    className="pc-row-error"
+                    role="alert"
                   >
-                    Remove
-                  </button>
+                    {row.error}
+                  </p>
                 )}
-              </div>
-
-              <div className="pc-fields">
-                <div className="pc-field">
-                  <label htmlFor={`student-${r.id}`}>
-                    Student
-                  </label>
-                  <select
-                    id={`student-${r.id}`}
-                    required
-                    value={r.studentId}
-                    disabled={!cls || classLoading || busy}
-                    onChange={(e) =>
-                      update(r.id, {
-                        studentId: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="">
-                      Select student
-                    </option>
-                    {students.map((s) => (
-                      <option
-                        key={s.id}
-                        value={s.id}
-                      >
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="pc-field">
-                  <label htmlFor={`subject-${r.id}`}>
-                    Subject
-                  </label>
-                  <select
-                    id={`subject-${r.id}`}
-                    required
-                    value={r.subjectId}
-                    disabled={!cls || classLoading || busy}
-                    onChange={(e) =>
-                      update(r.id, {
-                        subjectId: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="">
-                      Select subject
-                    </option>
-                    {subjects.map((s) => (
-                      <option
-                        key={s.id}
-                        value={s.id}
-                      >
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="pc-field">
-                  <label htmlFor={`kind-${r.id}`}>
-                    Score type
-                  </label>
-                  <select
-                    id={`kind-${r.id}`}
-                    value={r.kind}
-                    disabled={busy}
-                    onChange={(e) =>
-                      update(r.id, {
-                        kind: e.target.value as Draft["kind"],
-                        mark: "",
-                      })
-                    }
-                  >
-                    <option value="test1">
-                      CA / 40
-                    </option>
-                    <option value="exam">
-                      Exam / 60
-                    </option>
-                  </select>
-                </div>
-
-                <div className="pc-field">
-                  <label htmlFor={`mark-${r.id}`}>
-                    Corrected mark
-                  </label>
-                  <input
-                    id={`mark-${r.id}`}
-                    type="number"
-                    required
-                    min="0"
-                    max={
-                      r.kind === "test1" ? 40 : 60
-                    }
-                    step="1"
-                    placeholder={`0–${
-                      r.kind === "test1" ? 40 : 60
-                    }`}
-                    value={r.mark}
-                    disabled={busy}
-                    onChange={(e) =>
-                      update(r.id, {
-                        mark: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <div className="pc-field pc-full">
-                  <label htmlFor={`reason-${r.id}`}>
-                    Reason for correction
-                  </label>
-                  <textarea
-                    id={`reason-${r.id}`}
-                    required
-                    minLength={10}
-                    maxLength={1000}
-                    rows={2}
-                    placeholder="Explain why this mark needs to be corrected (at least 10 characters)"
-                    value={r.reason}
-                    disabled={busy}
-                    onChange={(e) =>
-                      update(r.id, {
-                        reason: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-
-              {r.error && (
-                <p
-                  className="pc-row-error"
-                  role="alert"
-                >
-                  {r.error}
-                </p>
-              )}
-            </section>
-          ))}
+              </section>
+            );
+          })}
 
           <div className="pc-actions">
             <button
               type="button"
               className="pc-add"
               onClick={add}
-              disabled={busy || !cls || classLoading}
+              disabled={
+                busy ||
+                !cls ||
+                classLoading ||
+                !!classError
+              }
             >
               + Add another correction
             </button>
+
             <button
               type="submit"
               className="tch-btn"
@@ -613,7 +1394,8 @@ function CorrectionsContent() {
                 !term ||
                 !cls ||
                 classLoading ||
-                loading
+                loading ||
+                !!classError
               }
             >
               {busy
@@ -629,11 +1411,13 @@ function CorrectionsContent() {
           <div className="pc-section-title">
             <div>
               <h2>My correction requests</h2>
+
               <p className="tch-muted">
-                Track approval decisions and feedback
-                from School Admin.
+                Track approval decisions and
+                feedback from School Admin.
               </p>
             </div>
+
             <button
               type="button"
               className="pc-refresh"
@@ -650,7 +1434,6 @@ function CorrectionsContent() {
 
           {items.length > 0 ? (
             <>
-              {/* Desktop and tablet table */}
               <div className="pc-history-table tch-table-wrap">
                 <table className="tch-table">
                   <thead>
@@ -664,34 +1447,67 @@ function CorrectionsContent() {
                       <th>Admin note</th>
                     </tr>
                   </thead>
+
                   <tbody>
-                    {items.map((x) => (
-                      <tr key={x.id}>
+                    {items.map((item) => (
+                      <tr key={item.id}>
                         <td>
                           {new Date(
-                            x.created_at
+                            item.created_at
                           ).toLocaleDateString()}
                         </td>
+
                         <td>
-                          {getStudentName(x.student_id)}
+                          {getStudentName(
+                            item.student_id
+                          )}
                         </td>
+
                         <td>
-                          {getSubjectName(x.subject_id)}
+                          {getSubjectName(
+                            item.subject_id
+                          )}
                         </td>
-                        <td>{getKind(x.kind)}</td>
+
                         <td>
-                          {x.old_score} →{" "}
-                          {x.proposed_score}
+                          {correctionType(item)}
                         </td>
+
+                        <td>
+                          <strong>
+                            {correctionChange(
+                              item
+                            )}
+                          </strong>
+
+                          {item.component && (
+                            <small
+                              className="pc-component-change"
+                              style={{
+                                display: "block",
+                                marginTop: 4,
+                              }}
+                            >
+                              {aggregateChange(
+                                item
+                              )}
+                            </small>
+                          )}
+                        </td>
+
                         <td>
                           <span
-                            className={`pc-status pc-${x.status}`}
+                            className={`pc-status pc-${item.status}`}
                           >
-                            {getStatus(x.status)}
+                            {getStatus(
+                              item.status
+                            )}
                           </span>
                         </td>
+
                         <td>
-                          {x.decision_note || "—"}
+                          {item.decision_note ||
+                            "—"}
                         </td>
                       </tr>
                     ))}
@@ -699,57 +1515,79 @@ function CorrectionsContent() {
                 </table>
               </div>
 
-              {/* Mobile cards: no horizontal table scrolling */}
               <div className="pc-history-cards">
-                {items.map((x) => (
+                {items.map((item) => (
                   <article
                     className="pc-history-card"
-                    key={x.id}
+                    key={item.id}
                   >
                     <div className="pc-history-card-head">
                       <div className="pc-history-card-title">
                         <strong>
-                          {getSubjectName(x.subject_id)}
+                          {getSubjectName(
+                            item.subject_id
+                          )}
                         </strong>
+
                         <span>
-                          {getStudentName(x.student_id)}
+                          {getStudentName(
+                            item.student_id
+                          )}
                         </span>
                       </div>
+
                       <span
-                        className={`pc-status pc-${x.status}`}
+                        className={`pc-status pc-${item.status}`}
                       >
-                        {getStatus(x.status)}
+                        {getStatus(item.status)}
                       </span>
                     </div>
 
                     <div className="pc-history-card-grid">
                       <div className="pc-history-detail">
                         <span>Score type</span>
+
                         <strong>
-                          {getKind(x.kind)}
+                          {correctionType(item)}
                         </strong>
                       </div>
+
                       <div className="pc-history-detail">
                         <span>Score change</span>
+
                         <strong>
-                          {x.old_score} →{" "}
-                          {x.proposed_score}
-                        </strong>{x.component&&<small className="pc-component-change">{x.component.replace(/_/g," ")}: {x.old_component_score} → {x.proposed_component_score}</small>}
+                          {correctionChange(
+                            item
+                          )}
+                        </strong>
+
+                        {item.component && (
+                          <small className="pc-component-change">
+                            {aggregateChange(
+                              item
+                            )}
+                          </small>
+                        )}
                       </div>
+
                       <div className="pc-history-detail">
                         <span>Date</span>
+
                         <strong>
                           {new Date(
-                            x.created_at
+                            item.created_at
                           ).toLocaleDateString()}
                         </strong>
                       </div>
                     </div>
 
-                    {x.decision_note && (
+                    {item.decision_note && (
                       <div className="pc-history-card-note">
                         <span>Admin note</span>
-                        <p>{x.decision_note}</p>
+
+                        <p>
+                          {item.decision_note}
+                        </p>
                       </div>
                     )}
                   </article>
@@ -766,12 +1604,6 @@ function CorrectionsContent() {
         </section>
       </div>
     </main>
-  );
-}
-
-async function jsonFetch(url: string) {
-  return json(
-    await fetch(url, { cache: "no-store" })
   );
 }
 

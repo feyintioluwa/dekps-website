@@ -18,3 +18,10 @@
 .dkps-bs-workspace .dkps-bs-fields > label { margin:0; min-width:0; }
 .dkps-bs-workspace .dkps-bs-fields > label > :is(input,select) { box-sizing:border-box; height:44px; padding:9px 12px; margin:0; font-size:16px; }
 .dkps-bs-workspace .dkps-bs-actions { align-items:stretch; }
+
+/* Compact subject-workbook controls: no stretched download button. */
+.dkps-component-actions{display:grid;gap:10px;align-items:end;min-width:0}
+.dkps-bs-workspace .dkps-component-actions input[type=file]{height:44px;padding:7px;font-size:.8rem;border:1px solid #dce5ef;background:#fff}
+.dkps-bs-workspace .dkps-component-actions input[type=file]::file-selector-button{border:0;border-radius:6px;background:#071f3d;color:#fff;padding:7px 10px;margin-right:8px}
+.dkps-bs-workspace .dkps-component-actions button{height:44px;min-height:44px;align-self:end}
+@media(min-width:700px){.dkps-component-actions{grid-template-columns:minmax(180px,220px) minmax(0,340px);justify-content:start}.dkps-bs-workspace .dkps-component-workbook>label{max-width:560px}.dkps-bs-workspace .dkps-component-workbook>button{width:auto;justify-self:start}}

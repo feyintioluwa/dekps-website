@@ -8,6 +8,7 @@ import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question
 import DuplicateAssessment from "../../components/DuplicateAssessment";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
+import "../../components/question-management.css";
 import QuestionFileImport from "../../components/QuestionFileImport";
 import QuestionBank from "../../components/QuestionBank";
 import AssessmentFormatFields, { canCreateFormat } from "./AssessmentFormatFields";
@@ -165,6 +166,28 @@ function TeacherCbt() {
     } catch (e) { setMsg((e as Error).message); }
     finally { setBusy(false); }
   }
+  async function changeAssessmentLock(value: boolean) {
+    const assessment = asms.find(a => a.id === sel);
+    if (busy || !assessment?.is_published || !!assessment.is_start_locked === value) return;
+    await guard(async () => {
+      if (!(await ask({
+        title: value ? "Lock assessment?" : "Unlock assessment?",
+        message: value
+          ? "Students can still see this assessment, but nobody can start a new attempt. Students already taking it can finish."
+          : "Eligible students may start this assessment again, subject to the class access code and its scheduled window.",
+        confirmText: value ? "Lock assessment" : "Unlock assessment",
+        cancelText: "Cancel",
+        danger: value,
+      }))) return;
+      await post({ action: "assessmentLock", assessmentId: assessment.id, value });
+      setAsms(previous => previous.map(a => a.id === assessment.id ? { ...a, is_start_locked: value } : a));
+      const message = value ? "Assessment locked. Existing attempts can continue." : "Assessment unlocked.";
+      toast(message, "ok");
+      setMsg(message);
+      await load();
+    });
+  }
+
   async function publish(v: boolean) {
     const assessment = asms.find((a) => a.id === sel);
     if (busy || !assessment || assessment.is_published === v) return;
@@ -401,9 +424,10 @@ function TeacherCbt() {
           ) : sel ? (
                 <>
                   <h1>{cur ? name(subjects, cur.subject_id) : "Assessment"}</h1>
-                  {cur && <p>{name(classes, cur.class_id)} · {assessmentLabel(cur)} · {cur.max_score} marks · {cur.is_published ? "Published" : "Draft"}</p>}
+                  {cur && <p>{name(classes, cur.class_id)} · {assessmentLabel(cur)} · {cur.max_score} marks · {cur.is_published ? (cur.is_start_locked ? "Published · Locked" : "Published · Unlocked") : "Draft"}</p>}
                   <div className="adm-row" style={{ margin: "8px 0" }}>
                     <button disabled={busy || !cur} onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
+                {cur?.is_published && <button type="button" className="dkps-assessment-lock-button" style={{ background: cur.is_start_locked ? "#176448" : "#8a5218", color: "#fff" }} disabled={busy} onClick={() => void changeAssessmentLock(!cur.is_start_locked)}>{cur.is_start_locked ? "Unlock assessment" : "Lock assessment"}</button>}
                     <button disabled={busy} onClick={() => void loadResults()}>View results</button>
                     <button disabled={busy || !cur} onClick={finalize}>Finalize overdue</button>
                   </div>
@@ -440,14 +464,15 @@ function TeacherCbt() {
                     {!finalDeleteReady ? <p>Final Delete requires database verification before teacher access is enabled.</p> : cur?.is_published ? <p>Unpublish the assessment first.</p> : null}
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                  <div className="dk-qm-toolbar">
                     <h3 id="dk-cbt-questions">Questions ({qlist.length})</h3>
                     <button type="button" onClick={() => setShowQs((v) => !v)}>
                       {showQs ? "Hide questions" : "Show questions"}
                     </button>
                   </div>
                   <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});if(!preview)void previewContent(sel);}}>{preview?"Close preview":"Preview assessment"}</button>
-                  {preview && <section className="dk-cbt-card" aria-label="Read-only assessment preview">
+              <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(selectedRef.current===sel)setSupport({assessmentId:sel,items});}} />
+                  {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
                     <h3>Student question preview</h3>
                     <p>Preview only. Answers are not submitted or saved.</p>
                     {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
@@ -458,7 +483,7 @@ function TeacherCbt() {
                   </section>}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
                   {showQs && qlist.map((q, i) => (
-                    <div key={q.id} style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
+                    <div key={q.id} className="dk-qm-question">
                       {editQ === q.id ? (
                         <>
                           <textarea rows={7} value={editQText} onChange={(e) => setEditQText(e.target.value)} />
@@ -469,12 +494,12 @@ function TeacherCbt() {
                         </>
                       ) : (
                         <>
-                          <p style={{ color: "#18212f", fontWeight: 600, whiteSpace: "pre-wrap" }}>{i + 1}. <QuestionMath text={q.question}/>{q.pulled ? " (pulled from a test)" : ""}</p>
+                          <div className="dk-qm-question-head"><span className="dk-qm-number">{i + 1}</span><p><QuestionMath text={q.question}/></p>{q.pulled && <span className="dk-qm-source">Question bank</span>}</div>
                           {(["A", "B", "C", "D"] as const).map((L) => {
                             const t = q[`option_${L.toLowerCase()}` as "option_a"];
-                            return t ? <p key={L} style={{ fontWeight: q.correct === L ? 700 : 400, color: q.correct === L ? "#1b7a3a" : "#687385" }}>{L}) <QuestionMath text={t}/>{q.correct === L ? " ✓" : ""}</p> : null;
+                            return t ? <div key={L} className={"dk-qm-option" + (q.correct === L ? " is-correct" : "")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={t}/></span>{q.correct === L && <span className="dk-qm-correct">Correct</span>}</div> : null;
                           })}
-                          <div className="adm-row" style={{ marginTop: 8 }}>
+                          <div className="adm-row dk-qm-actions">
                             {!q.pulled && <button disabled={busy} onClick={() => { setEditQ(q.id); setEditQText(toText(q)); }}>Edit</button>}
                             {q.pulled
                               ? <button style={{ background: "#9e1824" }} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
@@ -486,11 +511,10 @@ function TeacherCbt() {
                   ))}
 
                   {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
-              <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(selectedRef.current===sel)setSupport({assessmentId:sel,items});}} />
               <h3>Add questions</h3>
-                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(asms.find(x=>x.id===a.id)!)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                  <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                  <ManualQuestionBuilder key={sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(asms.find(x=>x.id===a.id)!)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
 
                   {siblings.length > 0 && (

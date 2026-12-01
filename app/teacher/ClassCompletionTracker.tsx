@@ -1,7 +1,10 @@
-
 "use client";
 
-import { useMemo, useState } from "react";
+import {
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 type Subject = {
   id: string;
@@ -33,9 +36,45 @@ type Props = {
 
 type Filter = "pending" | "completed" | "all";
 
-const PREVIEW_COUNT = 2;
 const RING_RADIUS = 36;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia(DESKTOP_QUERY);
+  media.addEventListener("change", callback);
+
+  return () =>
+    media.removeEventListener("change", callback);
+}
+
+function getDesktopSnapshot() {
+  return window.matchMedia(DESKTOP_QUERY).matches;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
+function safeCount(value: number): number {
+  return Number.isFinite(value)
+    ? Math.max(0, Math.floor(value))
+    : 0;
+}
+
+function calculatePercentage(
+  completed: number,
+  required: number
+): number {
+  if (required <= 0 || completed <= 0) return 0;
+  if (completed >= required) return 100;
+
+  return Math.min(
+    99,
+    Math.max(1, Math.round((completed / required) * 100))
+  );
+}
 
 export default function ClassCompletionTracker({
   classes,
@@ -47,6 +86,14 @@ export default function ClassCompletionTracker({
   const [filter, setFilter] = useState<Filter>("pending");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(false);
+
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktop,
+    getDesktopSnapshot,
+    getServerSnapshot
+  );
+
+  const previewCount = isDesktop ? 4 : 2;
 
   const items = useMemo(() => {
     const classNames = new Map(
@@ -64,40 +111,72 @@ export default function ClassCompletionTracker({
       }
     }
 
-    return completion.map((item) => ({
-      ...item,
-      className:
-        classNames.get(item.classId) ?? "Assigned Class",
-      subjectName:
-        subjectNames.get(
-          `${item.classId}|${item.subjectId}`
-        ) ?? "Assigned Subject",
-      isComplete:
-        item.required > 0 && item.remaining === 0,
-    }));
+    return completion.map((item) => {
+      const required = safeCount(item.required);
+      const completed = Math.min(
+        required,
+        safeCount(item.completed)
+      );
+      const remaining = required - completed;
+
+      return {
+        ...item,
+        required,
+        completed,
+        remaining,
+        percentage: calculatePercentage(
+          completed,
+          required
+        ),
+        className:
+          classNames.get(item.classId) ??
+          "Assigned Class",
+        subjectName:
+          subjectNames.get(
+            `${item.classId}|${item.subjectId}`
+          ) ?? "Assigned Subject",
+        isComplete:
+          required > 0 && remaining === 0,
+      };
+    });
   }, [classes, completion]);
 
   const completedCount = items.filter(
     (item) => item.isComplete
   ).length;
 
-  const pendingCount = items.length - completedCount;
+  const pendingCount =
+    items.length - completedCount;
 
-  const overallPercentage = items.length
-    ? Math.round((completedCount / items.length) * 100)
-    : 0;
+  const totalRequired = items.reduce(
+    (total, item) => total + item.required,
+    0
+  );
+
+  const totalCompleted = items.reduce(
+    (total, item) => total + item.completed,
+    0
+  );
+
+  const totalRemaining = Math.max(
+    0,
+    totalRequired - totalCompleted
+  );
+
+  const overallPercentage = calculatePercentage(
+    totalCompleted,
+    totalRequired
+  );
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     return items.filter((item) => {
-      if (filter === "pending" && item.isComplete) {
+      if (filter === "pending" && item.isComplete)
         return false;
-      }
 
-      if (filter === "completed" && !item.isComplete) {
+      if (filter === "completed" && !item.isComplete)
         return false;
-      }
 
       if (!query) return true;
 
@@ -109,7 +188,7 @@ export default function ClassCompletionTracker({
 
   const visibleItems = expanded
     ? filteredItems
-    : filteredItems.slice(0, PREVIEW_COUNT);
+    : filteredItems.slice(0, previewCount);
 
   function changeFilter(next: Filter) {
     setFilter(next);
@@ -128,8 +207,8 @@ export default function ClassCompletionTracker({
           </h2>
 
           <p>
-            Track saved assessment marks for your assigned
-            subjects and classes.
+            Track saved assessment marks for your
+            assigned subjects and classes.
           </p>
         </div>
 
@@ -164,8 +243,6 @@ export default function ClassCompletionTracker({
         </p>
       ) : (
         <>
-          {/* Overall completion */}
-
           <div className="tch-completion-overview">
             <div className="tch-completion-overview-top">
               <div>
@@ -173,20 +250,23 @@ export default function ClassCompletionTracker({
                   Overall completion
                 </span>
 
-                <strong className="tch-completion-overall-value">
+                <strong
+                  className="tch-completion-overall-value"
+                  style={{ display: "block", marginBottom: 14 }}
+                >
                   {overallPercentage}%
                 </strong>
               </div>
 
               <div className="tch-completion-overview-counts">
                 <span>
-                  <strong>{completedCount}</strong>
-                  {" "}completed
+                  <strong>{completedCount}</strong>{" "}
+                  completed
                 </span>
 
                 <span>
-                  <strong>{pendingCount}</strong>
-                  {" "}remaining
+                  <strong>{pendingCount}</strong>{" "}
+                  remaining
                 </span>
               </div>
             </div>
@@ -194,10 +274,15 @@ export default function ClassCompletionTracker({
             <div
               className="tch-completion-overall-track"
               role="progressbar"
-              aria-label="Completed subject assignments"
+              aria-label="Overall score entry progress"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={overallPercentage}
+              aria-valuetext={
+                `${totalCompleted} of ${totalRequired} ` +
+                "required score entries saved"
+              }
+              style={{ marginBottom: 12 }}
             >
               <div
                 className="tch-completion-overall-fill"
@@ -207,13 +292,24 @@ export default function ClassCompletionTracker({
               />
             </div>
 
-            <p className="tch-completion-overview-note">
-              Based on completed subject and class
-              assignments. Hybrid assessments count each required component.
+            <p
+              className="tch-completion-overview-note"
+              style={{ marginTop: 8 }}
+            >
+              {totalRequired > 0 ? (
+                <>
+                  <strong>{totalCompleted}</strong>
+                  {" of "}
+                  <strong>{totalRequired}</strong>
+                  {" required score entries saved"}
+                  {" · "}
+                  {totalRemaining} remaining.
+                </>
+              ) : (
+                "No required score entries yet."
+              )}
             </p>
           </div>
-
-          {/* Search and filters */}
 
           <div className="tch-completion-controls">
             <div
@@ -272,8 +368,6 @@ export default function ClassCompletionTracker({
             </label>
           </div>
 
-          {/* Circular subject progress */}
-
           {filteredItems.length === 0 ? (
             <div className="tch-completion-empty">
               {search.trim()
@@ -289,12 +383,19 @@ export default function ClassCompletionTracker({
               <div
                 id="tch-completion-subjects"
                 className="tch-completion-list"
+                style={
+                  isDesktop
+                    ? {
+                        gridTemplateColumns: `repeat(${Math.min(
+                          4,
+                          visibleItems.length
+                        )}, minmax(0, 1fr))`,
+                      }
+                    : undefined
+                }
               >
                 {visibleItems.map((item) => {
-                  const percent = Math.min(
-                    100,
-                    Math.max(0, item.percentage)
-                  );
+                  const percent = item.percentage;
 
                   const status = item.isComplete
                     ? "is-complete"
@@ -303,7 +404,8 @@ export default function ClassCompletionTracker({
                       : "is-progress";
 
                   const offset =
-                    RING_LENGTH * (1 - percent / 100);
+                    RING_LENGTH *
+                    (1 - percent / 100);
 
                   return (
                     <article
@@ -380,7 +482,7 @@ export default function ClassCompletionTracker({
                 })}
               </div>
 
-              {filteredItems.length > PREVIEW_COUNT && (
+              {filteredItems.length > previewCount && (
                 <button
                   type="button"
                   className="tch-completion-more"

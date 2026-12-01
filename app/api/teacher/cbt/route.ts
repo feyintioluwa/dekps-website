@@ -162,7 +162,7 @@ export async function GET() {
     db
       .from("assessments")
       .select(
-        "id, kind, class_id, subject_id, term_id, max_score, duration_minutes, start_at, end_at, is_published, instructions, created_at"
+        "id, kind, class_id, subject_id, term_id, max_score, duration_minutes, start_at, end_at, is_published, is_start_locked, instructions, created_at"
       )
       .in("class_id", classIds)
       .in("subject_id", subjectIds)
@@ -765,6 +765,24 @@ export async function POST(request: Request) {
   }
 
   // Publish or unpublish.
+  // Independent manual start lock. Does not change publication or attempts.
+  if (b.action === "assessmentLock") {
+    if (typeof b.value !== "boolean" || typeof b.assessmentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.assessmentId)) {
+      return fail("Invalid assessment lock request.", 400);
+    }
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Assessment not found or not assigned to you.", 403);
+    const assessmentId = a.id;
+    const result = await sb.from("assessments")
+      .update({ is_start_locked: b.value })
+      .eq("id", assessmentId)
+      .eq("is_published", true)
+      .select("id, is_start_locked").maybeSingle();
+    if (result.error) return fail("Could not update assessment access.", 500);
+    if (!result.data) return fail("Publish this assessment before changing access.", 409);
+    return NextResponse.json({ ok: true, locked: result.data.is_start_locked });
+  }
+
   if (b.action === "publish") {
     const a = await own(b.assessmentId);
 

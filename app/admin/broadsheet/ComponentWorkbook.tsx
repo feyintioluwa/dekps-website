@@ -1,23 +1,92 @@
 "use client";
-import {useEffect,useState,useRef} from "react";
+import { useEffect, useState, useRef } from "react";
 import * as XLSX from "xlsx";
-import {makeComponentSheet,parseComponentSheet,type WorkbookRow} from "@/lib/component-workbook";
-import {useConfirm,useToast} from "../Dialog";
-type Plan={id:string;name:string};
-type Change={student_id:string;component:string;score:number;expected:number|null};
-export default function ComponentWorkbook({termId,classId,adminKey,onDirtyChange,onBusyChange,disabled}:{termId:string;classId:string;adminKey:string;onDirtyChange:(value:boolean)=>void;onBusyChange:(value:boolean)=>void;disabled:boolean}){
- const [plans,setPlans]=useState<Plan[]>([]),[plan,setPlan]=useState(""),[rows,setRows]=useState<WorkbookRow[]>([]),[pending,setPending]=useState<Change[]>([]),[busy,setBusy]=useState(false),[locked,setLocked]=useState(true),[available,setAvailable]=useState(false),[error,setError]=useState("");
- const seq=useRef(0),ask=useConfirm(),toast=useToast();
- const url=`/api/admin/components?termId=${encodeURIComponent(termId)}&classId=${encodeURIComponent(classId)}`;
- useEffect(()=>{onDirtyChange(pending.length>0);return()=>onDirtyChange(false);},[pending.length,onDirtyChange]);
- useEffect(()=>{onBusyChange(busy);return()=>onBusyChange(false);},[busy,onBusyChange]);
- const headers={"x-admin-key":adminKey,"Content-Type":"application/json"};
- useEffect(()=>{const id=++seq.current;setPlan("");setRows([]);setPlans([]);setPending([]);setAvailable(false);setLocked(true);setError("");if(!termId||classId==="all")return;
- void fetch(url,{headers:{"x-admin-key":adminKey},cache:"no-store"}).then(async r=>{const d=await r.json();if(id!==seq.current)return;if(r.status===404)return;if(!r.ok)throw Error(d.error);setAvailable(true);setPlans(d.plans??[]);}).catch(e=>{if(id===seq.current){setAvailable(true);setError(String(e.message));}});return()=>{seq.current++;};},[url,adminKey,termId,classId]);
- useEffect(()=>{let live=true;setRows([]);setPending([]);setLocked(true);if(!plan)return;void fetch(`${url}&planId=${encodeURIComponent(plan)}`,{headers:{"x-admin-key":adminKey},cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error);if(live){setRows(d.rows??[]);setLocked(!!d.locked);setError("");}}).catch(e=>{if(live)setError(String(e.message));});return()=>{live=false;};},[url,plan,adminKey]);
- if(!available)return null;
- function download(){const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(makeComponentSheet(plan,termId,rows));ws["!cols"]=[{wch:38},{wch:18},{wch:30},{wch:17},{wch:12},{wch:16},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,"Components");XLSX.writeFile(wb,"DKPS-components.xlsx");}
- async function loadFile(file:File){if(busy||disabled||locked)return;if(pending.length&&!await ask({title:"Replace workbook review?",message:"Unsaved workbook changes will be discarded.",confirmText:"Replace workbook"}))return;setBusy(true);setPending([]);try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});if(wb.SheetNames.length!==1)throw Error("Use the original single-sheet component workbook.");const ws=wb.Sheets[wb.SheetNames[0]];if(Object.values(ws).some(v=>v&&typeof v==="object"&&"f" in v))throw Error("Formulas are not allowed.");const changes=parseComponentSheet(XLSX.utils.sheet_to_json<unknown[]>(ws,{header:1,defval:""}),plan,termId,rows);setPending(changes.map(x=>({student_id:x.studentId,component:x.component,score:x.score,expected:rows.find(r=>r.studentId===x.studentId&&r.component===x.component)!.original})));setError("");toast(`${changes.length} changes ready for review.`,"info");}catch(e){setError(e instanceof Error?e.message:"Invalid workbook");}finally{setBusy(false);}}
- async function save(){if(!pending.length||busy||locked||disabled)return;if(!await ask({title:"Import component scores?",message:`Save ${pending.length} manual score changes? CBT marks cannot be edited.`,confirmText:"Import scores"}))return;setBusy(true);try{const r=await fetch("/api/admin/components",{method:"POST",headers,body:JSON.stringify({planId:plan,rows:pending})});const d=await r.json();if(!r.ok)throw Error(d.error);toast(`${d.saved} component marks saved.`,"ok");setPending([]);setPlan("");}catch(e){setError(e instanceof Error?e.message:"Import failed");}finally{setBusy(false);}}
- return <section className="dkps-bs-card"><span className="dkps-bs-kicker">COMPONENT WORKBOOK</span><h2>Hybrid assessment Excel</h2><p>Download manual fields only. Automatic CBT scores remain protected. Select one subject per workbook.</p>{error&&<p role="alert">{error}</p>}<label>Subject<select value={plan} disabled={busy||disabled} onChange={async e=>{const next=e.target.value;if(pending.length&&!await ask({title:"Discard workbook review?",message:"Unsaved workbook changes will be discarded.",confirmText:"Discard"}))return;setPlan(next);}}><option value="">{plans.length?"Choose configured subject":"No active scoring plans"}</option>{plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><div className="dkps-bs-actions"><button disabled={!rows.length||busy||locked||disabled} onClick={download}>Download component template</button><label className="dkps-bs-upload">Upload completed workbook<input type="file" accept=".xlsx,.xls" disabled={!rows.length||busy||locked||disabled} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void loadFile(f);}}/></label></div>{plan&&locked&&<p>Workbook unavailable for editing or still loading.</p>}{pending.length>0&&<><p>{pending.length} changed marks. Review before importing.</p><div className="dkps-bs-preview">{pending.map((p,i)=><div key={i}><strong>{rows.find(r=>r.studentId===p.student_id)?.name??p.student_id}</strong><span>{p.component}: {p.expected??"—"} → {p.score}</span></div>)}</div><button disabled={busy||locked||disabled} onClick={()=>void save()}>Confirm workbook import</button></>}</section>;
+import { buildAdminLayout, type ClassData, type Change } from "@/lib/dkps-broadsheet-model";
+import { downloadBroadsheet, readSnapshots, readChanges } from "@/lib/dkps-broadsheet-excel";
+import { useConfirm, useToast } from "../Dialog";
+export default function ComponentWorkbook({ termId, classId, className, adminKey, onDirtyChange, onBusyChange, disabled }: {
+    termId: string;
+    classId: string;
+    className: string;
+    adminKey: string;
+    onDirtyChange: (value: boolean) => void;
+    onBusyChange: (value: boolean) => void;
+    disabled: boolean;
+}) {
+    const [data, setData] = useState<ClassData | null>(null), [subject, setSubject] = useState(""), [pending, setPending] = useState<Change[]>([]), [busy, setBusy] = useState(false), [error, setError] = useState("");
+    const seq = useRef(0), ask = useConfirm(), toast = useToast();
+    const url = `/api/admin/broadsheet?termId=${encodeURIComponent(termId)}&classId=${encodeURIComponent(classId)}`;
+    useEffect(() => { onDirtyChange(pending.length > 0); return () => onDirtyChange(false); }, [pending.length, onDirtyChange]);
+    useEffect(() => { onBusyChange(busy); return () => onBusyChange(false); }, [busy, onBusyChange]);
+    async function fetchData() { const r = await fetch(url, { headers: { "x-admin-key": adminKey }, cache: "no-store" }); const d = await r.json(); if (!r.ok)
+        throw Error(d.error || "Could not load workbook."); return d as ClassData; }
+    useEffect(() => { const id = ++seq.current; setData(null); setSubject(""); setPending([]); setError(""); if (!termId || classId === "all")
+        return; void fetchData().then(d => { if (id === seq.current)
+        setData(d); }).catch(e => { if (id === seq.current)
+        setError(String(e.message)); }); return () => { seq.current++; }; }, [url, adminKey, termId, classId]);
+    const plans = (data?.subjects ?? []).filter(s => data?.componentPlans.some(p => p.subject_id === s.id));
+    const plan = data?.componentPlans.find(p => p.subject_id === subject);
+    if (!error && !plans.length)
+        return null;
+    const locked = !data || data.termLocked || data.lockedSubjects.includes(subject);
+    function layout() { if (!data || !plan)
+        throw Error("Select a configured subject."); return buildAdminLayout(data, classId, className, subject); }
+    async function download() { if (busy || disabled || !plan)
+        return; setBusy(true); try {
+        await downloadBroadsheet([layout()], termId, `DKPS-${plans.find(p => p.id === subject)?.name ?? "Subject"}-components.xlsx`);
+    }
+    catch (e) {
+        setError(e instanceof Error ? e.message : "Download failed.");
+    }
+    finally {
+        setBusy(false);
+    } }
+    async function loadFile(file: File) { if (busy || disabled || locked || !plan)
+        return; if (pending.length && !await ask({ title: "Replace workbook review?", message: "Unsaved workbook changes will be discarded.", confirmText: "Replace workbook" }))
+        return; setBusy(true); setPending([]); setError(""); try {
+        const wb = XLSX.read(await file.arrayBuffer());
+        const snapshots = await readSnapshots(wb, termId);
+        if (!snapshots || snapshots.length !== 1)
+            throw Error("Use the new DKPS subject workbook downloaded from this page.");
+        const changes = await readChanges(wb, snapshots[0], layout());
+        if (changes.length > 400)
+            throw Error("Save at most 400 changed marks per import.");
+        setPending(changes);
+        toast(`${changes.length} changes ready for review.`, "info");
+    }
+    catch (e) {
+        setError(e instanceof Error ? e.message : "Invalid workbook.");
+    }
+    finally {
+        setBusy(false);
+    } }
+    async function save() { if (!pending.length || busy || locked || disabled || !plan)
+        return; if (!await ask({ title: "Import component scores?", message: `Save ${pending.length} manual score changes? CBT marks cannot be edited.`, confirmText: "Import scores" }))
+        return; setBusy(true); try {
+        const r = await fetch("/api/admin/components", { method: "POST", headers: { "x-admin-key": adminKey, "Content-Type": "application/json" }, body: JSON.stringify({ planId: plan.id, rows: pending.map(x => ({ student_id: x.studentId, component: x.component, score: x.score, expected: x.expected })) }) });
+        const d = await r.json();
+        if (!r.ok)
+            throw Error(d.error || "Import failed");
+        setPending([]);
+        toast(`${d.saved} component marks saved.`, "ok");
+        setData(await fetchData());
+        setError("");
+    }
+    catch (e) {
+        setError(e instanceof Error ? e.message : "Import failed");
+    }
+    finally {
+        setBusy(false);
+    } }
+    return <section className="dkps-bs-card dkps-component-workbook">
+  <span className="dkps-bs-kicker">SUBJECT WORKBOOK</span><h2>Assessment component Excel</h2>
+  <p>Download the original DKPS workbook for one configured subject. Grey cells are protected; only manual fields can be changed.</p>
+  {error && <p role="alert">{error}</p>}
+  <label>Subject<select value={subject} disabled={busy || disabled} onChange={async (e) => { const next = e.target.value; if (pending.length && !await ask({ title: "Discard workbook review?", message: "Unsaved workbook changes will be discarded.", confirmText: "Discard" }))
+        return; setPending([]); setSubject(next); }}><option value="">Choose subject</option>{plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+  <div className="dkps-component-actions"><button type="button" disabled={!plan || busy || disabled} onClick={() => void download()}>Download workbook</button><label>Import workbook<input type="file" accept=".xlsx" disabled={!plan || busy || locked || disabled} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f)
+        void loadFile(f); }}/></label></div>
+  {plan && locked && <p>Read-only workbook: scores have been submitted, approved or locked.</p>}
+  {!!pending.length && <><p>{pending.length} changed marks. Review before importing.</p><div className="dkps-bs-preview">{pending.map((p, i) => <div key={i}><strong>{data?.students.find(r => r.id === p.studentId)?.name ?? p.loginId}</strong><span>{p.component}: {p.expected ?? "—"} → {p.score}</span></div>)}</div><button type="button" disabled={busy || locked || disabled} onClick={() => void save()}>Confirm workbook import</button></>}
+ </section>;
 }

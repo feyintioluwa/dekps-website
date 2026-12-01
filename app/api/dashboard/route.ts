@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: false }).limit(3);
 
   const { data: asms } = await sb.from("assessments")
-    .select("id, kind, subject_id, start_at, end_at, opens_at, closes_at")
+    .select("id, kind, subject_id, start_at, end_at, opens_at, closes_at, is_start_locked")
     .eq("class_id", classId).eq("is_published", true);
   const asmList = asms ?? [];
   const { data: atts } = asmList.length
@@ -52,6 +52,7 @@ export async function POST(request: Request) {
   const openTests = asmList.filter((a) => {
     const att = (atts ?? []).find((t) => t.assessment_id === a.id);
     if (att?.submitted_at) return false;
+    if (a.is_start_locked && !att) return false;
     const start = a.start_at ?? a.opens_at;
     const end = a.end_at ?? a.closes_at;
     if (start && new Date(start).getTime() > now) return false;

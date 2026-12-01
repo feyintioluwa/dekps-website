@@ -155,3 +155,6 @@
   .cbt6-page .adm .cbt6-format-pair { grid-template-columns:minmax(0,1fr); }
   .cbt6-page .cbt6-form-workspace .adm-row > button { flex:1 1 135px; }
 }
+
+.cbt6-page .cbt6-status.locked { background: #fff0d9; color: #794714; }
+.dkps-assessment-lock-button { min-height: 44px; }

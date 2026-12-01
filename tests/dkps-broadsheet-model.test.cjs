@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const {buildAdminLayout,gridFor,parseLayout} = require(process.argv[2]);
+const data={students:[{id:'s1',login_id:'1',name:'Demo Student'}],subjects:[{id:'a',name:'Math'},{id:'b',name:'Biology'}],studentSubjects:[],scores:[{student_id:'s1',subject_id:'a',kind:'ca',score:25,source:'teacher'}],componentPlans:[{id:'p',subject_id:'b',ca_mode:'cbtPractical20',exam_mode:'objTheory',combined:false,fields:[{component:'cbt_ca',max_score:20,source:'cbt'},{component:'practical',max_score:20,source:'manual'},{component:'obj',max_score:20,source:'cbt'},{component:'theory',max_score:40,source:'manual'}]}],componentMarks:[{plan_id:'p',student_id:'s1',component:'cbt_ca',score:16},{plan_id:'p',student_id:'s1',component:'obj',score:20}],lockedSubjects:[],published:[],termLocked:false,legacyCbt:[]};
+const layout=buildAdminLayout(data,'c','Demo Class');
+assert.deepEqual(gridFor(layout)[2],['Demo Student',25,'',16,'',20,'']);
+assert.deepEqual(parseLayout(gridFor(layout),layout,layout),[]);
+let g=gridFor(layout);g[2][4]=18;g[2][6]=32;g[2][2]=40;assert.equal(parseLayout(g,layout,layout).length,3);
+g=gridFor(layout);g[2][3]=19;assert.throws(()=>parseLayout(g,layout,layout),/protected/);
+g=gridFor(layout);g[2][4]=21;assert.throws(()=>parseLayout(g,layout,layout),/whole mark/);
+g=gridFor(layout);g[2][4]=0;assert.equal(parseLayout(g,layout,layout)[0].score,0);
+const changed=structuredClone(data);changed.componentMarks.push({plan_id:'p',student_id:'s1',component:'practical',score:5});assert.throws(()=>parseLayout(g,layout,buildAdminLayout(changed,'c','Demo Class')),/changed since download/);
+const locked=structuredClone(data);locked.lockedSubjects=['b'];assert.throws(()=>parseLayout(g,layout,buildAdminLayout(locked,'c','Demo Class')),/protected/);
+g=gridFor(layout);g[2][1]='';assert.deepEqual(parseLayout(g,layout,layout),[]);
+g=gridFor(layout);g[0][3]='Wrong';assert.throws(()=>parseLayout(g,layout,layout),/headings/);
+const published=structuredClone(data);published.published=['1'];g=gridFor(layout);g[2][4]=10;assert.throws(()=>parseLayout(g,layout,buildAdminLayout(published,'c','Demo Class')),/protected/);
+const changedRoster=structuredClone(data);changedRoster.students[0].name='Renamed';assert.throws(()=>parseLayout(g,layout,buildAdminLayout(changedRoster,'c','Demo Class')),/roster/);
+const legacyCbt=structuredClone(data);legacyCbt.legacyCbt=[{subject_id:'a',kind:'test1'}];g=gridFor(layout);g[2][1]=30;assert.throws(()=>parseLayout(g,layout,buildAdminLayout(legacyCbt,'c','Demo Class')),/configuration changed/);
+console.log('Mixed-format workbook model: 13 assertions passed.');

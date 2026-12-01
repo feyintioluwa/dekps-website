@@ -52,7 +52,7 @@ export default function QuestionContentEditor({assessmentId,questions,endpoint,a
       await refresh();setMsg("Question content saved.");
     }catch(e){setMsg((e as Error).message);}finally{setLoading(false);}
   }
-  return <section className="dk-cbt-card" style={{margin:"12px 0",minWidth:0}}>
+  return <section className="dk-cbt-card dk-qm-support">
     <button type="button" onClick={()=>void toggle()} disabled={disabled||loading||!questions.length} aria-expanded={open}>{open?"Close images and passages":"Images & comprehension passages"}</button>
     {open&&<>
       <p>Save questions first, then select one for a diagram or several for a shared passage. Changes apply to this assessment only.</p>

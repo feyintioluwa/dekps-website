@@ -95,6 +95,7 @@ function shuffled<T>(arr: T[], seed: string): T[] {
 function statusLabel(state: string) {
   switch (state) {
     case "open": return "Available";
+    case "assessment_locked": return "Locked";
     case "in_progress": return "In Progress";
     case "submitted": return "Submitted";
     case "upcoming": return "Upcoming";
@@ -155,10 +156,11 @@ function CbtPageInner() {
         cache: "no-store",
         body: JSON.stringify({ ...c, ...body }),
       });
-      if (!res.ok) {
+      const data = await res.json();
+      if (!res.ok && data?.status !== "assessment_locked") {
         throw new Error("Server request failed");
       }
-      return res.json();
+      return data;
     },
     []
   );
@@ -171,6 +173,7 @@ function CbtPageInner() {
       not_open: "This is not open yet.",
       closed: "This has closed.",
       not_allowed: "You cannot open this.",
+      assessment_locked: "This assessment is locked. Ask your teacher to unlock it.",
       test_locked:
         "Tests are locked. Enter the code from your teacher on the dashboard.",
     } as Record<string, string>)[s] ??
@@ -839,6 +842,12 @@ function CbtPageInner() {
                 <p className="cbt-completed-note">
                   ✓ Answers submitted successfully
                 </p>
+              )}
+              {it.state === "assessment_locked" && (
+                <div className="cbt-locked-note">
+                  <span>Waiting for your teacher to unlock this assessment.</span>
+                  <button type="button" className="cbt-action-secondary" disabled={busy} onClick={() => void refresh()}>Refresh access</button>
+                </div>
               )}
               {it.state === "open" && (
                 <button

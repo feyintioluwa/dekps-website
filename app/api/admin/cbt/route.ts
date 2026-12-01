@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   const pageSize = 200;
   for (let offset = 0; ; offset += pageSize) {
     const page = await sb.from("assessments")
-      .select("id, kind, class_id, subject_id, term_id, max_score, duration_minutes, start_at, end_at, is_published, instructions, created_at")
+      .select("id, kind, class_id, subject_id, term_id, max_score, duration_minutes, start_at, end_at, is_published, is_start_locked, instructions, created_at")
       .order("created_at", { ascending: false }).order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
     if (page.error) return NextResponse.json({ error: page.error.message }, { status: 500 });
@@ -204,6 +204,22 @@ export async function POST(request: Request) {
       if (error) return fail(error.message);
     }
     return NextResponse.json({ ok: true, added: rows.length, available: ids.length });
+  }
+
+  // Independent manual start lock. Does not change publication or attempts.
+  if (b.action === "assessmentLock") {
+    if (typeof b.value !== "boolean" || typeof b.assessmentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.assessmentId)) {
+      return fail("Invalid assessment lock request.", 400);
+    }
+    const assessmentId = b.assessmentId;
+    const result = await sb.from("assessments")
+      .update({ is_start_locked: b.value })
+      .eq("id", assessmentId)
+      .eq("is_published", true)
+      .select("id, is_start_locked").maybeSingle();
+    if (result.error) return fail("Could not update assessment access.", 500);
+    if (!result.data) return fail("Publish this assessment before changing access.", 409);
+    return NextResponse.json({ ok: true, locked: result.data.is_start_locked });
   }
 
   if (b.action === "publish") {

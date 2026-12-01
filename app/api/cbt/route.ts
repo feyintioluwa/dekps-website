@@ -166,11 +166,12 @@ export async function POST(request: Request) {
 
   // ---------- list ----------
   if (!body.action || body.action === "login" || body.action === "list") {
-    const { data: asms } = await sb
+    const { data: asms, error: assessmentListError } = await sb
       .from("assessments")
-      .select("id, kind, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, subject_id, term_id")
+      .select("id, kind, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, subject_id, term_id, is_start_locked")
       .eq("class_id", classId)
       .eq("is_published", true);
+    if (assessmentListError) return bad("error", 500);
     const list = asms ?? [];
     const ids = list.map((a) => a.id);
     const subjIds = [...new Set(list.map((a) => a.subject_id))];
@@ -190,6 +191,7 @@ export async function POST(request: Request) {
       if (att?.submitted_at) state = "submitted";
       else if (att && att.deadline && new Date(att.deadline).getTime() > now) state = "in_progress";
       else if (att) state = "expired";
+      else if (a.is_start_locked) state = "assessment_locked";
       else if (w.start && new Date(w.start).getTime() > now) state = "upcoming";
       else if (w.end && new Date(w.end).getTime() < now) state = "closed";
       return {
@@ -220,7 +222,7 @@ export async function POST(request: Request) {
     const aid = String(body.assessmentId ?? "");
     const { data: a } = await sb
       .from("assessments")
-      .select("id, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, class_id, subject_id, term_id, is_published")
+      .select("id, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, class_id, subject_id, term_id, is_published, is_start_locked")
       .eq("id", aid)
       .maybeSingle();
     if (!a || a.class_id !== classId || !a.is_published) return bad("not_allowed", 403);
@@ -243,6 +245,7 @@ export async function POST(request: Request) {
       attemptId = existing.id;
       deadline = existing.deadline;
     } else {
+      if (a.is_start_locked) return bad("assessment_locked", 409);
       // A NEW attempt needs the class open and the code entered
       const access = await accessState(sb, studentId, classId);
       if (!access.unlocked) return bad("test_locked", 403);
@@ -258,6 +261,7 @@ export async function POST(request: Request) {
         .select("id")
         .single();
       if (error || !created) {
+        if (error?.code === "P6202") return bad("assessment_locked", 409);
         console.error("attempt insert failed:", error?.message);
         return bad("error", 500);
       }

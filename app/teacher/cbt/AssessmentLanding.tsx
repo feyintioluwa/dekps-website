@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from "react";
 
 export type Option = { id: string; name: string };
-export type Assessment = { id: string; kind: string; class_id: string; subject_id: string; term_id: string; max_score: number; duration_minutes: number; start_at: string | null; end_at: string | null; is_published: boolean; instructions: string | null; created_at?: string };
+export type Assessment = { id: string; kind: string; class_id: string; subject_id: string; term_id: string; max_score: number; duration_minutes: number; start_at: string | null; end_at: string | null; is_published: boolean; is_start_locked?: boolean; instructions: string | null; created_at?: string };
 export type Pair = { class_id: string; subject_id: string };
 export type Term = Record<string, unknown>;
 export const termLabel = (t: Term) => t.term && t.session ? `${t.term} · ${t.session}` : String(t.name ?? t.term ?? t.label ?? "Academic term");
@@ -108,7 +108,7 @@ export default function AssessmentLanding({ classes, subjects, links, terms, ass
             return <div className="cbt6-class" key={c.key}>
               <button type="button" className="cbt6-class-toggle" aria-expanded={classOpen} onClick={() => setOpenClass(classOpen ? "" : c.key)}><span><strong>{c.name}</strong><small>{c.items.length ? `${c.items.length} ${c.items.length === 1 ? "assessment" : "assessments"}` : "No assessments yet"}</small></span><span className={classOpen ? "cbt6-chevron open" : "cbt6-chevron"}><Icon name="chevron" /></span></button>
               {classOpen && <div className="cbt6-class-body">
-                {c.items.map(a => <button type="button" key={a.id} className="cbt6-assessment" onClick={() => onOpen(a.id)}><span><strong>{assessmentLabel(a)}</strong><small>{a.max_score} marks · {a.duration_minutes} min{!termId ? ` · ${terms?.find(t => String(t.id) === a.term_id) ? termLabel(terms.find(t => String(t.id) === a.term_id)!) : "Academic term"}` : ""}</small></span><span className={`cbt6-status ${a.is_published ? "published" : "draft"}`}>{a.is_published ? "Published" : "Draft"}</span><Icon name="arrow" /></button>)}
+                {c.items.map(a => <button type="button" key={a.id} className="cbt6-assessment" onClick={() => onOpen(a.id)}><span><strong>{assessmentLabel(a)}</strong><small>{a.max_score} marks · {a.duration_minutes} min{!termId ? ` · ${terms?.find(t => String(t.id) === a.term_id) ? termLabel(terms.find(t => String(t.id) === a.term_id)!) : "Academic term"}` : ""}</small></span><span className={`cbt6-status ${a.is_published ? (a.is_start_locked ? "locked" : "published") : "draft"}`}>{a.is_published ? (a.is_start_locked ? "Locked" : "Published") : "Draft"}</span><Icon name="arrow" /></button>)}
                 {!c.items.length && <p className="cbt6-empty-inline">No assessments in this term.</p>}
                 {c.canCreate && <button type="button" className="cbt6-create-class" onClick={() => onCreate(c.id, subject.id)}><Icon name="plus" /> Create for {c.name}</button>}
               </div>}
@@ -124,7 +124,7 @@ export default function AssessmentLanding({ classes, subjects, links, terms, ass
             <section className="cbt6-desktop-assessments" aria-label={`${selectedClass.name} assessments`}>
               <div className="cbt6-desktop-head"><h3>{selectedClass.name}</h3>{selectedClass.canCreate && <button type="button" className="cbt6-create-class" onClick={() => onCreate(selectedClass.id, subject.id)}><Icon name="plus" /> Create assessment</button>}</div>
               {selectedClass.items.map(a => <article key={a.id} className="cbt6-desktop-assessment">
-                <div className="cbt6-desktop-head"><div className="cbt6-desktop-copy"><strong>{assessmentLabel(a)}</strong><small>{a.max_score} marks · {a.duration_minutes} min{!termId ? ` · ${terms?.find(t => String(t.id) === a.term_id) ? termLabel(terms.find(t => String(t.id) === a.term_id)!) : "Academic term"}` : ""}</small></div><span className={`cbt6-status ${a.is_published ? "published" : "draft"}`}>{a.is_published ? "Published" : "Draft"}</span></div>
+                <div className="cbt6-desktop-head"><div className="cbt6-desktop-copy"><strong>{assessmentLabel(a)}</strong><small>{a.max_score} marks · {a.duration_minutes} min{!termId ? ` · ${terms?.find(t => String(t.id) === a.term_id) ? termLabel(terms.find(t => String(t.id) === a.term_id)!) : "Academic term"}` : ""}</small></div><span className={`cbt6-status ${a.is_published ? (a.is_start_locked ? "locked" : "published") : "draft"}`}>{a.is_published ? (a.is_start_locked ? "Locked" : "Published") : "Draft"}</span></div>
                 <div className="cbt6-desktop-actions"><button type="button" className="tch-btn" onClick={() => onOpen(a.id)}>Manage</button><button type="button" className="cbt6-create-class" onClick={() => onOpen(a.id, true)}>Results</button></div>
               </article>)}
               {!selectedClass.items.length && <div className="cbt6-empty">No assessments match this class and the selected filters.</div>}

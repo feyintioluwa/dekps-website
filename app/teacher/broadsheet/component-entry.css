@@ -12,3 +12,8 @@
 .tch.bs .ce-selects > label > select { box-sizing:border-box; height:44px; min-height:44px; margin:0; }
 .tch.bs .ce-card-head { flex-wrap:wrap; }
 .tch.bs .ce-status { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+
+/* Workbook controls share a single compact row on larger screens. */
+.ce-workbook .ce-workbook-actions{grid-template-columns:minmax(0,1fr);align-items:end}
+.ce-workbook .ce-workbook-actions button{height:44px;min-height:44px;align-self:end}
+@media(min-width:650px){.ce-workbook .ce-workbook-actions{grid-template-columns:minmax(180px,220px) minmax(0,340px);justify-content:start}}
