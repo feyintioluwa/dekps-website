@@ -1,3 +1,4 @@
+import { componentScoringEnabled } from "@/lib/component-scoring-server";
 
 
 import { NextResponse } from "next/server";
@@ -239,6 +240,7 @@ export async function GET(request: Request) {
           term: termInfo,
 
           classes: [],
+          componentScoring: componentScoringEnabled(),
 
         });
 
@@ -271,6 +273,7 @@ export async function GET(request: Request) {
         term: termInfo,
 
         classes: data ?? [],
+        componentScoring: componentScoringEnabled(),
 
       });
 
@@ -286,7 +289,7 @@ export async function GET(request: Request) {
 
 
 
-    const subjectIds = pairs
+    let subjectIds = pairs
 
       .filter((p) => p.class_id === classId)
 
@@ -294,6 +297,13 @@ export async function GET(request: Request) {
 
 
 
+    if (componentScoringEnabled() && term) {
+      const active = await db.from("dkps_score_plans").select("subject_id").eq("term_id",term.id).eq("class_id",classId).eq("enabled",true);
+      if (active.error) return fail("Could not verify component scoring plans.");
+      const configured = new Set((active.data??[]).map(p=>p.subject_id));
+      subjectIds = subjectIds.filter(id=>!configured.has(id));
+    }
+    if (componentScoringEnabled() && !subjectIds.length) return NextResponse.json({term:termInfo,students:[],subjects:[],studentSubjects:[],scores:[],editableSubjectIds:[],frozenSubjectIds:[]});
     const [students, cs, subs] = await Promise.all([
 
       db
@@ -961,6 +971,12 @@ export async function POST(request: Request) {
 
 
 
+    if (componentScoringEnabled() && out.length) {
+      const active=await db.from("dkps_score_plans").select("subject_id").eq("term_id",term.id).eq("class_id",classId).eq("enabled",true);
+      if(active.error)return fail("Could not verify component scoring plans.");
+      const configured=new Set((active.data??[]).map(p=>p.subject_id));
+      if(out.some(x=>configured.has(x.subject_id)))return fail("Use Assessment components for configured subjects. No marks saved.",409);
+    }
     if (out.some(x=>frozenSubjects.has(x.subject_id))) {
       return fail("Scores for a submitted or approved subject are locked. Withdraw pending scores or ask Admin to return them.",409);
     }

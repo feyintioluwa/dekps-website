@@ -1,0 +1,20 @@
+.dkps-bs-workspace{display:grid;gap:16px;max-width:1160px;margin-inline:auto;min-width:0;box-sizing:border-box}
+.dkps-bs-workspace *{box-sizing:border-box;min-width:0}
+.dkps-bs-hero{background:linear-gradient(120deg,#071f3d,#123e70);border-radius:16px;padding:22px;color:white;border-bottom:3px solid #d4ad58}
+.dkps-bs-workspace .dkps-bs-hero h1{color:white;margin:8px 0;font-size:clamp(1.35rem,3vw,2rem);border:0;padding:0}
+.dkps-bs-hero p{color:#e0e8f2;margin:0;line-height:1.6;font-size:.88rem}
+.dkps-bs-kicker{font-size:.68rem;font-weight:800;color:#94712b;letter-spacing:.1em}.dkps-bs-hero .dkps-bs-kicker{color:#efd58d}
+.dkps-bs-card{border:1px solid #dce5ef;background:white;border-radius:14px;padding:18px;display:grid;gap:12px;box-shadow:0 4px 20px #071f3d08;min-width:0;align-content:start}
+.dkps-bs-workspace .dkps-bs-card h2{border:0;padding:0;margin:0;color:#071f3d;font-size:1.05rem}.dkps-bs-card p{margin:0;color:#536579;font-size:.84rem;line-height:1.6;overflow-wrap:anywhere}
+.dkps-bs-fields,.dkps-bs-grid,.dkps-bs-actions{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.dkps-bs-card label{display:grid;gap:6px;font-size:.8rem;font-weight:600;color:#33465f}
+.dkps-bs-workspace .dkps-bs-card :is(input,select,button){width:100%;min-width:0;max-width:100%;margin:0;min-height:44px;border-radius:8px;font:inherit;overflow-wrap:anywhere;white-space:normal}
+.dkps-bs-workspace .dkps-bs-card button{background:#071f3d;color:white;font-weight:700;padding:10px 14px;border:1px solid #071f3d;font-size:.82rem}.dkps-bs-workspace .dkps-bs-card button:disabled{opacity:.5;cursor:not-allowed}
+.dkps-bs-workspace .dkps-bs-card button.dkps-bs-danger{background:white;color:#9e1824;border-color:#ca9da0}
+.dkps-bs-upload{padding:12px;border:1px dashed #b9c9da;border-radius:10px;background:#f5f8fc;overflow:hidden}.dkps-bs-preview{display:grid;gap:6px;max-height:280px;overflow:auto}.dkps-bs-preview>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-bottom:1px solid #e2e8f0;padding:8px;font-size:.8rem}
+@media(min-width:700px){.dkps-bs-grid,.dkps-bs-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.dkps-bs-actions{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.dkps-bs-hero{padding:28px}.dkps-bs-card{padding:22px}}
+
+.dkps-bs-workspace .dkps-bs-fields { align-items:end; }
+.dkps-bs-workspace .dkps-bs-fields > label { margin:0; min-width:0; }
+.dkps-bs-workspace .dkps-bs-fields > label > :is(input,select) { box-sizing:border-box; height:44px; padding:9px 12px; margin:0; font-size:16px; }
+.dkps-bs-workspace .dkps-bs-actions { align-items:stretch; }

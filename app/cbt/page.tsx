@@ -28,6 +28,7 @@ type Item = {
   state: string;
   score: number | null;
 };
+const assessmentKind=(it:Item)=>it.kind==="combined"?"Combined CBT":it.kind==="exam"?(it.maxScore===20?"Objective examination":"Examination"):it.kind==="test2"?"Test 2":"Test";
 type Question = {
   id: string;
   passage_text?: string | null;
@@ -39,6 +40,8 @@ type Question = {
   option_d: string;
 };
 type Active = {
+  title: string;
+  maxScore: number | null;
   attemptId: string;
   deadline: number;
   offset: number;
@@ -249,7 +252,10 @@ function CbtPageInner() {
       if (!current(version, creds.loginId)) return;
       if (d.status !== "ok") { setMsg(errText(d.status)); await refresh(); return; }
       submitting.current = false; confirming.current = false; saving.current = [];
+      const item=items.find(i=>i.id===id);
       setActive({
+        title:item?`${item.subject} · ${assessmentKind(item)}`:"Assessment",
+        maxScore:item?.maxScore??null,
         attemptId: d.attemptId,
         deadline: new Date(d.deadline).getTime(),
         offset: d.serverNow - nowMs(),
@@ -458,7 +464,7 @@ function CbtPageInner() {
               <span className="cbt-eyebrow">
                 ONLINE EXAMINATION
               </span>
-              <h1>Examination Workspace</h1>
+              <h1>{active.title}</h1>{active.maxScore!==null&&<p className="cbt-exam-mark">Maximum {active.maxScore} marks</p>}
             </div>
             <div
               className={`cbt-clock ${
@@ -471,6 +477,7 @@ function CbtPageInner() {
               <strong>{mmss(left)}</strong>
             </div>
           </div>
+          <section className="cbt-live-progress" aria-label="Assessment progress"><div><strong>{answered} / {total} answered</strong><small>{total-answered} remaining</small></div><div className="cbt-progress-track" role="progressbar" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={total||1}><div className="cbt-progress-fill" style={{width:`${progress}%`}}/></div></section>
           {msg && (
             <div className="cbt-alert cbt-alert-error" role="alert">
               {msg}
@@ -808,7 +815,7 @@ function CbtPageInner() {
                   {statusLabel(it.state)}
                 </span>
                 <span className="cbt-kind">
-                  {assessmentLabel(it.kind).toUpperCase()}
+                  {assessmentKind(it)}
                 </span>
               </div>
               <h3>{it.subject}</h3>
@@ -839,7 +846,7 @@ function CbtPageInner() {
                   disabled={busy}
                   onClick={() => void start(it.id)}
                 >
-                  Start {assessmentLabel(it.kind)}
+                  Start {assessmentKind(it)}
                 </button>
               )}
               {it.state === "in_progress" && (

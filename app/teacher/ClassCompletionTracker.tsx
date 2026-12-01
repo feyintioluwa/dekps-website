@@ -128,7 +128,7 @@ export default function ClassCompletionTracker({
           </h2>
 
           <p>
-            Track submitted scores for your assigned
+            Track saved assessment marks for your assigned
             subjects and classes.
           </p>
         </div>
@@ -209,7 +209,7 @@ export default function ClassCompletionTracker({
 
             <p className="tch-completion-overview-note">
               Based on completed subject and class
-              assignments, not individual score entries.
+              assignments. Hybrid assessments count each required component.
             </p>
           </div>
 

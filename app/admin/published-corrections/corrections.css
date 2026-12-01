@@ -46,3 +46,8 @@
 .dkps-corrections-approve{background:#071f3d;border:1px solid #071f3d;color:#fff}
 .dkps-corrections-reject{background:#fff;border:1px solid #d8a5a8;color:#9e1824}
 @media(max-width:680px){.dkps-corrections{padding:20px 14px 48px}.dkps-corrections-head{flex-direction:column}.dkps-corrections-stats{gap:8px}.dkps-corrections-stat{padding:13px}.dkps-corrections-stat strong{font-size:1.45rem}.dkps-corrections-panelhead{flex-direction:column;align-items:stretch;padding:17px}.dkps-corrections-filter{justify-content:space-between}.dkps-corrections-details{grid-template-columns:1fr}.dkps-corrections-list{padding:10px}.dkps-corrections-request{padding:14px}.dkps-corrections-actions button{flex:1}}
+/* Stage 6.2D: clear component change and safe full-width decision buttons. */
+.dkps-corrections-change small{display:block;color:#536579;font-size:.8rem;margin-top:8px;padding-top:8px;border-top:1px solid #dce5ef;overflow-wrap:anywhere}.dkps-corrections-request{box-shadow:0 4px 16px #071f3d08}.dkps-corrections-actions button{min-height:44px}.dkps-corrections-requesthead>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.dkps-corrections{padding:14px 10px 70px}.dkps-corrections-stats{gap:6px}.dkps-corrections-stat{padding:10px 8px}.dkps-corrections-stat span{font-size:.68rem}.dkps-corrections-stat strong{font-size:1.3rem}.dkps-corrections-actions{display:grid;grid-template-columns:1fr;gap:8px}.dkps-corrections-actions button{width:100%}.dkps-corrections-request{padding:12px}.dkps-corrections-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.dkps-corrections-actions > button { box-sizing:border-box; min-height:44px; min-width:0; margin:0; white-space:normal; overflow-wrap:anywhere; }

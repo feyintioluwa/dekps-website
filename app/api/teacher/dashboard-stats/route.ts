@@ -1,3 +1,4 @@
+import { componentScoringEnabled } from "@/lib/component-scoring-server";
 
 import { NextResponse } from "next/server";
 import { getTeacher, teacherDenied } from "@/lib/teacher";
@@ -328,6 +329,25 @@ export async function GET() {
       }
     }
 
+    // For configured subjects count saved components, not just the synchronized aggregate.
+    type Plan={id:string;class_id:string;subject_id:string};
+    type Field={plan_id:string;component:string;max_score:number};
+    type ComponentMark={plan_id:string;student_id:string;component:string;score:number};
+    const activePlans=new Map<string,Plan>();
+    const fieldsByPlan=new Map<string,Field[]>();
+    const componentMarks=new Map<string,number>();
+    if(componentScoringEnabled()){
+      const plans=await pages<Plan>((a,b)=>db.from("dkps_score_plans").select("id,class_id,subject_id").eq("term_id",termId).eq("enabled",true).in("class_id",classIds).order("id").range(a,b));
+      for(const p of plans)if(allowed.has(key(p.class_id,p.subject_id)))activePlans.set(key(p.class_id,p.subject_id),p);
+      const ids=[...activePlans.values()].map(p=>p.id);
+      for(let i=0;i<ids.length;i+=50){const batch=ids.slice(i,i+50);
+        const [fields,marks]=await Promise.all([
+          pages<Field>((a,b)=>db.from("dkps_score_plan_components").select("plan_id,component,max_score").in("plan_id",batch).order("plan_id").order("component").range(a,b)),
+          pages<ComponentMark>((a,b)=>db.from("dkps_component_scores").select("plan_id,student_id,component,score").in("plan_id",batch).order("plan_id").order("student_id").order("component").range(a,b))]);
+        for(const f of fields)fieldsByPlan.set(f.plan_id,[...(fieldsByPlan.get(f.plan_id)??[]),f]);
+        for(const m of marks)componentMarks.set(`${m.plan_id}|${m.student_id}|${m.component}`,m.score);
+      }
+    }
     let missingScores = 0;
 
     for (const student of students) {
@@ -348,6 +368,17 @@ export async function GET() {
           continue;
         }
 
+        const pair=key(student.class_id,subjectId);
+        const plan=activePlans.get(pair);
+        if(plan){
+          const fields=fieldsByPlan.get(plan.id)??[];
+          if(!fields.length)throw Error("Configured scoring plan has no components.");
+          const completed=fields.filter(f=>{const score=componentMarks.get(`${plan.id}|${student.id}|${f.component}`);return score!==undefined&&Number.isInteger(score)&&score>=0&&score<=f.max_score;}).length;
+          missingScores+=fields.length-completed;
+          const item=completionMap.get(pair);
+          if(item&&ownSubjectKeys.has(pair)){item.required+=fields.length;item.completed+=completed;}
+          continue;
+        }
         const test1Saved = saved.has(
           `${student.id}|${subjectId}|test1`
         );

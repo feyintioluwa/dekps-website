@@ -1,0 +1,157 @@
+/* Stage 6.1 — teacher portal extension. Reuse teacher.css for the shell,
+   header, cards and actions, and teacher-dashboard-overview.css for stats. */
+.cbt6-page .cbt6-shell { padding-block: 14px 24px; }
+.cbt6-page .cbt6-landing { display: grid; gap: 12px; min-width: 0; }
+.cbt6-page .cbt6-landing button, .cbt6-page .cbt6-landing select { font-family: inherit; cursor: pointer; }
+.cbt6-page .cbt6-landing button { touch-action: manipulation; }
+.cbt6-page .cbt6-landing button:focus-visible,
+.cbt6-page .cbt6-landing select:focus-visible,
+.cbt6-page .cbt6-back:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.cbt6-page .cbt6-back { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; margin: 0 0 6px; }
+.cbt6-page .cbt6-heading > p { margin-bottom: 12px; }
+.cbt6-page .cbt6-heading > small { display: block; color: var(--muted); font-size: .75rem; margin-top: 6px; }
+.cbt6-page label.cbt6-term { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--navy); }
+.cbt6-page .cbt6-term > svg { flex: none; box-sizing: content-box; padding: 7px; border-radius: 8px; background: #fff5df; color: #9c742c; }
+.cbt6-page .cbt6-term select { flex: 1; min-width: 0; width: 100%; min-height: 44px; border: 0; color: var(--navy); background: #fff; font-size: .85rem; font-weight: 600; }
+.cbt6-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.cbt6-page .cbt6-stats { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 0; }
+.cbt6-page .cbt6-stats .tch-overview-item { padding: 10px 8px; gap: 4px; }
+.cbt6-page .cbt6-stats .tch-overview-label { font-size: .72rem; overflow-wrap: anywhere; }
+.cbt6-page .cbt6-stats .tch-overview-number { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.cbt6-page .cbt6-primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; font-size: .9rem; }
+.cbt6-page .cbt6-primary svg { flex: none; color: var(--gold); }
+.cbt6-page .cbt6-resume, .cbt6-page .cbt6-subjects { display: grid; min-width: 0; gap: 9px; }
+.cbt6-page .cbt6-resume h2, .cbt6-page .cbt6-section-head h2 { font-size: 1.05rem; color: var(--navy); font-weight: 700; }
+.cbt6-page .cbt6-resume-card { display: flex; justify-content: space-between; align-items: flex-start; text-align: left; gap: 8px; width: 100%; padding: 12px; color: var(--navy); }
+.cbt6-page .cbt6-resume-copy { display: grid; flex: 1; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.cbt6-page .cbt6-resume-copy strong, .cbt6-page .cbt6-group-copy strong { font-size: .9rem; line-height: 1.4; }
+.cbt6-page .cbt6-resume-copy small, .cbt6-page .cbt6-group-copy small, .cbt6-page .cbt6-class-toggle small, .cbt6-page .cbt6-assessment small { color: var(--muted); font-size: .73rem; line-height: 1.4; }
+.cbt6-page .cbt6-resume-action { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; color: var(--blue); }
+.cbt6-page .cbt6-resume-action svg, .cbt6-page .cbt6-assessment > svg { width: 16px; height: 16px; flex: none; }
+.cbt6-page .cbt6-status { flex: none; border-radius: 999px; padding: 4px 7px; font-size: .68rem; font-weight: 700; white-space: nowrap; }
+.cbt6-page .cbt6-status.draft { background: #fff5df; color: #84692e; }
+.cbt6-page .cbt6-status.published { background: #e7f6ee; color: #138a57; }
+.cbt6-page .cbt6-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.cbt6-page .cbt6-section-head > span { color: var(--muted); font-size: .76rem; }
+.cbt6-page label.cbt6-search { display: flex; align-items: center; margin: 0; padding: 0 10px; gap: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted); }
+.cbt6-page .cbt6-search svg { flex: none; }
+.cbt6-page .cbt6-search input { flex: 1; min-width: 0; width: 100%; height: 44px; border: 0; padding: 0; background: transparent; color: var(--ink); font-size: 16px; font-weight: 400; }
+.cbt6-page .cbt6-search:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(30,92,152,.12); }
+.cbt6-page .cbt6-search input:focus { box-shadow: none; }
+.cbt6-page .cbt6-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.cbt6-page .cbt6-filters button { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--navy); font-size: .76rem; font-weight: 600; padding: 6px 4px; }
+.cbt6-page .cbt6-filters button[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.cbt6-page .cbt6-group-grid { display: grid; gap: 10px; align-items: start; }
+.cbt6-page .cbt6-group { padding: 0; overflow: hidden; }
+.cbt6-page .cbt6-group-toggle, .cbt6-page .cbt6-class-toggle { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 60px; text-align: left; padding: 11px; border: 0; background: #fff; color: var(--navy); }
+.cbt6-page .cbt6-book { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 9px; background: #f6eedb; color: #80601f; }
+.cbt6-page .cbt6-group-copy { flex: 1; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.cbt6-page .cbt6-chevron { display: grid; place-items: center; flex: none; color: var(--muted); transition: transform .16s; }
+.cbt6-page .cbt6-chevron.open { transform: rotate(180deg); }
+.cbt6-page .cbt6-class-list { display: grid; gap: 7px; padding: 0 9px 10px; }
+.cbt6-page .cbt6-class { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cbt6-page .cbt6-class-toggle { background: transparent; min-height: 48px; justify-content: space-between; padding: 9px 11px; }
+.cbt6-page .cbt6-class-toggle > span:first-child, .cbt6-page .cbt6-assessment > span:first-child { display: grid; flex: 1; min-width: 0; gap: 3px; overflow-wrap: anywhere; }
+.cbt6-page .cbt6-class-toggle strong, .cbt6-page .cbt6-assessment strong { font-size: .83rem; }
+.cbt6-page .cbt6-class-body { display: grid; gap: 6px; padding: 0 8px 8px; }
+.cbt6-page .cbt6-assessment { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 52px; text-align: left; background: #fff; color: var(--navy); border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px; }
+.cbt6-page .cbt6-create-class, .cbt6-page .cbt6-empty button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 8px; border: 1px solid var(--line); color: var(--blue); background: #fff; border-radius: 8px; font-size: .8rem; font-weight: 600; }
+.cbt6-page .cbt6-create-class svg { width: 17px; height: 17px; }
+.cbt6-page .cbt6-empty, .cbt6-page .cbt6-empty-inline { color: var(--muted); font-size: .82rem; line-height: 1.6; overflow-wrap: anywhere; }
+.cbt6-page .cbt6-empty { padding: 14px; background: #fff; border: 1px dashed var(--line); border-radius: 12px; }
+.cbt6-page .cbt6-empty button { margin-top: 8px; }
+.cbt6-page .cbt6-empty-inline { margin: 4px 2px; }
+/* Shared admin forms retain their existing behavior in the teacher shell. */
+.cbt6-page .cbt6-shell .adm { overflow: visible; border-top: 4px solid var(--gold); }
+.cbt6-page .adm input[type=checkbox] { height: 18px; width: 18px; flex: none; padding: 0; }
+.cbt6-page .adm label { margin: 6px 0; }
+.cbt6-page .adm textarea { resize: vertical; }
+.cbt6-page .adm button { min-height: 44px; }
+.cbt6-page .adm h1 { margin-bottom: 12px; }
+.cbt6-page .adm h2 { margin: 20px 0 10px; }
+.cbt6-page .adm h3 { margin: 18px 0 8px; }
+.cbt6-page .adm p { margin-bottom: 8px; }
+.cbt6-page .adm .cbt6-marks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.cbt6-page .adm .cbt6-marks > div { min-width: 0; }
+.cbt6-page .cbt6-workspace-table { overflow-x: auto; max-width: 100%; }
+.cbt6-page .cbt6-notice { padding: 10px 12px; border-radius: 8px; background: #fff7e8; border: 1px solid #ebd6ad; color: #795618; font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; margin: 0 0 12px; }
+@media (min-width: 701px) {
+  .cbt6-page .cbt6-shell { padding-block: 28px 48px; }
+  .cbt6-page .cbt6-landing { gap: 16px; }
+  .cbt6-page label.cbt6-term { max-width: 460px; }
+  .cbt6-page .cbt6-stats { gap: 16px; }
+  .cbt6-page .cbt6-stats .tch-overview-item { padding: 20px 18px; gap: 7px; }
+  .cbt6-page .cbt6-stats .tch-overview-number { font-size: 1.9rem; }
+  .cbt6-page .cbt6-stats .tch-overview-label { font-size: .87rem; }
+  .cbt6-page .cbt6-primary { width: auto; justify-self: start; }
+  .cbt6-page .cbt6-group-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+  .cbt6-page .cbt6-resume-card, .cbt6-page .cbt6-filters, .cbt6-page label.cbt6-search { max-width: 540px; }
+}
+@media (max-width: 360px) {
+  .cbt6-page .cbt6-group-toggle { gap: 7px; padding: 9px; }
+  .cbt6-page .cbt6-assessment { flex-wrap: wrap; }
+  .cbt6-page .cbt6-assessment > span:first-child { flex-basis: 100%; }
+  .cbt6-page .cbt6-assessment > svg { margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .cbt6-page .cbt6-chevron { transition: none; } }
+
+/* Desktop master-detail: the phone accordion remains the default. */
+.cbt6-page .cbt6-desktop-detail { display: none; }
+@media (min-width: 900px) {
+  .cbt6-page .cbt6-group-expanded { grid-column: 1 / -1; }
+  .cbt6-page .cbt6-group-expanded > .cbt6-class-list { display: none; }
+  .cbt6-page .cbt6-desktop-detail { display: grid; grid-template-columns: minmax(180px, 28%) minmax(0, 1fr); gap: 16px; padding: 14px; border-top: 1px solid var(--line); align-items: start; }
+  .cbt6-page .cbt6-desktop-classes, .cbt6-page .cbt6-desktop-assessments { display: grid; gap: 8px; min-width: 0; align-content: start; }
+  .cbt6-page .cbt6-desktop-classes { padding-right: 14px; border-right: 1px solid var(--line); }
+  .cbt6-page .cbt6-desktop-label { font-size: .72rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .cbt6-page .cbt6-desktop-class { display: flex; align-items: center; justify-content: space-between; text-align: left; min-width: 0; gap: 8px; padding: 10px; min-height: 54px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; color: var(--navy); }
+  .cbt6-page .cbt6-desktop-class > span:first-child, .cbt6-page .cbt6-desktop-copy { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  .cbt6-page .cbt6-desktop-class strong, .cbt6-page .cbt6-desktop-copy strong { font-size: .86rem; }
+  .cbt6-page .cbt6-desktop-class small, .cbt6-page .cbt6-desktop-copy small { color: var(--muted); font-size: .75rem; }
+  .cbt6-page .cbt6-desktop-class[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .cbt6-page .cbt6-desktop-class[aria-pressed=true] small { color: #dbe4ef; }
+  .cbt6-page .cbt6-desktop-chevron { display: flex; transform: rotate(-90deg); flex: none; color: var(--muted); }
+  .cbt6-page .cbt6-desktop-class[aria-pressed=true] .cbt6-desktop-chevron { color: var(--gold); }
+  .cbt6-page .cbt6-desktop-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+  .cbt6-page .cbt6-desktop-head h3 { font-size: 1rem; color: var(--navy); margin: 0; }
+  .cbt6-page .cbt6-desktop-assessment { display: grid; gap: 12px; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .cbt6-page .cbt6-desktop-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .cbt6-page .cbt6-desktop-actions .tch-btn { min-height: 44px; margin: 0; }
+}
+.cbt6-page .cbt6-danger-zone { border: 1px solid #e6b8bb; border-radius: 10px; padding: 12px; margin: 14px 0; background: #fff; }
+.cbt6-page .cbt6-danger-zone h3 { color: #9e1824; margin: 0 0 8px; }
+.cbt6-page .cbt6-danger-zone p { font-size: .8rem; color: var(--muted); }
+
+/* Stage 6.2A — shared teacher/admin assessment form alignment. */
+.cbt6-page .adm .cbt6-marks { align-items: end; }
+.cbt6-page .adm .cbt6-marks > div { display: grid; grid-template-rows: minmax(34px, auto) 44px; align-items: stretch; gap: 6px; }
+.cbt6-page .adm .cbt6-marks > div > label { display: flex; align-items: end; margin: 0 !important; line-height: 1.35; overflow-wrap: anywhere; }
+.cbt6-page .adm .cbt6-marks > div > :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; min-height: 44px; margin: 0 !important; }
+@media (max-width: 400px) {
+  .cbt6-page .adm .cbt6-marks { grid-template-columns: minmax(0, 1fr); }
+  .cbt6-page .adm .cbt6-marks > div { grid-template-rows: auto 44px; }
+}
+/* Stage 6.2D: assessment creation layout; shared by both portals. */
+.cbt6-page .cbt6-field-label{display:grid;gap:7px;color:#33465f;font-weight:650;font-size:.83rem;min-width:0}
+.cbt6-page .cbt6-field-label select{width:100%;margin:0;min-width:0;min-height:44px}
+.cbt6-page .cbt6-marks>*{min-width:0;flex:1}.cbt6-page .cbt6-marks input,.cbt6-page .cbt6-marks select{width:100%;max-width:100%;min-height:44px}
+
+/* Stage 6.2E: shared teacher/admin form rhythm. Override inherited admin input margins. */
+.cbt6-page .adm .cbt6-format-fields { display:grid; gap:16px; min-width:0; margin:16px 0 0; }
+.cbt6-page .adm .cbt6-field-label { display:grid; gap:7px; margin:0; min-width:0; color:#33465f; font-size:.83rem; line-height:1.4; font-weight:700; }
+.cbt6-page .adm .cbt6-context-field { margin:12px 0; }
+.cbt6-page .adm .cbt6-field-label > :is(input, select, textarea) { box-sizing:border-box; width:100%; max-width:100%; min-width:0; margin:0; padding:10px 12px; font-size:16px; line-height:1.4; border-radius:8px; }
+.cbt6-page .adm .cbt6-field-label > :is(input, select) { height:46px; min-height:46px; }
+.cbt6-page .adm .cbt6-field-label > textarea { min-height:100px; height:auto; resize:vertical; }
+.cbt6-page .adm .cbt6-field-label > input[readonly] { background:#f1f5f9; color:#33465f; font-weight:700; }
+.cbt6-page .adm .cbt6-format-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:end; }
+.cbt6-page .adm .cbt6-format-note { margin:0; padding:0; font-size:.78rem; color:#536579; line-height:1.5; overflow-wrap:anywhere; }
+.cbt6-page .adm .cbt6-create-actions { display:flex; justify-content:flex-start; margin-top:16px; padding-top:16px; border-top:1px solid #e1e7ef; }
+.cbt6-page .adm .cbt6-create-actions > button { min-height:46px; margin:0; padding:10px 18px; }
+.cbt6-page .cbt6-form-workspace .adm-row { align-items:end; gap:10px; }
+.cbt6-page .cbt6-form-workspace .adm-row > button { margin:0; min-height:44px; }
+@media(max-width:550px) {
+  .cbt6-page .adm .cbt6-create-actions > button { width:100%; }
+  .cbt6-page .adm .cbt6-format-pair { grid-template-columns:minmax(0,1fr); }
+  .cbt6-page .cbt6-form-workspace .adm-row > button { flex:1 1 135px; }
+}

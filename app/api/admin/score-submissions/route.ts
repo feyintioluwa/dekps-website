@@ -1,3 +1,5 @@
+import { componentScoringEnabled } from "@/lib/component-scoring-server";
+import { summarizeComponents, components, type ScorePlan, type ComponentValues, type ComponentId, type CaMode, type ExamMode } from "@/lib/assessment-components";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/admin";
 
@@ -53,15 +55,30 @@ export async function GET(req: Request) {
       row[kind] = score.score;
       byStudent.set(score.student_id, row);
     }
+    let activePlan: {id:string;plan:ScorePlan}|null=null;
+    const marksByStudent=new Map<string,ComponentValues>();
+    if(componentScoringEnabled()){
+      const p=await c.sb.from("dkps_score_plans").select("id,ca_mode,exam_mode,combined").eq("term_id",submission.term_id).eq("class_id",submission.class_id).eq("subject_id",submission.subject_id).eq("enabled",true).maybeSingle();
+      if(p.error)return bad("Could not verify component plan.",500);
+      if(p.data){activePlan={id:p.data.id,plan:p.data.combined?{combined:true}:{ca:p.data.ca_mode as CaMode,exam:p.data.exam_mode as ExamMode}};
+        for(let offset=0;studentIds.length;offset+=500){const r=await c.sb.from("dkps_component_scores").select("student_id,component,score").eq("plan_id",activePlan.id).in("student_id",studentIds).order("student_id").order("component").range(offset,offset+499);
+          if(r.error)return bad("Could not verify component marks.",500);
+          for(const m of r.data??[]){const v=marksByStudent.get(m.student_id)??{};v[m.component as ComponentId]=m.score;marksByStudent.set(m.student_id,v);}if((r.data??[]).length<500)break;
+        }
+      }
+    }
     const rows = eligible.map(s => {
       const mark = byStudent.get(s.id);
       const ca = mark?.ca ?? null;
       const exam = mark?.exam ?? null;
-      const valid = ca !== null && exam !== null && Number.isInteger(ca) && Number.isInteger(exam)
+      let valid = ca !== null && exam !== null && Number.isInteger(ca) && Number.isInteger(exam)
         && ca >= 0 && ca <= 40 && exam >= 0 && exam <= 60 && !mark?.duplicate;
+      let issue=mark?.duplicate?"Duplicate marks":ca===null||exam===null?"Missing marks":valid?"":"Invalid marks";
+      const values=marksByStudent.get(s.id)??{};
+      const fields=activePlan?components(activePlan.plan).map(f=>({label:f.label,max:f.max,source:f.source,score:values[f.id]??null})):undefined;
+      if(activePlan){const computed=summarizeComponents(activePlan.plan,values);if(!computed.complete){valid=false;issue="Missing or invalid components";}else if(ca!==computed.ca||exam!==computed.exam){valid=false;issue="Totals not synchronized";}}
       return { student_id: s.id, login_id: s.login_id, name: s.name, ca, exam,
-        total: valid ? ca + exam : null, complete: valid,
-        issue: mark?.duplicate ? "Duplicate marks" : ca === null || exam === null ? "Missing marks" : valid ? "" : "Invalid marks" };
+        total: valid && ca!==null && exam!==null ? ca + exam : null, complete: valid, issue, fields };
     });
     const complete = rows.filter(r => r.complete).length;
     return NextResponse.json({ submission: {

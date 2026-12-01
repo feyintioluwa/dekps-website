@@ -1,23 +1,25 @@
 "use client";
-import QuestionMath from "../../components/QuestionMath";
-import { assessmentLabel, defaultMaxScore, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
-import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
-import QuestionContentEditor from "../../components/QuestionContentEditor";
 
 import { useEffect, useState, useRef, useMemo } from "react";
+import QuestionMath from "../../components/QuestionMath";
+import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
+import QuestionContentEditor from "../../components/QuestionContentEditor";
 import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question-parser";
-import AssessmentDashboard from "../../components/AssessmentDashboard";
 import DuplicateAssessment from "../../components/DuplicateAssessment";
 import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
 import QuestionFileImport from "../../components/QuestionFileImport";
 import QuestionBank from "../../components/QuestionBank";
+import AssessmentFormatFields, { canCreateFormat } from "../../teacher/cbt/AssessmentFormatFields";
 import "../students/admin.css";
+import AssessmentLanding, { assessmentLabel, termLabel, type Assessment } from "../../teacher/cbt/AssessmentLanding";
+import "../../teacher/cbt/cbt-landing.css";
+import "./admin-cbt.css";
 import { useAdminKey } from "../AdminShell";
-import { useConfirm } from "../Dialog";
+import { useConfirm, useToast } from "../Dialog";
 
 type Opt = { id: string; name: string };
-type Asm = { id: string; term_id: string; kind: string; class_id: string; subject_id: string; max_score: number; duration_minutes: number; start_at: string | null; end_at: string | null; is_published: boolean; instructions: string | null };
+type Asm = Assessment;
 type Link = { class_id: string; subject_id: string };
 type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; pulled: boolean };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
@@ -25,6 +27,22 @@ type Row = { id: string; name: string; loginId: string; submitted_at: string | n
 export default function AdminCbt() {
   const key = useAdminKey();
   const ask = useConfirm();
+  const toast = useToast();
+  const guardedActionInFlight = useRef(false);
+  const [view, setView] = useState<"landing" | "create" | "manage">("landing");
+  const [termId, setTermId] = useState("");
+  const initialTermSet = useRef(false);
+  const [lastDraft, setLastDraft] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [creating, setCreating] = useState(false);
+  const createInFlight = useRef(false);
+  const selectedRef = useRef("");
+  const questionSeq = useRef(0);
+  const resultsSeq = useRef(0);
+  const [resultsFirst, setResultsFirst] = useState(false);
+  const [resultsLoaded, setResultsLoaded] = useState(false);
+  const [resultsError, setResultsError] = useState("");
   const [classes, setClasses] = useState<Opt[]>([]);
   const [subjects, setSubjects] = useState<Opt[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
@@ -35,9 +53,6 @@ export default function AdminCbt() {
   const [classIds, setClassIds] = useState<string[]>([]);
   const [alsoSel, setAlsoSel] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
-  const [createStep,setCreateStep]=useState(1);
-  const [creating,setCreating]=useState(false);
   const [preview, setPreview] = useState(false);
   const [support, setSupport] = useState<{assessmentId:string;items:SupportingContent[]}>({assessmentId:"",items:[]});
   const supportItems = support.assessmentId===sel?support.items:[];
@@ -46,15 +61,12 @@ export default function AdminCbt() {
     try {
       const r=await fetch("/api/admin/cbt/content",{method:"POST",headers:{"x-admin-key":key},body:form});
       const d=await r.json();
-      if(activeId.current!==id)return;
+      if(selectedRef.current!==id)return;
       if(r.ok)setSupport({assessmentId:id,items:d.items??[]});
       else if(r.status!==503)setMsg(d.error||"Could not load question content");
-    }catch{if(activeId.current===id)setMsg("Could not load supporting question content");}
+    }catch{if(selectedRef.current===id)setMsg("Could not load supporting question content");}
   }
   const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({});
-  const activeId = useRef("");
-  const requestSeq = useRef(0);
-  const resultSeq = useRef(0);
   const [qtext, setQtext] = useState("");
   const importResult = useMemo(()=>qtext.trim()?parse(qtext):{qs:[],errors:[]},[qtext]);
   const [rows, setRows] = useState<Row[]>([]);
@@ -65,6 +77,8 @@ export default function AdminCbt() {
   const [editDur, setEditDur] = useState("");
   const [editInstr, setEditInstr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [finalDeleteReady, setFinalDeleteReady] = useState(false);
+  const [configuration,setConfiguration]=useState(false);
   const [showQs, setShowQs] = useState(false); // question list is hidden until you open it
 
   const h = { "Content-Type": "application/json", "x-admin-key": key };
@@ -77,10 +91,19 @@ export default function AdminCbt() {
   const name = (list: Opt[], id: string) => list.find((x) => x.id === id)?.name ?? "?";
 
   async function load() {
-    const r = await fetch("/api/admin/cbt", { headers: h });
-    const d = await r.json();
-    if (!r.ok) return setMsg(d.error || "Failed");
-    setClasses(d.classes); setSubjects(d.subjects); setLinks(d.classSubjects ?? []); setTerms(d.terms); setAsms(d.assessments);
+    setLoadError("");
+    try {
+      const r = await fetch("/api/admin/cbt", { headers: h, cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Failed to load assessments.");
+      setClasses(d.classes); setSubjects(d.subjects); setLinks(d.classSubjects ?? []); setTerms(d.terms); setAsms(d.assessments); setFinalDeleteReady(d.finalDeleteReady === true); setConfiguration(d.componentConfiguration === true);
+      if (!initialTermSet.current && Array.isArray(d.terms)) {
+        const active = d.terms.filter((t: Record<string, unknown>) => t.is_active === true);
+        const id = active.length === 1 ? String(active[0].id) : "";
+        setTermId(id); setF(p => ({ ...p, termId: id })); initialTermSet.current = true;
+      }
+    } catch (e) { setLoadError(e instanceof Error ? e.message : "Could not load assessments."); }
+    finally { setLoaded(true); }
   }
 
   function toggleClass(id: string) {
@@ -89,73 +112,119 @@ export default function AdminCbt() {
   }
 
   async function create() {
-    if (creating || !f.termId || !classIds.length || !f.subjectId || !Number.isInteger(Number(f.duration)) || Number(f.duration)<1 || Number(f.duration)>600) return;
-    setCreating(true);
+    if (createInFlight.current || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration)) return;
+    createInFlight.current = true; setCreating(true);
     try {
       setMsg("Creating...");
       const d = await post({ action: "createMany", ...f, classIds });
       await load();
       selectAsm(d.ids[0], f.duration, f.instructions);
-      setShowCreate(false); setCreateStep(1);
+      setTermId(f.termId); setLastDraft(d.ids[0]); setView("manage"); window.scrollTo({top: 0});
       setAlsoSel(new Set<string>(d.ids.slice(1)));
       setMsg(
         `Created for ${d.ids.length} class(es). Now add questions below.` +
         (d.skipped?.length ? ` Skipped (they do not take this subject): ${d.skipped.join(", ")}.` : "")
       );
     } catch (e) { setMsg("Could not create: " + (e as Error).message); }
-    finally { setCreating(false); }
+    finally { createInFlight.current = false; setCreating(false); }
   }
   async function addQuestions() {
     const { qs, errors } = parse(qtext);
     if (errors.length) return setMsg(errors.join("; "));
-    if (busy) return;
-    setBusy(true);
+    if (busy || guardedActionInFlight.current) return;
+    guardedActionInFlight.current = true; setBusy(true);
     try {
       const d = await post({ action: "questions", assessmentId: sel, alsoIds: [...alsoSel], questions: qs });
       setMsg(`${d.added} questions added to ${d.tests} test(s).` + (d.skipped ? ` ${d.skipped} skipped because students already started.` : ""));
       setQtext(""); loadResults(); loadQuestions();
     } catch (e) { setMsg((e as Error).message); }
-    finally { setBusy(false); }
+    finally { guardedActionInFlight.current = false; setBusy(false); }
   }
   async function publish(v: boolean) {
-    try { await post({ action: "publish", assessmentId: sel, value: v }); setMsg(v ? "Published: students can see it." : "Unpublished."); load(); }
-    catch (e) { setMsg((e as Error).message); }
+    const assessment = asms.find((a) => a.id === sel);
+    if (busy || !assessment || assessment.is_published === v) return;
+    const assessmentId = assessment.id;
+    const label = `${name(subjects, assessment.subject_id)} · ${name(classes, assessment.class_id)} · ${assessmentLabel(assessment)}`;
+    await guard(async () => {
+      if (!(await ask({
+        title: v ? "Publish assessment?" : "Unpublish assessment?",
+        message: v
+          ? `${label} will be available to eligible students, subject to its access settings. Are you sure?`
+          : `${label} will no longer be available for students to start. This may affect students with ongoing attempts. Are you sure?`,
+        confirmText: v ? "Publish" : "Unpublish",
+        cancelText: "Cancel",
+        danger: !v,
+      }))) return;
+      await post({ action: "publish", assessmentId, value: v });
+      const message = v ? "Published: students can see it." : "Unpublished.";
+      toast(message, "ok");
+      setMsg(message);
+      await load();
+    });
   }
   async function loadResults(id: string = sel) {
     if (!id) return;
-    const seq = ++resultSeq.current;
-    try { const d = await post({ action: "results", assessmentId: id }); if (activeId.current === id && seq === resultSeq.current) { setRows(d.rows); setQcount(d.questionCount); } }
-    catch (e) { if(activeId.current===id && seq===resultSeq.current)setMsg((e as Error).message); }
+    const seq = ++resultsSeq.current;
+    setResultsError("");
+    try { const d = await post({ action: "results", assessmentId: id }); if (selectedRef.current === id && seq === resultsSeq.current) { setRows(d.rows); setQcount(d.questionCount); setResultsLoaded(true); } }
+    catch (e) { if (selectedRef.current === id && seq === resultsSeq.current) { setResultsError((e as Error).message); setMsg((e as Error).message); } }
   }
   async function finalize() {
-    try { const d = await post({ action: "finalize", assessmentId: sel }); setMsg(`${d.finalized} overdue attempts finalized.`); loadResults(); }
-    catch (e) { setMsg((e as Error).message); }
+    const assessment = asms.find((a) => a.id === sel);
+    if (busy || !assessment) return;
+    const assessmentId = assessment.id;
+    const label = `${name(subjects, assessment.subject_id)} · ${name(classes, assessment.class_id)} · ${assessmentLabel(assessment)}`;
+    await guard(async () => {
+      if (!(await ask({
+        title: "Finalize overdue attempts?",
+        message: `${label}: only unsubmitted attempts whose time has expired will be finalized using saved answers. Attempts with time remaining are not targeted. Finalization cannot be undone here.`,
+        confirmText: "Finalize",
+        cancelText: "Cancel",
+        danger: true,
+      }))) return;
+      const d = await post({ action: "finalize", assessmentId });
+      const message = `${d.finalized} overdue attempts finalized.`;
+      toast(message, "ok");
+      setMsg(message);
+      await loadResults();
+    });
   }
 
   async function loadQuestions(id: string = sel) {
     if (!id) return;
-    const seq = ++requestSeq.current;
-    try { const d = await post({ action: "listQuestions", assessmentId: id }); if (activeId.current === id && seq === requestSeq.current) setQlist(d.questions); }
-    catch (e) { if(activeId.current===id && seq===requestSeq.current)setMsg((e as Error).message); }
+    const seq = ++questionSeq.current;
+    try { const d = await post({ action: "listQuestions", assessmentId: id }); if (selectedRef.current === id && seq === questionSeq.current) setQlist(d.questions); }
+    catch (e) { if (selectedRef.current === id && seq === questionSeq.current) setMsg((e as Error).message); }
   }
   function selectAsm(id: string, dur?: string, instr?: string) {
     const a = asms.find((x) => x.id === id);
-    activeId.current = id; resultSeq.current++; requestSeq.current++;
+    selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setSrcSel(new Set()); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false);
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
   }
   async function guard(fn: () => Promise<void>) {
+    if (busy || guardedActionInFlight.current) return;
+    guardedActionInFlight.current = true;
     setBusy(true);
-    try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try { await fn(); }
+    catch (e) {
+      const message = e instanceof Error ? e.message : "Something went wrong.";
+      toast(message, "err");
+      setMsg(message);
+    } finally {
+      guardedActionInFlight.current = false;
+      setBusy(false);
+    }
   }
   const duplicateAssessment=(termId:string,classId:string)=>guard(async()=>{
+    if(configuration)throw new Error("Duplication is unavailable while component scoring is being configured.");
     if(!(await ask({title:"Duplicate assessment?",message:"Create a new unpublished draft from the saved assessment. No student results or attempts will be copied.",confirmText:"Duplicate"})))return;
     const d=await post({action:"duplicate",assessmentId:sel,termId,classId});
     await load();
-    setMsg("Duplicate draft created. Open it from the assessment dashboard.");
+    setMsg("Duplicate draft created. Open it from the assessment centre.");
   });
   const saveDetails = () => guard(async () => {
     await post({ action: "updateAssessment", assessmentId: sel, duration: editDur, instructions: editInstr });
@@ -164,26 +233,27 @@ export default function AdminCbt() {
   const deleteTest = () => guard(async () => {
     if (!(await ask({ title: "Delete this test/exam?", message: "This deletes the test/exam and all its questions. This cannot be undone.", confirmText: "Delete", danger: true }))) return;
     await post({ action: "deleteAssessment", assessmentId: sel });
-    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); await load(); setMsg("Deleted.");
+    selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg("Deleted.");
   });
   const deleteEverything = () => guard(async () => {
+    const a = asms.find(x => x.id === sel);
+    if (!a || a.is_published || !finalDeleteReady) return;
     if (!(await ask({
-      title: "Delete permanently?",
-      message: `This permanently deletes this ${assessmentLabel(cur?.kind??"").toLowerCase()}, its questions, and ALL student attempts and answers. It cannot be undone.`,
-      confirmText: "Delete permanently",
+      title: "Final Delete?",
+      message: `${name(subjects, a.subject_id)} · ${name(classes, a.class_id)}: permanently delete this assessment, its questions, and ALL student attempts and answers. Matching CBT scores will be removed from the broadsheet. Manually entered scores are preserved. This cannot be undone.`,
+      confirmText: "Final Delete",
       danger: true,
       typeToConfirm: "DELETE",
     }))) return;
-    await post({ action: "deleteAll", assessmentId: sel, confirm: "DELETE" });
-    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); setEditQ(null);
+    const d = await post({ action: "deleteAll", assessmentId: a.id, confirm: "DELETE" });
+    selectAsm(""); setQtext(""); setView("landing"); setEditQ(null);
     await load();
-    setMsg("Deleted, including the students' attempts and answers.");
+    setMsg(`Assessment and student work permanently deleted. ${d.removedScores} CBT score(s) removed from the broadsheet.`);
   });
   const clearDrafts = () => guard(async () => {
-    const n = asms.filter((a) => !a.is_published).length;
-    if (!(await ask({ title: `Delete all ${n} draft tests/exams?`, message: "Drafts that students have started, or whose questions are used in an exam, are kept. This cannot be undone.", confirmText: "Delete drafts", danger: true }))) return;
+    if (!(await ask({ title: "Delete all school-wide draft tests/exams?", message: "This applies to every term and class, not just the current filters. Drafts with student attempts or questions used in another exam are intended to be kept. This cannot be undone.", confirmText: "Delete drafts", danger: true }))) return;
     const d = await post({ action: "deleteDrafts" });
-    activeId.current = ""; setPreview(false); setSel(""); setQlist([]); setRows([]); setEditQ(null);
+    selectAsm(""); setQtext(""); setView("landing"); setEditQ(null);
     await load();
     setMsg(`${d.deleted} draft(s) deleted` + (d.skipped ? `, ${d.skipped} kept (started by students or used in an exam).` : "."));
   });
@@ -209,44 +279,80 @@ export default function AdminCbt() {
   const [srcSel, setSrcSel] = useState<Set<string>>(new Set());
   const [pullN, setPullN] = useState("20");
   async function pull() {
-    try { const d = await post({ action: "pull", assessmentId: sel, sourceIds: [...srcSel], count: Number(pullN) });
-      setMsg(`${d.added} questions pulled into this exam (${d.available} were available).`); loadResults(); loadQuestions(); }
-    catch (e) { setMsg((e as Error).message); }
+    if (busy || !sel) return;
+    await guard(async () => {
+      const d = await post({ action: "pull", assessmentId: sel, sourceIds: [...srcSel], count: Number(pullN) });
+      setMsg(`${d.added} questions pulled into this exam (${d.available} were available).`);
+      await Promise.all([loadResults(), loadQuestions()]);
+    });
   }
 
   // Subjects taken by at least one ticked class (the server skips classes that don't take it)
   const classSubjects = subjects.filter((s) => links.some((l) => classIds.includes(l.class_id) && l.subject_id === s.id));
   const cur = asms.find((a) => a.id === sel);
   // Other drafts of the same subject and kind: questions can be added to them in one go
-  const siblings = cur ? asms.filter((a) => a.id !== sel && a.subject_id === cur.subject_id && a.kind === cur.kind && a.term_id===cur.term_id && a.max_score===cur.max_score && !a.is_published) : [];
-  const termLabel = (t: Record<string, unknown>) =>
-    t.term && t.session ? `${t.term} — ${t.session}` : String(t.name ?? t.term ?? t.label ?? t.id);
+  const siblings = cur ? asms.filter((a) => a.id !== sel && a.subject_id === cur.subject_id && a.kind === cur.kind && a.term_id === cur.term_id && a.max_score === cur.max_score && !a.is_published) : [];
+  async function backToLanding() {
+    if (busy || creating) return;
+    const changed = view === "manage"
+      ? !!(qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
+      : !!(classIds.length || f.subjectId || f.instructions.trim() || f.duration !== "30" || f.kind !== "test1" || f.maxScore !== "40");
+    if (changed && !(await ask({title:"Discard unsaved changes?",message:"Your unsaved changes will be lost if you return to the assessment centre.",confirmText:"Discard changes",danger:true}))) return;
+    selectAsm(""); setQtext(""); setView("landing"); setMsg(""); window.scrollTo({top:0});
+  }
+  function openAssessment(id: string, showResults = false) {
+    if (busy || guardedActionInFlight.current || loadError || !asms.some(a => a.id === id)) return;
+    selectAsm(id); setQtext(""); setMsg("");
+    if (!asms.find(a => a.id === id)?.is_published) setLastDraft(id);
+    setView("manage"); window.scrollTo({top:0});
+    if (showResults) { setResultsFirst(true); void loadResults(id); }
+  }
+  function startCreate(classId?: string, subjectId?: string) {
+    if (busy || guardedActionInFlight.current || loadError) return;
+    const active = terms?.filter(t => t.is_active === true);
+    const current = active?.length === 1 ? String(active[0].id) : "";
+    setF({termId:termId || current,subjectId:subjectId ?? "",kind:"test1",maxScore:"40",duration:"30",instructions:"",startAt:"",endAt:""});
+    setClassIds(classId ? [classId] : []);
+    setMsg(""); setView("create"); window.scrollTo({top:0});
+  }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
+
+  const resultsPanel = <section aria-label="Assessment results">
+    <h3>Results ({qcount} questions)</h3>
+    {resultsError ? <p role="alert">{resultsError} <button type="button" onClick={() => void loadResults()}>Retry results</button></p> : !resultsLoaded ? <p>Loading results…</p> : !rows.length ? <p>No student attempts yet.</p> : <div className="cbt6-workspace-table" role="region" aria-label="Assessment results table" tabIndex={0}><table>
+      <thead><tr><th>Name</th><th>Login ID</th><th>Status</th><th>Score</th></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.id}><td>{r.name}</td><td>{r.loginId}</td><td>{r.submitted_at ? "Submitted" : "In progress"}</td><td>{r.score ?? "-"}</td></tr>)}</tbody>
+    </table></div>}
+  </section>;
 
   const labelStyle = { display: "block", fontSize: ".85rem", color: "#687385", marginBottom: 4 } as const;
   const chk = { width: "auto", marginRight: 8 } as const;
 
   return (
-    <div className="adm dk-cbt-page">
-      <div className="dk-cbt-hero"><h1>Tests &amp; Exams (CBT) — Admin</h1><span>Assessment management</span><div><button type="button" disabled={!classes.length || busy} aria-expanded={showCreate} onClick={()=>setShowCreate(v=>!v)}>{showCreate?"Close creation form":"+ Create assessment"}</button></div></div>
+    <div className="cbt6-page cbt6-admin">
+      {view !== "landing" && <button className="cbt6-admin-back" type="button" disabled={busy || creating} onClick={() => void backToLanding()}>← Assessment centre</button>}
 
-      {msg && <p className="adm-msg">{msg}</p>}
+      {msg && <p className="adm-msg" role="status">{msg}</p>}
 
-      {classes.length > 0 && (
+      {loadError && <div className="cbt6-notice" role="alert">{loadError} <button type="button" onClick={() => void load()}>Retry loading</button></div>}
+      {!loaded ? <section className="adm" aria-busy="true"><p>Loading assessments…</p></section> : view === "landing" ? (
         <>
-          {showCreate && <section className="dk-cbt-card"><h2>New test / exam</h2>
-          <div className="dk-cbt-stats" aria-label="Creation steps">{["Details","Settings","Review"].map((label,i)=><div key={label} style={{borderColor:createStep===i+1?"#b58a37":undefined}} aria-current={createStep===i+1?"step":undefined}><strong>{i+1}</strong><span>{label}</span></div>)}</div>
-          <div hidden={createStep!==1}>
-          {terms ? (
-            <select value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })}>
+          <AssessmentLanding role="admin" classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} />
+          {asms.some(a => !a.is_published) && <section className="adm cbt6-admin-tools"><h2>Admin tools</h2><p>Clear unpublished drafts across all terms and classes. Assessments with student attempts are kept.</p><button style={{ background: "#9e1824" }} disabled={busy || !!loadError} onClick={clearDrafts}>Clear all drafts</button></section>}
+        </>
+      ) : <section className="adm cbt6-admin-workspace cbt6-form-workspace">
+        {view === "create" ? <>
+          <h1>New assessment</h1><p>Choose a term, class and subject.</p>
+          <label className="cbt6-field-label cbt6-context-field">Academic term{terms ? (
+            <select aria-label="Academic term" value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })}>
               <option value="">Select term</option>
-              {terms.map((t) => <option key={String(t.id)} value={String(t.id)}>{termLabel(t)}</option>)}
+              {terms.map((t) => <option key={String(t.id)} value={String(t.id)}>{termLabel(t)}{t.is_active === true ? " (Current)" : ""}</option>)}
             </select>
           ) : (
             <input placeholder="Term ID (uuid from your terms table)" value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })} />
-          )}
+          )}</label>
 
           <label style={labelStyle}>Classes (tick one or more)</label>
           <div style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
@@ -264,73 +370,26 @@ export default function AdminCbt() {
             </div>
           </div>
 
-          <select value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>
+          <label className="cbt6-field-label cbt6-context-field">Subject<select aria-label="Subject" value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>
             <option value="">{!classIds.length ? "Tick a class first" : classSubjects.length ? "Select subject" : "No subjects set for these classes"}</option>
             {classSubjects.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, maxScore: String(defaultMaxScore(e.target.value)) })}><option value="test1">Test (20 or 40 marks)</option><option value="exam">Exam (60 marks)</option><option value="test2" disabled={!EXTENDED_CBT_MARKS_READY}>Test 2 (20 marks)</option><option value="combined" disabled={!EXTENDED_CBT_MARKS_READY}>Combined assessment (100 marks)</option></select>
-          </div>
-          <div hidden={createStep!==2}>
-          <div className="adm-row">
-            <div style={{ flex: 1 }}>
-              <label style={labelStyle}>Maximum score (marks)</label>
-              {!EXTENDED_CBT_MARKS_READY&&<small>Test 2 and combined assessment will be enabled after scoring migration verification.</small>}
-              {f.kind !== "test1" ? (
-                <input value={String(defaultMaxScore(f.kind))} readOnly aria-label="Fixed maximum marks" />
-              ) : (
-                <select value={f.maxScore} onChange={(e) => setF({ ...f, maxScore: e.target.value })}>
-                  <option value="20">20 marks</option>
-                  <option value="40">40 marks</option>
-                </select>
-              )}
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={labelStyle}>Time allowed (minutes)</label>
-              <input value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} />
-            </div>
-          </div>
-          <textarea rows={2} placeholder="Instructions shown to students (optional)" value={f.instructions} onChange={(e) => setF({ ...f, instructions: e.target.value })} />
-          </div>
-          {createStep===3 && <div className="dk-cbt-card">
-            <h3>Review assessment</h3>
-            <p><strong>{name(subjects,f.subjectId)}</strong> · {assessmentLabel(f.kind)}</p>
-            <p>{f.maxScore} marks · {f.duration} minutes</p>
-            {f.kind==="combined"&&<p>Combined results split into CA (40) and Exam (60).</p>}
-            <p>Classes: {classes.filter(x=>classIds.includes(x.id)).map(x=>x.name).join(", ")}</p>
-            <p>Term: {terms?.find(t=>String(t.id)===f.termId)?termLabel(terms.find(t=>String(t.id)===f.termId)!):f.termId}</p>
-            <p style={{whiteSpace:"pre-wrap"}}>Instructions: {f.instructions||"None"}</p>
-            <p>Only eligible classes will receive a new unpublished draft. Add questions after creation, then publish when ready.</p>
-          </div>}
-          <div className="adm-row">
-            {createStep>1 && <button type="button" disabled={creating} onClick={()=>setCreateStep(s=>s-1)}>Back</button>}
-            {createStep<3 ? <button type="button" disabled={createStep===1?(!f.termId||!classIds.length||!f.subjectId):(!Number.isInteger(Number(f.duration))||Number(f.duration)<1||Number(f.duration)>600)} onClick={()=>setCreateStep(s=>s+1)}>Continue</button> : <button type="button" disabled={creating||busy} onClick={create}>{creating?"Creating…":"Create unpublished draft"}</button>}
-          </div>
-
-          </section>}
-          <h2>Manage assessments</h2>
-          <AssessmentDashboard assessments={asms} classes={classes} subjects={subjects} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} selected={sel} disabled={busy||creating} onOpen={async (id,mode)=>{
-            if (id !== sel && (qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))) {
-              if (!(await ask({title:"Switch assessment?",message:"Unsaved question text or details will be discarded.",confirmText:"Switch"}))) return;
-              setQtext("");
-            }
-            if (id !== sel) selectAsm(id);
-            if (mode === "questions") setShowQs(true);
-            if (mode === "results") void loadResults(id);
-            requestAnimationFrame(()=>document.getElementById("dk-cbt-workspace")?.scrollIntoView({block:"start"}));
-          }} />
-          
-
-          {asms.some((a) => !a.is_published) && (
-            <button style={{ background: "#9e1824" }} disabled={busy} onClick={clearDrafts}>Clear all drafts</button>
-          )}
-
-          {sel && (
-            <section id="dk-cbt-workspace" className="dk-cbt-workspace"><h2>{cur ? name(subjects,cur.subject_id)+" · "+name(classes,cur.class_id) : "Selected assessment"}</h2>
-              <div className="adm-row" style={{ margin: "8px 0" }}>
-                <button onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
-                <button onClick={()=>loadResults()}>View results</button>
-                <button onClick={finalize}>Finalize overdue</button>
+          </select></label>
+              <AssessmentFormatFields value={f} onChange={patch => setF(prev => ({ ...prev, ...patch }))} configuration={configuration} />
+              <div className="cbt6-create-actions">
+                <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration)} onClick={create}>
+                  {creating ? "Creating…" : classIds.length > 1 ? `Create for ${classIds.length} classes` : "Create assessment"}
+                </button>
               </div>
+
+        </> : sel ? <>
+              <h1>{cur ? name(subjects, cur.subject_id) : "Assessment"}</h1>
+              {cur && <p>{name(classes, cur.class_id)} · {assessmentLabel(cur)} · {cur.max_score} marks · {cur.is_published ? "Published" : "Draft"}</p>}
+              <div className="adm-row" style={{ margin: "8px 0" }}>
+                <button disabled={busy || !cur} onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
+                <button disabled={busy || !cur} onClick={() => { setResultsFirst(true); void loadResults(); }}>View results</button>
+                <button disabled={busy || !cur} onClick={finalize}>Finalize overdue</button>
+              </div>
+              {resultsFirst && resultsPanel}
               <h3>Test details</h3>
               <div className="adm-row">
                 <div style={{ flex: 1 }}>
@@ -338,19 +397,22 @@ export default function AdminCbt() {
                   <input value={editDur} onChange={(e) => setEditDur(e.target.value)} />
                 </div>
               </div>
-              <textarea rows={2} placeholder="Instructions shown to students (optional)" value={editInstr} onChange={(e) => setEditInstr(e.target.value)} />
+              <label className="cbt6-field-label cbt6-context-field">Instructions (optional)<textarea rows={3} placeholder="Enter assessment instructions…" value={editInstr} onChange={(e) => setEditInstr(e.target.value)} /></label>
               <div className="adm-row">
                 <button disabled={busy} onClick={saveDetails}>Save details</button>
-                <button style={{ background: "#9e1824" }} disabled={busy} onClick={deleteTest}>Delete this {assessmentLabel(cur?.kind??"").toLowerCase()}</button>
+                <button style={{ background: "#9e1824" }} disabled={busy || !cur || !!cur.is_published} onClick={deleteTest}>Delete this assessment</button>
+              </div>
+              <div className="cbt6-danger-zone"><h3>Danger zone</h3><p>Permanent deletion removes student attempts and matching CBT scores.</p>
                 <button
                   style={{ background: "#5c0f17" }}
-                  disabled={busy || !!cur?.is_published}
-                  title={cur?.is_published ? "Unpublish it first" : ""}
+                  disabled={busy || !cur || !!cur?.is_published || !finalDeleteReady}
+                  title={!finalDeleteReady ? "Database verification required" : cur?.is_published ? "Unpublish it first" : "Permanently delete student work and matching CBT scores"}
                   onClick={deleteEverything}
                 >
-                  Delete with student work
+                  Final Delete
                 </button>
               </div>
+              {!finalDeleteReady && <p style={{ fontSize: ".8rem", color: "#687385" }}>Final Delete requires database verification before access is enabled.</p>}
               {cur?.is_published && (
                 <p style={{ fontSize: ".8rem", color: "#687385" }}>To delete with student work, unpublish it first.</p>
               )}
@@ -400,10 +462,10 @@ export default function AdminCbt() {
                 </div>
               ))}
 
-              {cur&&(cur.kind==="test1"||cur.kind==="exam")&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating} onDuplicate={duplicateAssessment}/>}
-              <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/admin/cbt/content" adminKey={key} disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(activeId.current===sel)setSupport({assessmentId:sel,items});}} />
+              {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
+              <QuestionContentEditor key={sel} assessmentId={sel} questions={qlist} endpoint="/api/admin/cbt/content" adminKey={key} disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(selectedRef.current===sel)setSupport({assessmentId:sel,items});}} />
               <h3>Add questions</h3>
-                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(a.kind)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <QuestionBank key={sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(asms.find(x=>x.id===a.id)!)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <ManualQuestionBuilder key={sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
               <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
@@ -411,7 +473,7 @@ export default function AdminCbt() {
               {siblings.length > 0 && (
                 <div style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
                   <p style={{ fontSize: ".85rem", color: "#687385", marginBottom: 6 }}>
-                    Also add these questions to the same {assessmentLabel(cur?.kind??"").toLowerCase()} for:
+                    Also add these questions to the same {(cur ? assessmentLabel(cur).toLowerCase() : "assessment")} for:
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
                     {siblings.map((a) => (
@@ -447,19 +509,9 @@ export default function AdminCbt() {
                 </>
               )}
 
-              {rows.length > 0 || qcount > 0 ? (
-                <>
-                  <h3>Results ({qcount} questions)</h3>
-                  <div className="dk-cbt-results-scroll" role="region" aria-label="Assessment results" tabIndex={0}><table>
-                    <thead><tr><th>Name</th><th>Login ID</th><th>Status</th><th>Score</th></tr></thead>
-                    <tbody>{rows.map((r) => <tr key={r.id}><td>{r.name}</td><td>{r.loginId}</td><td>{r.submitted_at ? "Submitted" : "In progress"}</td><td>{r.score ?? "-"}</td></tr>)}</tbody>
-                  </table></div>
-                </>
-              ) : null}
-            </section>
-          )}
-        </>
-      )}
+              {!resultsFirst && (resultsLoaded || resultsError) && resultsPanel}
+            </> : <p>Select an assessment from the assessment centre.</p>}
+        </section>}
     </div>
   );
 }

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {makeComponentSheet:make,parseComponentSheet:parse}=require(process.argv[2]);
+const rows=[{studentId:'id1',loginId:'001',name:'Sample',component:'theory',max:40,original:20},{studentId:'id2',loginId:'002',name:'Sample 2',component:'theory',max:40,original:null}];
+const grid=()=>make('plan','term',rows);
+assert.deepEqual(parse(grid(),'plan','term',rows),[]);
+let a=grid();a[2][6]=0;a[3][6]=40;assert.deepEqual(parse(a,'plan','term',rows),[{studentId:'id1',component:'theory',score:0},{studentId:'id2',component:'theory',score:40}]);
+a=grid();a[2][6]='';assert.deepEqual(parse(a,'plan','term',rows),[]);
+a=grid();a[2][6]=41;assert.throws(()=>parse(a,'plan','term',rows),/Invalid score/);
+a=grid();a[2][5]=19;assert.throws(()=>parse(a,'plan','term',rows),/Original score changed/);
+a=grid();a[2][3]='obj';assert.throws(()=>parse(a,'plan','term',rows),/Invalid or duplicate/);
+a=grid();a.push([...a[2]]);assert.throws(()=>parse(a,'plan','term',rows),/Invalid or duplicate/);
+assert.throws(()=>parse(grid(),'other','term',rows),/different assessment/);
+console.log('Component workbook validation: all assertions passed.');

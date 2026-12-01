@@ -635,3 +635,6 @@
     transition: none;
   }
 }
+/* Component-based counts continue to use the original subject-only tracker. */
+.tch-completion-item{min-width:0}.tch-completion-controls>*{min-width:0}.tch-completion-search input{width:100%;min-width:0}.tch-completion-filters button{min-height:42px}
+@media(max-width:480px){.tch-completion-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}.tch-completion-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.tch-completion-filters button{font-size:.68rem;white-space:normal;padding:6px 4px}.tch-completion-summary{white-space:normal}}

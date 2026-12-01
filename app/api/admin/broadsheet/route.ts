@@ -1,3 +1,4 @@
+import { componentScoringEnabled } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/admin";
 
@@ -69,9 +70,16 @@ export async function GET(request: Request) {
 
   const { data: students } = await sb.from("students").select("id, login_id, name").eq("class_id", classId).eq("is_active", true).order("login_id");
   const { data: cs } = await sb.from("class_subjects").select("subject_id, position").eq("class_id", classId).order("position");
-  const subjIds = (cs ?? []).map((x) => x.subject_id);
+  let classSubjects = cs ?? [];
+  if(componentScoringEnabled() && termId){
+    const active=await sb.from("dkps_score_plans").select("subject_id").eq("term_id",termId).eq("class_id",classId).eq("enabled",true);
+    if(active.error)return NextResponse.json({error:"Could not verify component scoring plans."},{status:500});
+    const configured=new Set((active.data??[]).map(p=>p.subject_id));
+    classSubjects=classSubjects.filter(x=>!configured.has(x.subject_id));
+  }
+  const subjIds = classSubjects.map((x) => x.subject_id);
   const { data: subs } = subjIds.length ? await sb.from("subjects").select("id, name").in("id", subjIds) : { data: [] as { id: string; name: string }[] };
-  const subjects = (cs ?? []).map((x) => subs?.find((s) => s.id === x.subject_id)).filter(Boolean);
+  const subjects = classSubjects.map((x) => subs?.find((s) => s.id === x.subject_id)).filter(Boolean);
   const sids = (students ?? []).map((s) => s.id);
   const { data: ss } = sids.length ? await sb.from("student_subjects").select("student_id, subject_id").in("student_id", sids) : { data: [] };
   const { data: scores } = termId && sids.length
@@ -108,6 +116,12 @@ export async function POST(request: Request) {
     }
     if (tooHigh.length) {
       return fail(`Nothing saved. Scores above the limit: ${tooHigh.slice(0, 8).join("; ")}${tooHigh.length > 8 ? ` … and ${tooHigh.length - 8} more` : ""}`, 400);
+    }
+    if (componentScoringEnabled() && out.length) {
+      const active=await sb.from("dkps_score_plans").select("subject_id").eq("term_id",b.termId).eq("class_id",b.classId).eq("enabled",true);
+      if(active.error)return fail("Could not verify scoring plans.");
+      const configured=new Set((active.data??[]).map(p=>p.subject_id));
+      if(out.some(x=>configured.has(x.subject_id)))return fail("This workbook includes component-scored subjects. No scores saved. Use the Hybrid assessment Excel workbook.",409);
     }
     let saved = 0;
     for (let i = 0; i < out.length; i += 400) {

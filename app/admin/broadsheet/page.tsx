@@ -4,6 +4,8 @@ import { ChangeEvent, useEffect, useState } from "react";
 import * as XLSX from "xlsx";
 import ExcelJS from "exceljs";
 import "../students/admin.css";
+import "./broadsheet-workspace.css";
+import ComponentWorkbook from "./ComponentWorkbook";
 import { useAdminKey } from "../AdminShell";
 import { useConfirm } from "../Dialog";
 
@@ -33,6 +35,8 @@ export default function Broadsheet() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Group[]>([]);
   const [overwrites, setOverwrites] = useState<string[]>([]);
+  const [componentDirty,setComponentDirty]=useState(false),[componentBusy,setComponentBusy]=useState(false);
+  async function changeScope(field:"term"|"class",value:string){if(busy||componentBusy)return;if((pending.length||componentDirty)&&!await ask({title:"Discard workbook changes?",message:"Switching the academic context will discard unsaved workbook changes.",confirmText:"Discard and switch"}))return;setPending([]);setOverwrites([]);setComponentDirty(false);if(field==="term")setTermId(value);else setClassId(value);}
   const h = { "Content-Type": "application/json", "x-admin-key": key };
 
   async function unlock() {
@@ -382,36 +386,22 @@ export default function Broadsheet() {
     t.term && t.session ? `${t.term} — ${t.session}` : String(t.name ?? t.term ?? t.label ?? t.id);
 
   return (
-    <div className="adm">
-      <h1>Broadsheet — upload scores &amp; publish</h1>
-      {msg && <p className="adm-msg">{msg}</p>}
-      {classes.length > 0 && (
-        <>
-          {terms ? (
-            <select value={termId} onChange={(e) => { setTermId(e.target.value); setPending([]); }}>
-              <option value="">Select term</option>
-              {terms.map((t) => <option key={String(t.id)} value={String(t.id)}>{label(t)}</option>)}
-            </select>
-          ) : <input placeholder="Term ID (uuid)" value={termId} onChange={(e) => setTermId(e.target.value)} />}
-          <select value={classId} onChange={(e) => { setClassId(e.target.value); setPending([]); }}>
-            <option value="all">All classes (one file, a tab per class)</option>
-            {classes.map((c) => <option key={c.id} value={c.id}>{c.name} only</option>)}
-          </select>
-          <h2>1. Download template</h2>
-          <button disabled={busy} onClick={template}>{busy ? "Working…" : "Download Excel template"}</button>
-          <h2>2. Upload filled file</h2>
-          <input type="file" accept=".xlsx,.xls" onChange={onFile} disabled={busy} />
-          <button disabled={!pending.length || busy} onClick={save}>Save scores</button>
-          <h2>3. Publish to portal</h2>
-          <div className="adm-row"><input value={termLabel} onChange={(e) => setTermLabel(e.target.value)} placeholder="Term name e.g. First Term" /><input value={session} onChange={(e) => setSession(e.target.value)} placeholder="Session" /></div>
-                    <button disabled={busy} onClick={publish}>{classId === "all" ? "Publish all classes" : "Publish this class"}</button>
-          <button style={{ background: "#9e1824", marginLeft: 8 }} disabled={busy} onClick={unpublish}>{classId === "all" ? "Unpublish all classes" : "Unpublish this class"}</button>
-          <p style={{ fontSize: ".85rem", color: "#687385", marginTop: 10 }}>Totals, average and grade are computed from CA + Exam. Students with no scores are skipped. Re-publishing updates existing results.</p>
-          <h2>4. Backup</h2>
-          <button disabled={busy} onClick={backup}>Download backup of this term&apos;s scores</button>
-          <p style={{ fontSize: ".85rem", color: "#687385", marginTop: 10 }}>Saves every CA and Exam score for the chosen term, for all classes, in one Excel file. Do this before a big upload and again before you publish.</p>
-        </>
-      )}
+    <div className="adm dkps-bs-workspace">
+      <header className="dkps-bs-hero"><span className="dkps-bs-kicker">ACADEMICS / RESULTS</span><h1>Broadsheet workspace</h1><p>Manage score workbooks, publish results and maintain backups. Online score entry remains with teachers.</p></header>
+      {msg && <p className="adm-msg" role="status">{msg}</p>}
+      {classes.length > 0 && <>
+        <section className="dkps-bs-card dkps-bs-context"><h2>Academic context</h2><div className="dkps-bs-fields">
+          <label>Term{terms ? <select value={termId} disabled={busy||componentBusy} onChange={e=>void changeScope("term",e.target.value)}><option value="">Select term</option>{terms.map(t=><option key={String(t.id)} value={String(t.id)}>{label(t)}</option>)}</select> : <input value={termId} disabled={busy||componentBusy} onChange={e=>void changeScope("term",e.target.value)} placeholder="Term ID (uuid)"/>}</label>
+          <label>Class<select value={classId} disabled={busy||componentBusy} onChange={e=>void changeScope("class",e.target.value)}><option value="all">All classes</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        </div></section>
+        <div className="dkps-bs-grid">
+          <section className="dkps-bs-card"><span className="dkps-bs-kicker">01 / EXCEL TEMPLATE</span><h2>Download broadsheet</h2><p>Download the original CA and examination workbook for non-component subjects.</p><button disabled={busy||componentBusy||!termId} onClick={template}>{busy?"Working…":"Download Excel template"}</button></section>
+          <section className="dkps-bs-card"><span className="dkps-bs-kicker">02 / IMPORT</span><h2>Upload completed file</h2><p>Review detected score changes before saving them.</p><label className="dkps-bs-upload">Choose Excel file<input type="file" accept=".xlsx,.xls" onChange={onFile} disabled={busy||componentBusy||!termId}/></label><p>{pending.length?`${pending.reduce((n,g)=>n+g.rows.length,0)} student rows ready to save.`:"No workbook selected."}</p><button disabled={!pending.length||busy||componentBusy} onClick={save}>Save scores</button></section>
+        </div>
+        <ComponentWorkbook key={`${termId}|${classId}`} termId={termId} classId={classId} adminKey={key} onDirtyChange={setComponentDirty} onBusyChange={setComponentBusy} disabled={busy}/>
+        <section className="dkps-bs-card"><span className="dkps-bs-kicker">03 / PUBLICATION</span><h2>Publish to student portal</h2><div className="dkps-bs-fields"><label>Term label<input value={termLabel} onChange={e=>setTermLabel(e.target.value)} placeholder="First Term"/></label><label>Session<input value={session} onChange={e=>setSession(e.target.value)} placeholder="Session"/></label></div><div className="dkps-bs-actions"><button disabled={busy||componentBusy||!termId} onClick={publish}>{classId==="all"?"Publish all classes":"Publish this class"}</button><button className="dkps-bs-danger" disabled={busy||componentBusy||!termId} onClick={unpublish}>{classId==="all"?"Unpublish all classes":"Unpublish this class"}</button></div><p>Totals, average and grade are calculated from CA + Exam. Re-publishing updates existing results.</p></section>
+        <section className="dkps-bs-card"><span className="dkps-bs-kicker">04 / BACKUP</span><h2>Download term backup</h2><p>Keep a copy of saved CA and Exam totals before a large import or publication.</p><button disabled={busy||componentBusy||!termId} onClick={backup}>Download scores backup</button></section>
+      </>}
     </div>
   );
 }

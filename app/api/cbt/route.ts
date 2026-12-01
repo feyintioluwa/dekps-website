@@ -1,3 +1,4 @@
+import { submitAssessment, componentScoringEnabled, componentConfigurationEnabled } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { signQuestionImage } from "@/lib/cbt-question-content";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
@@ -91,6 +92,21 @@ export async function POST(request: Request) {
   const classId: string = me.o_class_id;
   const now = Date.now();
 
+  const componentAware=componentScoringEnabled()||componentConfigurationEnabled();
+  async function canUseConfiguredAssessment(a:{id:string;subject_id:string;term_id:string}, existing=false){
+    if(!componentAware)return true;
+    const p=await sb.from("dkps_score_plans").select("id,enabled").eq("term_id",a.term_id).eq("class_id",classId).eq("subject_id",a.subject_id).maybeSingle();
+    if(p.error)throw Error("Could not verify assessment plan");
+    if(!p.data)return true;
+    if(!componentScoringEnabled()||!p.data.enabled)return false;
+    const [binding,term,enrol]=await Promise.all([
+      sb.from("dkps_assessment_bindings").select("assessment_id").eq("assessment_id",a.id).eq("plan_id",p.data.id).maybeSingle(),
+      sb.from("terms").select("is_active,is_locked").eq("id",a.term_id).single(),
+      sb.from("student_subjects").select("subject_id").eq("student_id",studentId)
+    ]);
+    if(binding.error||term.error||enrol.error)throw Error("Could not verify assessment eligibility");
+    return !!binding.data&&(existing||!!term.data?.is_active&&!term.data?.is_locked)&&(!(enrol.data?.length)||!!enrol.data?.some(e=>e.subject_id===a.subject_id));
+  }
   const asmWindow = (a: { start_at: string | null; opens_at: string | null; end_at: string | null; closes_at: string | null }) => ({
     start: a.start_at ?? a.opens_at,
     end: a.end_at ?? a.closes_at,
@@ -152,7 +168,7 @@ export async function POST(request: Request) {
   if (!body.action || body.action === "login" || body.action === "list") {
     const { data: asms } = await sb
       .from("assessments")
-      .select("id, kind, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, subject_id")
+      .select("id, kind, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, subject_id, term_id")
       .eq("class_id", classId)
       .eq("is_published", true);
     const list = asms ?? [];
@@ -165,7 +181,9 @@ export async function POST(request: Request) {
       ? await sb.from("attempts").select("id, assessment_id, submitted_at, score, deadline").eq("student_id", studentId).in("assessment_id", ids)
       : { data: [] as { id: string; assessment_id: string; submitted_at: string | null; score: number | null; deadline: string | null }[] };
 
-    const allItems = list.map((a) => {
+    let visible=list;
+    if(componentAware){try{const checks=await Promise.all(list.map(a=>canUseConfiguredAssessment(a,!!(atts??[]).find(t=>t.assessment_id===a.id))));visible=list.filter((_,i)=>checks[i]);}catch{return bad("error",500);}}
+    const allItems = visible.map((a) => {
       const w = asmWindow(a);
       const att = (atts ?? []).find((t) => t.assessment_id === a.id);
       let state = "open";
@@ -202,7 +220,7 @@ export async function POST(request: Request) {
     const aid = String(body.assessmentId ?? "");
     const { data: a } = await sb
       .from("assessments")
-      .select("id, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, class_id, is_published")
+      .select("id, max_score, duration_minutes, start_at, end_at, opens_at, closes_at, instructions, class_id, subject_id, term_id, is_published")
       .eq("id", aid)
       .maybeSingle();
     if (!a || a.class_id !== classId || !a.is_published) return bad("not_allowed", 403);
@@ -215,6 +233,7 @@ export async function POST(request: Request) {
       .eq("student_id", studentId)
       .maybeSingle();
 
+    try{if(!await canUseConfiguredAssessment(a,!!existing))return bad("not_allowed",403);}catch{return bad("error",500);}
     let attemptId: string;
     let deadline: string;
     if (existing) {
@@ -305,7 +324,7 @@ export async function POST(request: Request) {
   }
 
   if (body.action === "submit") {
-    const { data, error } = await sb.rpc("cbt_submit", { p_attempt: attemptId });
+    const { data, error } = await submitAssessment(sb, attemptId, studentId);
     if (error || !data?.[0]) {
       console.error("submit failed:", error?.message);
       return bad("error", 500);

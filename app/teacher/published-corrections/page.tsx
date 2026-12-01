@@ -34,6 +34,9 @@ type Correction = {
   kind: string;
   old_score: number;
   proposed_score: number;
+  component?: string | null;
+  old_component_score?: number | null;
+  proposed_component_score?: number | null;
   reason: string;
   decision_note: string | null;
   student_id: string;
@@ -731,7 +734,7 @@ function CorrectionsContent() {
                         <strong>
                           {x.old_score} →{" "}
                           {x.proposed_score}
-                        </strong>
+                        </strong>{x.component&&<small className="pc-component-change">{x.component.replace(/_/g," ")}: {x.old_component_score} → {x.proposed_component_score}</small>}
                       </div>
                       <div className="pc-history-detail">
                         <span>Date</span>

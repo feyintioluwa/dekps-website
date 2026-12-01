@@ -19,6 +19,9 @@ type Correction = {
   class_name?: string | null;
   subject_id: string;
   kind: string;
+  component?: string | null;
+  old_component_score?: number | null;
+  proposed_component_score?: number | null;
   old_score: number;
   proposed_score: number;
   reason: string;
@@ -178,7 +181,7 @@ export default function AdminCorrections() {
 
                 <div className="dkps-corrections-change">
                   <span>Requested score change</span>
-                  <strong>{item.old_score} <span aria-hidden="true">→</span> {item.proposed_score}</strong>
+                  <strong>{item.old_score} <span aria-hidden="true">→</span> {item.proposed_score}</strong>{item.component && <small>{item.component.replace(/_/g," ")}: {item.old_component_score} → {item.proposed_component_score}</small>}
                 </div>
                 <div className="dkps-corrections-reason">
                   <span>Teacher’s reason</span>

@@ -1,0 +1,20 @@
+/* Shared CBT landing, inside the existing admin shell. Never import teacher shell styles. */
+.cbt6-admin { --blue:#1e5c98; --ink:#18212f; --navy:#071f3d; --navy2:#0c315d; --gold:#d4ad58; --bg:#f4f6f9; --line:#dfe4ea; --muted:#687385; min-width:0; container-type:inline-size; }
+.cbt6-admin .cbt6-heading h1 { margin:0 0 6px; font-size:1.25rem; color:var(--navy); }
+.cbt6-admin .tch-muted { color:var(--muted); font-size:.88rem; }
+.cbt6-admin .cbt6-landing h2 { margin:0; }
+.cbt6-admin .tch-card, .cbt6-admin .tch-overview-item { background:#fff; border:1px solid var(--line); border-top:4px solid var(--gold); border-radius:14px; box-shadow:0 8px 24px rgba(7,31,61,.055); min-width:0; max-width:100%; }
+.cbt6-admin .tch-overview { display:grid; }
+.cbt6-admin .tch-overview-item { display:flex; flex-direction:column; }
+.cbt6-admin .tch-overview-label { color:#33455f; font-weight:650; }
+.cbt6-admin .tch-overview-number { color:var(--navy); line-height:1.2; }
+.cbt6-admin .tch-btn { min-height:44px; max-width:100%; padding:10px 18px; border:0; border-radius:8px; background:var(--navy); color:#fff; font:inherit; font-weight:700; cursor:pointer; white-space:normal; overflow-wrap:anywhere; }
+.cbt6-admin .tch-btn:hover:not(:disabled) { background:var(--navy2); }
+.cbt6-admin .cbt6-admin-back { min-height:44px; margin:0 0 8px; background:transparent; border:0; padding:0 4px; color:var(--blue); font:inherit; font-weight:600; cursor:pointer; }
+.cbt6-admin .cbt6-admin-back:disabled { opacity:.55; cursor:not-allowed; }
+.cbt6-admin .cbt6-admin-back:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.cbt6-admin .cbt6-admin-workspace,.cbt6-admin .cbt6-admin-tools { border-top:4px solid var(--gold); }
+.cbt6-admin .cbt6-admin-tools { margin-top:18px; }
+.cbt6-admin .cbt6-admin-tools h2 { margin-top:0; }
+/* The admin sidebar reduces usable width: use the actual container, not viewport alone. */
+@container (max-width: 650px) { .cbt6-page.cbt6-admin .cbt6-group-grid { grid-template-columns:minmax(0,1fr); } .cbt6-page.cbt6-admin .cbt6-desktop-detail { display:none; } .cbt6-page.cbt6-admin .cbt6-group-expanded > .cbt6-class-list { display:grid; } }

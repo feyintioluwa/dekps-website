@@ -586,9 +586,9 @@
 
 .tch.bs .bs-save:hover:not(:disabled),.tch.bs .bs-excel-link:hover{background:#0c315d;color:#fff}
 
-.tch.bs .bs-save-actions>button:not(:first-child){background:#e3e8ef;color:#071f3d;border:0}
+.tch.bs .bs-save-actions>button.bs-refresh{background:#e3e8ef;color:#071f3d;border:0}
 
-.tch.bs .bs-save-actions>button:not(:first-child):hover:not(:disabled){background:#d7e0ea}
+.tch.bs .bs-save-actions>button.bs-refresh:hover:not(:disabled){background:#d7e0ea}
 
 .tch.bs .bs-mobile-card{border:1px solid #e3e8ef;border-radius:12px;box-shadow:none;background:#fff}
 
@@ -646,3 +646,27 @@
   }
 }
 
+
+/* Stage 6.2A — stable mobile assessment layout. No score logic changes. */
+.tch.bs .bs-save-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.tch.bs .bs-save-actions > .bs-unsaved { grid-column: 1 / -1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tch.bs .bs-save-actions > button { width: 100%; min-width: 0; min-height: 46px; margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.tch.bs .bs-save-actions > button.bs-save:not(.bs-refresh) { background: #071f3d; color: #fff; }
+.tch.bs .bs-save-actions > button.bs-refresh { background: #fff; color: #245580; border: 1px solid #245580; }
+.tch.bs .bs-save-actions > button:focus-visible { outline: 3px solid #d4ad58; outline-offset: 2px; }
+@media (min-width: 641px) {
+  .tch.bs .bs-save-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .tch.bs .bs-mobile-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+  .tch.bs .bs-mobile-fields > label, .tch.bs .bs-mobile-fields > .bs-mobile-total { display: grid; grid-template-rows: 36px 44px; align-content: start; gap: 6px; margin: 0 !important; min-width: 0; }
+  .tch.bs .bs-mobile-fields > label > span, .tch.bs .bs-mobile-total > span { display: flex; flex-wrap: wrap; gap: 3px; align-content: center; align-items: center; min-width: 0; line-height: 1.2; }
+  .tch.bs .bs-mobile-fields .bs-mark, .tch.bs .bs-mobile-total strong { height: 44px !important; min-height: 44px; margin: 0 !important; box-sizing: border-box; }
+  .tch.bs .bs-mobile-total strong { overflow-wrap: anywhere; font-size: clamp(12px, 3.6vw, 17px); }
+  .tch.bs .bs-quick-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .tch.bs .bs-quick-nav button, .tch.bs .bs-mobile-mode button { min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 360px) {
+  .tch.bs .bs-quick-nav { grid-template-columns: minmax(0, 1fr); }
+  .tch.bs .bs-mobile-list, .tch.bs .bs-quick { padding: 10px; }
+}

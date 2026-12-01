@@ -1,3 +1,4 @@
+import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat, isBoundAssessment } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { getTeacher, teacherDenied, type TeacherCtx } from "@/lib/teacher";
@@ -294,6 +295,8 @@ export async function GET() {
     classSubjects: pairs,
     terms: terms.error ? null : terms.data,
     assessments: list,
+    componentConfiguration: componentConfigurationEnabled(),
+    finalDeleteReady: process.env.DKPS_TEACHER_FINAL_DELETE_VERIFIED === "true",
   });
 }
 
@@ -391,6 +394,7 @@ export async function POST(request: Request) {
   }
 
   if(b.action==="duplicate"){
+    if(componentConfigurationEnabled()||componentScoringEnabled())return fail("Assessment duplication is unavailable while component scoring is enabled.",409);
     const source=await own(b.assessmentId);
     if(!source)return fail("Assessment not found",404);
     if(!b.termId||!b.classId||!ok.has(pk(String(b.classId),source.subject_id)))return fail("Choose an authorized destination class and term",403);
@@ -401,9 +405,6 @@ export async function POST(request: Request) {
 
   // Create tests/exams for selected eligible classes.
   if (b.action === "createMany") {
-    const marks=assessmentMarks(b.kind,b.maxScore);
-    if(!marks)return fail("Invalid assessment type or marks",400);
-    if(!EXTENDED_CBT_MARKS_READY && (marks.kind==="test2"||marks.kind==="combined"))return fail("Extended assessment scoring is not enabled yet",409);
     const classIds = (
       (b.classIds ?? []) as string[]
     ).map(String);
@@ -445,6 +446,35 @@ export async function POST(request: Request) {
       );
     }
 
+    const format = boundCbtFormat(b.kind, b.maxScore);
+    const requestedDuration = Number(b.duration);
+    if (!format || !Number.isInteger(requestedDuration) || requestedDuration < 1 || requestedDuration > 600) {
+      return fail("Choose a valid assessment format and duration.", 400);
+    }
+    if (componentConfigurationEnabled()) {
+      if (bad.length) return fail("Every selected class must offer this subject and be accessible.", 403);
+      const result = await sb.rpc("dkps_create_cbt_auto", {
+        p_term: b.termId, p_classes: [...new Set(good)], p_subject: b.subjectId,
+        p_kind: format.kind, p_max: format.max, p_duration: requestedDuration,
+        p_instructions: String(b.instructions ?? ""),
+      });
+      if (result.error) {
+        console.error("Automatic CBT creation failed:", result.error.message);
+        return fail(result.error.code === "P0001" ? result.error.message : "Could not create the assessment. Check that it does not already exist, or contact the school administrator.", 409);
+      }
+      return NextResponse.json({ ok: true, ids: result.data ?? [], skipped: [] });
+    }
+    if (b.kind === "obj" || b.kind === "combined" || b.bound === true) {
+      return fail("This assessment format is not available yet.", 409);
+    }
+    if (componentScoringEnabled()) {
+      const planned = await sb.from("dkps_score_plans").select("id").eq("term_id", b.termId).eq("subject_id", b.subjectId).in("class_id", good).limit(1);
+      if (planned.error) return fail("Could not verify assessment configuration.", 500);
+      if (planned.data?.length) return fail("Assessment creation is temporarily unavailable for these classes.", 409);
+    }
+    const marks=assessmentMarks(b.kind,b.maxScore);
+    if(!marks)return fail("Invalid assessment type or marks",400);
+    if(!EXTENDED_CBT_MARKS_READY && (marks.kind==="test2"||marks.kind==="combined"))return fail("Extended assessment scoring is not enabled yet",409);
     const rows = good.map((class_id) => ({
       term_id: b.termId,
       class_id,
@@ -741,8 +771,21 @@ export async function POST(request: Request) {
     if (!a) {
       return fail("Test not found", 404);
     }
-    if(b.value&&!EXTENDED_CBT_MARKS_READY&&(a.kind==="combined"||a.kind==="test2"))return fail("Extended assessment scoring is not enabled yet",409);
 
+
+    if(b.value){
+      const formatRow=await sb.from("assessments").select("kind,max_score").eq("id",b.assessmentId).maybeSingle();
+      if(formatRow.error||!formatRow.data)return fail("Could not verify assessment type",404);
+      const extended=formatRow.data.kind==="combined"||(formatRow.data.kind==="exam"&&Number(formatRow.data.max_score)===20);
+      if(formatRow.data.kind==="test2"&&!EXTENDED_CBT_MARKS_READY)return fail("Extended assessment scoring is not enabled yet",409);
+      if(extended&&!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);
+      if(componentConfigurationEnabled()||componentScoringEnabled()){
+        const binding=await sb.from("dkps_assessment_bindings").select("plan_id").eq("assessment_id",b.assessmentId).maybeSingle();
+        if(binding.error)return fail("Could not verify assessment binding.",500);
+        if(extended&&!binding.data)return fail("This assessment is not bound to its scoring configuration.",409);
+        if(binding.data){const plan=await sb.from("dkps_score_plans").select("enabled").eq("id",binding.data.plan_id).single();if(plan.error||!plan.data?.enabled||!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);}
+      }
+    }
     const { error } = await sb
       .from("assessments")
       .update({
@@ -904,7 +947,7 @@ export async function POST(request: Request) {
 
     const { data: atts } = await sb
       .from("attempts")
-      .select("id, deadline")
+      .select("id, deadline, student_id")
       .eq("assessment_id", a.id)
       .is("submitted_at", null);
 
@@ -915,12 +958,7 @@ export async function POST(request: Request) {
         x.deadline &&
         new Date(x.deadline).getTime() < Date.now()
       ) {
-        const { error } = await sb.rpc(
-          "cbt_submit",
-          {
-            p_attempt: x.id,
-          }
-        );
+        const { error } = await submitAssessment(sb, x.id, x.student_id);
 
         if (!error) n++;
       }
@@ -1023,6 +1061,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  // The database performs score matching, authorization and deletion atomically.
+  if (b.action === "deleteAll") {
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Test not found", 404);
+    try{if(await isBoundAssessment(sb,a.id))return fail("Bound assessments cannot be deleted directly.",409);}catch{return fail("Could not verify assessment binding.",500);}
+    if (b.confirm !== "DELETE") return fail("Type DELETE to confirm. Nothing was deleted.", 400);
+    if (a.is_published !== false) return fail("Unpublish it first, then delete it.", 400);
+    if (process.env.DKPS_TEACHER_FINAL_DELETE_VERIFIED !== "true") {
+      return fail("Final Delete requires database verification before access is enabled.", 503);
+    }
+    const { data, error } = await sb.rpc("dkps_final_delete_assessment", {
+      p_id: a.id, p_teacher_id: teacher.id, p_confirm: b.confirm,
+    });
+    if (error) {
+      console.error("Teacher CBT final delete failed", { assessmentId: a.id, error });
+      return fail(error.code === "P0001" ? error.message : "Final Delete could not be confirmed. Refresh before retrying. Contact the school admin if needed.", 409);
+    }
+    return NextResponse.json({ ok: true, removedScores: Number(data) });
+  }
+
   // Safe deletion: nobody has started, and questions
   // must not be used in another exam.
   if (b.action === "deleteAssessment") {
@@ -1031,6 +1089,8 @@ export async function POST(request: Request) {
     if (!a) {
       return fail("Test not found", 404);
     }
+
+    try{if(await isBoundAssessment(sb,a.id))return fail("Bound assessments cannot be deleted directly.",409);}catch{return fail("Could not verify assessment binding.",500);}
 
     if (a.is_published) {
       return fail(

@@ -928,3 +928,8 @@
   .cbt-question-number{min-height:44px}
   .cbt-question-card .dk-cbt-supporting-content section{padding:10px}
 }
+
+/* Stage 6.2D: progress and navigation remain visible on compact phones. */
+.cbt-exam-mark{margin:4px 0 0;color:var(--cbt-muted);font-size:.76rem}.cbt-live-progress{display:none}.cbt-exam-heading>div:first-child{min-width:0}.cbt-exam-heading h1{overflow-wrap:anywhere}.cbt-kind{overflow-wrap:anywhere;white-space:normal;text-transform:uppercase}.cbt-answer-text{min-width:0;overflow-wrap:anywhere}.cbt-question-actions button{min-height:48px}
+@media(max-width:900px){.cbt-live-progress{display:grid;gap:8px;margin-bottom:14px;background:white;padding:12px;border:1px solid var(--cbt-border);border-radius:12px}.cbt-live-progress>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem}.cbt-live-progress small{color:var(--cbt-muted)}.cbt-exam-heading{position:sticky;top:0;z-index:4;background:#f3f6fa;padding:8px 0;border-bottom:1px solid var(--cbt-border)}.cbt-exam-sidebar .cbt-side-card:first-child{display:none}}
+@media(max-width:650px){.cbt-question-card,.cbt-side-card,.cbt-instructions{padding:14px}.cbt-question-top{flex-wrap:wrap;gap:6px}.cbt-question-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cbt-question-actions button{white-space:normal;padding:10px 6px;font-size:.78rem;line-height:1.3}.cbt-answer-option{min-height:52px}.cbt-exam-heading{gap:8px}.cbt-clock{min-width:96px}}
