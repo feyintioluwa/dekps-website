@@ -320,7 +320,10 @@ function CbtPageInner() {
     const version = sessionVersion.current;
     submitting.current = true; setBusy(true); setMsg("");
     try {
-      await Promise.allSettled([...saving.current]);
+      const typedAnswers = active.questions
+        .filter(q => (q.question_type ?? "obj") !== "obj")
+        .map(q => call(creds, { action: "save", attemptId: active.attemptId, questionId: q.id, chosen: String(active.answers[q.id] ?? "").slice(0, 10000) }));
+      await Promise.allSettled([...saving.current, ...typedAnswers]);
       if (!current(version, creds.loginId)) return;
       const d = await call(creds, { action: "submit", attemptId: active.attemptId });
       if (!current(version, creds.loginId)) return;
@@ -402,6 +405,26 @@ function CbtPageInner() {
     },
     [creds, call, current]
   );
+  const saveTypedAnswer = useCallback((q: Question, value: string) => {
+    const attempt = activeRef.current;
+    const version = sessionVersion.current;
+    if (!creds || !attempt || submitting.current || confirming.current) return Promise.resolve();
+    const pending = call(creds, {
+      action: "save",
+      attemptId: attempt.attemptId,
+      questionId: q.id,
+      chosen: value.slice(0, 10000),
+    }).then(d => {
+      if (!current(version, creds.loginId)) return;
+      if (d.status !== "ok") setMsg("Your typed answer could not be saved. Check your connection.");
+      else setMsg("");
+    }).catch(() => {
+      if (current(version, creds.loginId)) setMsg("Answer not saved yet. Check your connection.");
+    });
+    saving.current.push(pending);
+    void pending.finally(() => { saving.current = saving.current.filter(p => p !== pending); });
+    return pending;
+  }, [creds, call, current]);
   const confirmSubmit = useCallback(async () => {
     if (
       !active ||
