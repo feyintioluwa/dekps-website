@@ -1,4 +1,4 @@
-import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat, isBoundAssessment } from "@/lib/component-scoring-server";
+import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { adminClient } from "@/lib/admin";
@@ -346,7 +346,6 @@ export async function POST(request: Request) {
   if (b.action === "deleteAll") {
     const id = String(b.assessmentId ?? "");
     if (!id) return fail("Missing test", 400);
-    try{if(await isBoundAssessment(sb,String(id)))return fail("Bound assessments cannot be deleted directly.",409);}catch{return fail("Could not verify assessment binding.",500);}
     const { data: a } = await sb.from("assessments").select("id, is_published").eq("id", id).maybeSingle();
     if (!a) return fail("Test or exam not found", 404);
     if (a.is_published) return fail("Unpublish it first, then delete it.", 400);

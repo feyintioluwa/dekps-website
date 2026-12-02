@@ -320,16 +320,16 @@ function TeacherCbt() {
     await load(); setMsg("Details saved.");
   });
   const deleteTest = () => guard(async () => {
-    if (!(await ask({ title: "Delete this draft assessment?", message: "This removes the draft and its own questions. It cannot be deleted if a student has started it, another exam uses its questions, or it is linked to component scoring. Published assessments must be unpublished first.", confirmText: "Delete draft", danger: true }))) return;
+    if (!(await ask({ title: "Delete this draft assessment?", message: "This removes a draft and its own questions only when no student has started it, no other exam uses its questions, and it is not linked to component scoring. For started or component-linked assessments, use Final Delete after reviewing its warning. Published assessments must be unpublished first.", confirmText: "Delete draft", danger: true }))) return;
     await post({ action: "deleteAssessment", assessmentId: sel });
     selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg("Deleted.");
   });
   const finalDelete = () => guard(async () => {
     const a = asms.find(x => x.id === sel);
     if (!a || a.is_published || !finalDeleteReady) return;
-    if (!(await ask({ title: "Final Delete?", message: `${name(subjects, a.subject_id)} · ${name(classes, a.class_id)}: permanently delete this ${assessmentLabel(a).toLowerCase()}, questions, student attempts and answers. Matching CBT scores will be removed from the broadsheet. Manually entered scores are preserved. This cannot be undone.`, confirmText: "Final Delete", danger: true, typeToConfirm: "DELETE" }))) return;
+    if (!(await ask({ title: "Final Delete?", message: `${name(subjects, a.subject_id)} · ${name(classes, a.class_id)}: permanently delete this ${assessmentLabel(a).toLowerCase()}, questions, student attempts and answers. Matching CBT scores and linked component scores will be removed from the broadsheet. Other component scores, including manually entered CA and Theory, are preserved. This cannot be undone.`, confirmText: "Final Delete", danger: true, typeToConfirm: "DELETE" }))) return;
     const d = await post({ action: "deleteAll", assessmentId: a.id, confirm: "DELETE" });
-    selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg(`Assessment and student work permanently deleted. ${d.removedScores} CBT score(s) removed from the broadsheet.`);
+    selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg(`Assessment and student work permanently deleted. ${d.removedScores} matching CBT/component score(s) removed from the broadsheet.`);
   });
   const toText = (q: QRow) =>
     `${q.question}\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
@@ -511,7 +511,7 @@ function TeacherCbt() {
 
                   <div className="cbt6-danger-zone">
                     <h3>Danger zone</h3>
-                    <p>Final Delete removes student attempts, answers and matching CBT scores from the broadsheet.</p>
+                    <p>Final Delete removes student attempts, answers and their matching CBT/component scores. Other component scores, including manual CA and Theory, are preserved.</p>
                     <button type="button" style={{ background: "#5c0f17" }} disabled={busy || !cur || !!cur.is_published || !finalDeleteReady} onClick={finalDelete}>Final Delete</button>
                     {!finalDeleteReady ? <p>Final Delete requires database verification before teacher access is enabled.</p> : cur?.is_published ? <p>Unpublish the assessment first.</p> : null}
                   </div>

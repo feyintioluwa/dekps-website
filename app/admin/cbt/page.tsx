@@ -295,7 +295,7 @@ export default function AdminCbt() {
     await load(); setMsg("Details saved.");
   });
   const deleteTest = () => guard(async () => {
-    if (!(await ask({ title: "Delete this draft assessment?", message: "This removes the draft and its own questions. It cannot be deleted if a student has started it, another exam uses its questions, or it is linked to component scoring. Published assessments must be unpublished first.", confirmText: "Delete draft", danger: true }))) return;
+    if (!(await ask({ title: "Delete this draft assessment?", message: "This removes a draft and its own questions only when no student has started it, no other exam uses its questions, and it is not linked to component scoring. For started or component-linked assessments, use Final Delete after reviewing its warning. Published assessments must be unpublished first.", confirmText: "Delete draft", danger: true }))) return;
     await post({ action: "deleteAssessment", assessmentId: sel });
     selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg("Deleted.");
   });
@@ -304,7 +304,7 @@ export default function AdminCbt() {
     if (!a || a.is_published || !finalDeleteReady) return;
     if (!(await ask({
       title: "Final Delete?",
-      message: `${name(subjects, a.subject_id)} · ${name(classes, a.class_id)}: permanently delete this assessment, its questions, and ALL student attempts and answers. Matching CBT scores will be removed from the broadsheet. Manually entered scores are preserved. This cannot be undone.`,
+      message: `${name(subjects, a.subject_id)} · ${name(classes, a.class_id)}: permanently delete this assessment, its questions, and ALL student attempts and answers. Matching CBT scores and linked component scores will be removed from the broadsheet. Other component scores, including manually entered CA and Theory, are preserved. This cannot be undone.`,
       confirmText: "Final Delete",
       danger: true,
       typeToConfirm: "DELETE",
@@ -312,7 +312,7 @@ export default function AdminCbt() {
     const d = await post({ action: "deleteAll", assessmentId: a.id, confirm: "DELETE" });
     selectAsm(""); setQtext(""); setView("landing"); setEditQ(null);
     await load();
-    setMsg(`Assessment and student work permanently deleted. ${d.removedScores} CBT score(s) removed from the broadsheet.`);
+    setMsg(`Assessment and student work permanently deleted. ${d.removedScores} matching CBT/component score(s) removed from the broadsheet.`);
   });
   const clearDrafts = () => guard(async () => {
     if (!(await ask({ title: "Delete all school-wide draft tests/exams?", message: "This applies to every term and class, not just the current filters. Drafts with student attempts or questions used in another exam are intended to be kept. This cannot be undone.", confirmText: "Delete drafts", danger: true }))) return;

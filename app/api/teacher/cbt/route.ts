@@ -1,4 +1,4 @@
-import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat, isBoundAssessment } from "@/lib/component-scoring-server";
+import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { getTeacher, teacherDenied, type TeacherCtx } from "@/lib/teacher";
@@ -1083,7 +1083,6 @@ export async function POST(request: Request) {
   if (b.action === "deleteAll") {
     const a = await own(b.assessmentId);
     if (!a) return fail("Test not found", 404);
-    try{if(await isBoundAssessment(sb,a.id))return fail("Bound assessments cannot be deleted directly.",409);}catch{return fail("Could not verify assessment binding.",500);}
     if (b.confirm !== "DELETE") return fail("Type DELETE to confirm. Nothing was deleted.", 400);
     if (a.is_published !== false) return fail("Unpublish it first, then delete it.", 400);
     if (process.env.DKPS_TEACHER_FINAL_DELETE_VERIFIED !== "true") {
