@@ -338,6 +338,8 @@ function TeacherCbt() {
     let saved = false;
     await guard(async () => {
       const imageFailures: string[] = [];
+      let skippedSiblings = 0;
+      let addedTo = 1;
       if (id) {
         await post({ action: "updateQuestion", question: { ...draft, id } });
         if (imageFile) {
@@ -353,6 +355,8 @@ function TeacherCbt() {
       } else {
         const created = await post({ action: "questions", assessmentId: sel, alsoIds: [...alsoSel], questions: [draft] });
         const mapping = (created.questionIdsByAssessment ?? {}) as Record<string,string[]>;
+        skippedSiblings = Number(created.skipped ?? 0);
+        addedTo = Number(created.tests ?? 1);
         if (imageFile) {
           for (const [assessmentId, ids] of Object.entries(mapping)) {
             if (!ids?.[0]) continue;
@@ -366,14 +370,13 @@ function TeacherCbt() {
             if (!response.ok) imageFailures.push(data.error || "Image upload failed");
           }
         }
-        if (created.skipped) setMsg("Question saved to the main assessment. Some selected sibling drafts were skipped because they were unavailable or already started.");
       }
       saved = true;
       setEditingQuestion(null);
       await Promise.all([loadQuestions(), loadResults(), previewContent(sel)]);
       setMsg(imageFailures.length
         ? "Question saved, but an image could not be uploaded. Use Manage saved images and passages to attach it."
-        : id ? "Question updated." : "Question saved to the assessment.");
+        : id ? "Question updated." : "Question saved to " + addedTo + " assessment(s)." + (skippedSiblings ? " Some selected sibling drafts were skipped because they were unavailable or already started." : ""));
     });
     if (!saved) throw new Error("Question was not saved. Review the error message above and try again.");
   }
