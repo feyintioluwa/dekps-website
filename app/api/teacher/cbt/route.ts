@@ -17,12 +17,17 @@ type Asm = {
 };
 
 type QIn = {
+  id?: string;
   question: string;
-  a: string;
-  b: string;
-  c: string;
-  d: string;
-  correct: string;
+  a?: string;
+  b?: string;
+  c?: string;
+  d?: string;
+  correct?: string;
+  question_type?: "obj" | "fill_blank" | "short_answer" | "essay";
+  accepted_answers?: string[];
+  marks?: number;
+  passage_text?: string | null;
 };
 
 type Named = {
@@ -83,25 +88,25 @@ async function allowedPairs(t: TeacherCtx): Promise<Pair[]> {
  * a valid answer, and a non-empty correct option.
  */
 function validQuestion(q: QIn): boolean {
-  if (
-    !q ||
-    !String(q.question ?? "").trim() ||
-    !String(q.a ?? "").trim() ||
-    !String(q.b ?? "").trim()
-  ) {
-    return false;
+  if (!q || !String(q.question ?? "").trim() || String(q.question).trim().length > 1500) return false;
+  const type = q.question_type ?? "obj";
+  const marks = Number(q.marks ?? 1);
+  if (!["obj", "fill_blank", "short_answer", "essay"].includes(type)) return false;
+  if (!Number.isInteger(marks) || marks < 1 || marks > 100) return false;
+  if (String(q.passage_text ?? "").length > 12000) return false;
+
+  if (type === "obj") {
+    if (!String(q.a ?? "").trim() || !String(q.b ?? "").trim()) return false;
+    if (!LETTERS.includes(String(q.correct ?? ""))) return false;
+    const options: Record<string, string> = { A: q.a ?? "", B: q.b ?? "", C: q.c ?? "", D: q.d ?? "" };
+    return !!String(options[String(q.correct)] ?? "").trim();
   }
-
-  if (!LETTERS.includes(q.correct)) return false;
-
-  const opt = {
-    A: q.a,
-    B: q.b,
-    C: q.c,
-    D: q.d,
-  }[q.correct as "A" | "B" | "C" | "D"];
-
-  return !!String(opt ?? "").trim();
+  if (type === "fill_blank" || type === "short_answer") {
+    const accepted = Array.isArray(q.accepted_answers) ? q.accepted_answers : [];
+    return accepted.length > 0 && accepted.length <= 20
+      && accepted.every(value => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 250);
+  }
+  return true;
 }
 
 export async function GET() {
@@ -460,12 +465,16 @@ export async function POST(request: Request) {
       });
       if (result.error) {
         console.error("Automatic CBT creation failed:", result.error.message);
-        return fail(result.error.code === "P0001" ? result.error.message : "Could not create the assessment. Check that it does not already exist, or contact the school administrator.", 409);
+        const reason = result.error.message ?? "";
+        if (/subject already has assessment records/i.test(reason)) {
+          return fail("This subject already has historical scores or assessment records. DKPS blocked an automatic scoring-format change to protect those results. No existing marks were changed. Use the subject's current assessment format, or ask the administrator to review a migration before using CA 20, OBJ 20 or Combined CBT.", 409);
+        }
+        return fail(result.error.code === "P0001" ? reason : "Could not create the assessment. Check that it does not already exist, or contact the school administrator.", 409);
       }
       return NextResponse.json({ ok: true, ids: result.data ?? [], skipped: [] });
     }
     if (b.kind === "obj" || b.kind === "combined" || b.bound === true) {
-      return fail("This assessment format is not available yet.", 409);
+      return fail("This format requires the school's component-scoring configuration. It is not enabled for production yet. Existing marks are protected; ask the administrator to review the subject setup before creating OBJ 20 or Combined CBT.", 409);
     }
     if (componentScoringEnabled()) {
       const planned = await sb.from("dkps_score_plans").select("id").eq("term_id", b.termId).eq("subject_id", b.subjectId).in("class_id", good).limit(1);
