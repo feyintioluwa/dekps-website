@@ -429,12 +429,48 @@ function TeacherCbt() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
 
+  async function openEssayMarking(attemptId: string) {
+    await guard(async () => {
+      const data = await post({ action: "essayAnswers", assessmentId: sel, attemptId });
+      const questions = (data.questions ?? []) as MarkingQuestion[];
+      if (!questions.length) throw new Error("There are no pending written answers for this attempt.");
+      setMarkingData({ attemptId, studentName: data.studentName ?? "", questions });
+      setMarkValues(Object.fromEntries(questions.map(q => [q.id, ""])));
+    });
+  }
+  async function saveEssayMarks() {
+    if (!markingData || busy) return;
+    await guard(async () => {
+      const marks: Record<string,number> = {};
+      for (const q of markingData.questions) {
+        const raw = markValues[q.id] ?? "";
+        if (!/^\\d+$/.test(raw) || Number(raw) > q.marks) throw new Error("Enter a whole mark from 0 to " + q.marks + " for every written answer.");
+        marks[q.id] = Number(raw);
+      }
+      const result = await post({ action: "markEssayAnswers", assessmentId: sel, attemptId: markingData.attemptId, marks });
+      setMarkingData(null);
+      setMarkValues({});
+      await loadResults();
+      setMsg("Written answers marked. Final score: " + result.score + ".");
+    });
+  }
+
   const resultsPanel = <section aria-label="Assessment results">
     <h3>Results ({qcount} questions)</h3>
     {resultsError ? <p role="alert">{resultsError} <button type="button" onClick={() => void loadResults()}>Retry results</button></p> : !resultsLoaded ? <p>Loading results…</p> : !rows.length ? <p>No student attempts yet.</p> : <div className="cbt6-workspace-table" role="region" aria-label="Assessment results table" tabIndex={0}><table>
-      <thead><tr><th>Name</th><th>Login ID</th><th>Status</th><th>Score</th></tr></thead>
-      <tbody>{rows.map(r => <tr key={r.id}><td>{r.name}</td><td>{r.loginId}</td><td>{r.submitted_at ? "Submitted" : "In progress"}</td><td>{r.score ?? "-"}</td></tr>)}</tbody>
+      <thead><tr><th>Name</th><th>Login ID</th><th>Status</th><th>Score</th><th>Action</th></tr></thead>
+      <tbody>{rows.map(r => <tr key={r.id}><td>{r.name}</td><td>{r.loginId}</td><td>{r.submitted_at ? (r.score === null ? "Awaiting marking" : "Submitted") : "In progress"}</td><td>{r.score ?? (r.submitted_at ? "Pending" : "-")}</td><td>{r.submitted_at && r.score === null ? <button type="button" disabled={busy} onClick={() => void openEssayMarking(r.id)}>Mark written answers</button> : "—"}</td></tr>)}</tbody>
     </table></div>}
+    {markingData && <section className="dk-cbt-marking" aria-label="Mark written answers">
+      <div className="dk-cbt-marking-head"><div><h3>Mark written answers</h3><p>{markingData.studentName || "Student"} · Enter the marks awarded for each response.</p></div><button type="button" disabled={busy} onClick={() => setMarkingData(null)}>Close</button></div>
+      {markingData.questions.map((q,i) => <article key={q.id} className="dk-cbt-marking-item">
+        <div><strong>Question {i+1} · {q.marks} mark(s)</strong><p><QuestionMath text={q.question}/></p></div>
+        {q.passage_text && <div className="dk-cbt-marking-passage"><strong>Shared passage</strong><p>{q.passage_text}</p></div>}
+        <div className="dk-cbt-marking-answer"><strong>Student's answer</strong><p>{q.answer}</p></div>
+        <label>Marks awarded (0–{q.marks})<input type="number" min={0} max={q.marks} step={1} inputMode="numeric" value={markValues[q.id] ?? ""} disabled={busy} onChange={e => setMarkValues(p => ({...p,[q.id]:e.target.value}))}/></label>
+      </article>)}
+      <button type="button" disabled={busy || !markingData.questions.length} onClick={() => void saveEssayMarks()}>{busy ? "Saving marks…" : "Save marks and calculate result"}</button>
+    </section>}
   </section>;
 
   const labelStyle = { display: "block", fontSize: ".85rem", color: "#687385", marginBottom: 4 } as const;
