@@ -535,466 +535,97 @@ export async function POST(request: Request) {
     });
   }
 
-  // Add questions to tests/exams.
+  // Add mixed question types to a draft assessment. Passages and marks are saved with each question.
   if (b.action === "questions") {
     const qs = (b.questions ?? []) as QIn[];
-
-    if (!b.assessmentId || !qs.length) {
-      return fail("Nothing to add", 400);
-    }
-
-    if (qs.length > 200) {
-      return fail(
-        "Add at most 200 questions at a time",
-        400
-      );
-    }
-
-    if (!qs.every(validQuestion)) {
-      return fail(
-        "Every question needs a question, options A and B, and an answer whose option is filled in",
-        400
-      );
-    }
+    if (!b.assessmentId || !qs.length) return fail("Nothing to add", 400);
+    if (qs.length > 200) return fail("Add at most 200 questions at a time", 400);
+    if (!qs.every(validQuestion)) return fail("Check each question, accepted answer, mark value and any shared passage.", 400);
 
     const main = String(b.assessmentId);
+    const mainAssessment = await own(main);
+    if (!mainAssessment) return fail("Test not found", 404);
+    if (mainAssessment.is_published) return fail("Unpublish the assessment before changing its questions.", 409);
+    if (await started(main)) return fail("Students have already started this one, so questions cannot be added.", 400);
 
-    if (!(await own(main))) {
-      return fail("Test not found", 404);
-    }
-
-    if (await started(main)) {
-      return fail(
-        "Students have already started this one, so questions cannot be added.",
-        400
-      );
-    }
-
-    const targets = [
-      ...new Set([
-        main,
-        ...((b.alsoIds ?? []) as string[]).map(String),
-      ]),
-    ];
-
+    const targets = [...new Set([main, ...((b.alsoIds ?? []) as string[]).map(String)])];
+    const questionIdsByAssessment: Record<string, string[]> = {};
     let tests = 0;
     let skipped = 0;
 
     for (const id of targets) {
-      if (
-        id !== main &&
-        (!(await own(id)) || (await started(id)))
-      ) {
+      const target = id === main ? mainAssessment : await own(id);
+      if (!target || target.subject_id !== mainAssessment.subject_id || target.is_published || (id !== main && await started(id))) {
+        if (id === main) return fail("The selected assessment is not an editable draft.", 409);
         skipped++;
         continue;
       }
 
-      const { data: last } = await sb
-        .from("questions")
-        .select("position")
-        .eq("assessment_id", id)
-        .order("position", { ascending: false })
-        .limit(1);
-
-      let pos =
-        (
-          last?.[0] as
-            | { position?: number }
-            | undefined
-        )?.position ?? 0;
-
-      const rows = qs.map((q) => ({
-        assessment_id: id,
-        position: ++pos,
-        question: String(q.question)
-          .trim()
-          .slice(0, 1500),
-        option_a: String(q.a)
-          .trim()
-          .slice(0, 300),
-        option_b: String(q.b)
-          .trim()
-          .slice(0, 300),
-        option_c: String(q.c ?? "")
-          .trim()
-          .slice(0, 300),
-        option_d: String(q.d ?? "")
-          .trim()
-          .slice(0, 300),
-        correct: q.correct,
-      }));
-
-      const { error } = await sb
-        .from("questions")
-        .insert(rows);
-
-      if (error) {
-        console.error(
-          "teacher cbt questions failed:",
-          error.message
-        );
-
-        return fail("Could not add the questions.");
+      const { data: last, error: lastError } = await sb.from("questions").select("position").eq("assessment_id", id).order("position", { ascending: false }).limit(1);
+      if (lastError) return fail("Could not prepare the question order.", 500);
+      let position = Number(last?.[0]?.position ?? 0);
+      const rows = qs.map(q => {
+        const type = q.question_type ?? "obj";
+        return {
+          assessment_id: id,
+          position: ++position,
+          question: String(q.question).trim().slice(0, 1500),
+          option_a: type === "obj" ? String(q.a ?? "").trim().slice(0, 300) : "",
+          option_b: type === "obj" ? String(q.b ?? "").trim().slice(0, 300) : "",
+          option_c: type === "obj" ? String(q.c ?? "").trim().slice(0, 300) : "",
+          option_d: type === "obj" ? String(q.d ?? "").trim().slice(0, 300) : "",
+          correct: type === "obj" ? String(q.correct ?? "") : "",
+          question_type: type,
+          accepted_answers: type === "fill_blank" || type === "short_answer" ? (q.accepted_answers ?? []).map(value => value.trim()).filter(Boolean) : [],
+          marks: Number(q.marks ?? 1),
+          passage_text: String(q.passage_text ?? "").trim().slice(0, 12000) || null,
+        };
+      });
+      const inserted = await sb.from("questions").insert(rows).select("id");
+      if (inserted.error || !inserted.data) {
+        console.error("Teacher CBT mixed question insert failed", inserted.error?.message);
+        return fail("Could not add the questions. Check that the mixed-question database migration is installed.", 409);
       }
-
+      questionIdsByAssessment[id] = inserted.data.map(row => row.id);
       tests++;
     }
 
-    return NextResponse.json({
-      ok: true,
-      added: qs.length,
-      tests,
-      skipped,
-    });
+    return NextResponse.json({ ok: true, added: qs.length, tests, skipped, questionIdsByAssessment });
   }
 
-  // Build an exam from existing tests of the same subject.
-  if (b.action === "pull") {
-    const exam = await own(b.assessmentId);
+  // Copy saved questions with their type, marking rules, shared passage and image reference.
+  if (b.action === "copyQuestions") {
+    const source = await own(b.sourceAssessmentId);
+    const target = await own(b.assessmentId);
+    const ids = Array.isArray(b.questionIds) ? [...new Set(b.questionIds.map(String))] : [];
+    if (!source || !target || source.id === target.id || source.subject_id !== target.subject_id) return fail("Choose two accessible assessments in the same subject.", 400);
+    if (target.is_published || await started(target.id)) return fail("The destination must be an unpublished draft with no student attempts.", 409);
+    if (!ids.length || ids.length > 200) return fail("Select between 1 and 200 questions to copy.", 400);
 
-    if (!exam) {
-      return fail("Exam not found", 404);
-    }
+    const sourceRows = await sb.from("questions")
+      .select("question,option_a,option_b,option_c,option_d,correct,question_type,accepted_answers,marks,passage_text,image_path")
+      .eq("assessment_id", source.id)
+      .in("id", ids);
+    if (sourceRows.error || sourceRows.data?.length !== ids.length) return fail("Some selected questions are no longer available in the source assessment.", 409);
 
-    if (exam.kind !== "exam") {
-      return fail(
-        "Only an exam can be built from tests",
-        400
-      );
-    }
-
-    if (await started(exam.id)) {
-      return fail(
-        "Students have already started this exam, so its questions cannot be changed.",
-        400
-      );
-    }
-
-    const asked = (
-      (b.sourceIds ?? []) as string[]
-    ).map(String);
-
-    const count = Math.max(
-      1,
-      Math.min(200, Number(b.count) || 10)
-    );
-
-    if (!asked.length) {
-      return fail("Choose source tests", 400);
-    }
-
-    const { data: src } = await sb
-      .from("assessments")
-      .select(
-        "id, kind, class_id, subject_id, is_published"
-      )
-      .in("id", asked);
-
-    const sources = (
-      (src ?? []) as Asm[]
-    ).filter(
-      (a) =>
-        a.kind === "test1" &&
-        a.subject_id === exam.subject_id &&
-        ok.has(pk(a.class_id, a.subject_id))
-    );
-
-    if (!sources.length) {
-      return fail(
-        "Choose tests of this subject that you teach",
-        400
-      );
-    }
-
-    const { data: pool } = await sb
-      .from("questions")
-      .select("id")
-      .in(
-        "assessment_id",
-        sources.map((s) => s.id)
-      );
-
-    const { data: have } = await sb
-      .from("exam_questions")
-      .select("question_id, position")
-      .eq("exam_id", exam.id);
-
-    const taken = new Set(
-      (have ?? []).map((r) => r.question_id)
-    );
-
-    const ids = (pool ?? [])
-      .map((r) => r.id as string)
-      .filter((id) => !taken.has(id));
-
-    // Preserve the existing random question selection.
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(
-        Math.random() * (i + 1)
-      );
-
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-    }
-
-    const pick = ids.slice(0, count);
-
-    let pos = Math.max(
-      0,
-      ...(have ?? []).map(
-        (r) => (r.position as number | null) ?? 0
-      )
-    );
-
-    const rows = pick.map((question_id) => ({
-      exam_id: exam.id,
-      question_id,
-      position: ++pos,
-    }));
-
-    if (rows.length) {
-      const { error } = await sb
-        .from("exam_questions")
-        .insert(rows);
-
-      if (error) {
-        console.error(
-          "teacher cbt pull failed:",
-          error.message
-        );
-
-        return fail("Could not pull the questions.");
+    const targets = [...new Set([target.id, ...((b.alsoIds ?? []) as string[]).map(String)])];
+    let copied = 0, skipped = 0;
+    for (const id of targets) {
+      const destination = id === target.id ? target : await own(id);
+      if (!destination || destination.subject_id !== target.subject_id || destination.is_published || (id !== target.id && await started(id))) {
+        if (id === target.id) return fail("The destination assessment is no longer editable.", 409);
+        skipped++;
+        continue;
       }
+      const { data: last, error: lastError } = await sb.from("questions").select("position").eq("assessment_id", id).order("position", { ascending: false }).limit(1);
+      if (lastError) return fail("Could not prepare the question order.", 500);
+      let position = Number(last?.[0]?.position ?? 0);
+      const rows = sourceRows.data.map(q => ({ ...q, assessment_id: id, position: ++position }));
+      const inserted = await sb.from("questions").insert(rows);
+      if (inserted.error) return fail("Could not copy the selected questions and their supporting content.", 409);
+      copied += rows.length;
     }
-
-    return NextResponse.json({
-      ok: true,
-      added: rows.length,
-      available: ids.length,
-    });
-  }
-
-  // Publish or unpublish.
-  // Independent manual start lock. Does not change publication or attempts.
-  if (b.action === "assessmentLock") {
-    if (typeof b.value !== "boolean" || typeof b.assessmentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.assessmentId)) {
-      return fail("Invalid assessment lock request.", 400);
-    }
-    const a = await own(b.assessmentId);
-    if (!a) return fail("Assessment not found or not assigned to you.", 403);
-    const assessmentId = a.id;
-    const result = await sb.from("assessments")
-      .update({ is_start_locked: b.value })
-      .eq("id", assessmentId)
-      .eq("is_published", true)
-      .select("id, is_start_locked").maybeSingle();
-    if (result.error) return fail("Could not update assessment access.", 500);
-    if (!result.data) return fail("Publish this assessment before changing access.", 409);
-    return NextResponse.json({ ok: true, locked: result.data.is_start_locked });
-  }
-
-  if (b.action === "publish") {
-    const a = await own(b.assessmentId);
-
-    if (!a) {
-      return fail("Test not found", 404);
-    }
-
-
-    if(b.value){
-      const formatRow=await sb.from("assessments").select("kind,max_score").eq("id",b.assessmentId).maybeSingle();
-      if(formatRow.error||!formatRow.data)return fail("Could not verify assessment type",404);
-      const extended=formatRow.data.kind==="combined"||(formatRow.data.kind==="exam"&&Number(formatRow.data.max_score)===20);
-      if(formatRow.data.kind==="test2"&&!EXTENDED_CBT_MARKS_READY)return fail("Extended assessment scoring is not enabled yet",409);
-      if(extended&&!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);
-      if(componentConfigurationEnabled()||componentScoringEnabled()){
-        const binding=await sb.from("dkps_assessment_bindings").select("plan_id").eq("assessment_id",b.assessmentId).maybeSingle();
-        if(binding.error)return fail("Could not verify assessment binding.",500);
-        if(extended&&!binding.data)return fail("This assessment is not bound to its scoring configuration.",409);
-        if(binding.data){const plan=await sb.from("dkps_score_plans").select("enabled").eq("id",binding.data.plan_id).single();if(plan.error||!plan.data?.enabled||!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);}
-      }
-    }
-    const { error } = await sb
-      .from("assessments")
-      .update({
-        is_published: !!b.value,
-      })
-      .eq("id", a.id);
-
-    if (error) {
-      return fail("Could not update the test.");
-    }
-
-    return NextResponse.json({ ok: true });
-  }
-
-  // Results follow the teacher's personal student arrangement.
-  if (b.action === "results") {
-    const a = await own(b.assessmentId);
-
-    if (!a) {
-      return fail("Test not found", 404);
-    }
-
-    const { data: atts, error } = await sb
-      .from("attempts")
-      .select(
-        "id, student_id, submitted_at, score, deadline"
-      )
-      .eq("assessment_id", a.id);
-
-    if (error) {
-      return fail("Could not load the results.");
-    }
-
-    const ids = [
-      ...new Set(
-        (atts ?? []).map((x) => x.student_id)
-      ),
-    ];
-
-    const [
-      studentsResult,
-      personalPositions,
-      questionsResult,
-      pulledResult,
-    ] = await Promise.all([
-      ids.length
-        ? sb
-            .from("students")
-            .select(
-              "id, name, login_id, display_order"
-            )
-            .in("id", ids)
-        : Promise.resolve({
-            data: [] as Student[],
-            error: null,
-          }),
-
-      sb
-        .from("teacher_student_order")
-        .select("student_id, position")
-        .eq("teacher_id", teacher.id)
-        .eq("class_id", a.class_id),
-
-      sb
-        .from("questions")
-        .select("id", {
-          count: "exact",
-          head: true,
-        })
-        .eq("assessment_id", a.id),
-
-      sb
-        .from("exam_questions")
-        .select("question_id", {
-          count: "exact",
-          head: true,
-        })
-        .eq("exam_id", a.id),
-    ]);
-
-    if (
-      studentsResult.error ||
-      personalPositions.error
-    ) {
-      console.error("Teacher CBT results failed", {
-        students: studentsResult.error,
-        personalPositions: personalPositions.error,
-      });
-
-      return fail("Could not load the results.");
-    }
-
-    const personalOrder = new Map<string, number>();
-
-    for (const row of personalPositions.data ?? []) {
-      personalOrder.set(
-        row.student_id,
-        row.position
-      );
-    }
-
-    const studentMap = new Map<string, Student>();
-
-    for (const student of studentsResult.data ?? []) {
-      studentMap.set(student.id, student);
-    }
-
-    // Sort existing attempts only.
-    // Students who have not started remain excluded.
-    const orderedAttempts = [...(atts ?? [])].sort(
-      (x, y) => {
-        const personal = comparePersonal(
-          x.student_id,
-          y.student_id,
-          personalOrder
-        );
-
-        if (personal !== 0) return personal;
-
-        const sx = studentMap.get(x.student_id);
-        const sy = studentMap.get(y.student_id);
-
-        const px = sx?.display_order ?? LAST;
-        const py = sy?.display_order ?? LAST;
-
-        return (
-          px - py ||
-          (sx?.name ?? "").localeCompare(
-            sy?.name ?? ""
-          ) ||
-          x.student_id.localeCompare(y.student_id) ||
-          x.id.localeCompare(y.id)
-        );
-      }
-    );
-
-    return NextResponse.json({
-      questionCount:
-        (questionsResult.count ?? 0) +
-        (pulledResult.count ?? 0),
-
-      rows: orderedAttempts.map((x) => ({
-        ...x,
-        name:
-          studentMap.get(x.student_id)?.name ?? "",
-        loginId:
-          studentMap.get(x.student_id)?.login_id ?? "",
-      })),
-    });
-  }
-
-  // Finalize attempts whose time has expired.
-  if (b.action === "finalize") {
-    const a = await own(b.assessmentId);
-
-    if (!a) {
-      return fail("Test not found", 404);
-    }
-
-    const { data: atts } = await sb
-      .from("attempts")
-      .select("id, deadline, student_id")
-      .eq("assessment_id", a.id)
-      .is("submitted_at", null);
-
-    let n = 0;
-
-    for (const x of atts ?? []) {
-      if (
-        x.deadline &&
-        new Date(x.deadline).getTime() < Date.now()
-      ) {
-        const { error } = await submitAssessment(sb, x.id, x.student_id);
-
-        if (!error) n++;
-      }
-    }
-
-    return NextResponse.json({
-      ok: true,
-      finalized: n,
-    });
+    return NextResponse.json({ ok: true, added: sourceRows.data.length, copied, skipped });
   }
 
   // List existing and pulled questions.
