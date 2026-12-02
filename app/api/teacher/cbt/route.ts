@@ -796,6 +796,58 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  // Load written responses awaiting teacher marking.
+  if (b.action === "essayAnswers") {
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Assessment not found", 404);
+    const attemptId = String(b.attemptId ?? "");
+    const attempt = await sb.from("attempts").select("id,student_id,submitted_at,score").eq("id", attemptId).eq("assessment_id", a.id).maybeSingle();
+    if (attempt.error || !attempt.data || !attempt.data.submitted_at) return fail("Submitted attempt not found.", 404);
+    if (attempt.data.score !== null) return fail("This attempt has already been marked.", 409);
+
+    const answers = await sb.from("answers").select("question_id,chosen,awarded_marks").eq("attempt_id", attemptId);
+    if (answers.error) return fail("Could not load the student's written answers.", 500);
+    const answerMap = new Map((answers.data ?? []).map(row => [row.question_id, row]));
+    const ids = (answers.data ?? []).filter(row => String(row.chosen ?? "").trim()).map(row => row.question_id);
+    if (!ids.length) return NextResponse.json({ attemptId, studentName: "", questions: [] });
+
+    const questions = await sb.from("questions").select("id,position,question,marks,passage_text,question_type").in("id", ids).eq("question_type", "essay").order("position");
+    if (questions.error) return fail("Could not load written questions.", 500);
+    const student = await sb.from("students").select("name").eq("id", attempt.data.student_id).maybeSingle();
+    return NextResponse.json({
+      attemptId,
+      studentName: student.data?.name ?? "",
+      questions: (questions.data ?? []).map(q => ({
+        id: q.id,
+        question: q.question,
+        marks: q.marks,
+        passage_text: q.passage_text,
+        answer: answerMap.get(q.id)?.chosen ?? "",
+      })),
+    });
+  }
+
+  // Award manual marks and synchronize the final assessment score.
+  if (b.action === "markEssayAnswers") {
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Assessment not found", 404);
+    const attemptId = String(b.attemptId ?? "");
+    if (!attemptId || !b.marks || typeof b.marks !== "object" || Array.isArray(b.marks)) return fail("Enter marks for the written responses.", 400);
+    const attempt = await sb.from("attempts").select("id,submitted_at,score").eq("id", attemptId).eq("assessment_id", a.id).maybeSingle();
+    if (attempt.error || !attempt.data || !attempt.data.submitted_at) return fail("Submitted attempt not found.", 404);
+    if (attempt.data.score !== null) return fail("This attempt has already been marked.", 409);
+    const { data, error } = await sb.rpc("dkps_mark_cbt_attempt", {
+      p_attempt: attemptId,
+      p_teacher_id: teacher.id,
+      p_marks: b.marks,
+    });
+    if (error) {
+      console.error("Teacher CBT essay marking failed", { assessmentId: a.id, attemptId, error: error.message });
+      return fail(error.message || "Could not save the written marks.", 409);
+    }
+    return NextResponse.json({ ok: true, score: data });
+  }
+
   // Delete an existing question safely.
   if (b.action === "deleteQuestion") {
     const oq = await ownQuestion(b.questionId);
