@@ -196,3 +196,41 @@
 @media(max-width:550px) { .cbt6-page .adm .adm-row > button.dkps-assessment-lock-button { min-height:44px !important; padding:8px 10px !important; flex:0 1 auto !important; } }
 @media(min-width:701px) { .cbt6-page .dkps-bulk { padding:15px; } .cbt6-page .dkps-bulk-actions { display:flex; flex-wrap:wrap; } }
 
+
+
+/* CBT management actions: compact, consistent controls in teacher and admin workspaces. */
+.cbt6-page .cbt6-form-workspace .adm-row > button,
+.cbt6-page .cbt6-danger-zone > button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 1 auto;
+  width:auto;
+  min-width:0;
+  min-height:38px !important;
+  height:auto;
+  margin:0 !important;
+  padding:8px 13px !important;
+  border-radius:8px;
+  font-size:.8rem;
+  line-height:1.25;
+  font-weight:700;
+}
+.cbt6-page .cbt6-form-workspace .adm-row {
+  align-items:center;
+  gap:8px;
+}
+.cbt6-page .cbt6-form-workspace .adm-row.dk-qm-actions > button {
+  flex:0 1 auto;
+}
+.cbt6-page .cbt6-danger-zone { display:grid; justify-items:start; gap:7px; }
+.cbt6-page .cbt6-danger-zone > button { background:#5c0f17; color:#fff; }
+@media(max-width:550px) {
+  .cbt6-page .cbt6-form-workspace .adm-row > button,
+  .cbt6-page .cbt6-danger-zone > button {
+    flex:0 1 auto;
+    width:auto;
+    min-height:38px !important;
+    padding:8px 11px !important;
+  }
+}
