@@ -625,7 +625,21 @@ export async function POST(request: Request) {
       const { data: last, error: lastError } = await sb.from("questions").select("position").eq("assessment_id", id).order("position", { ascending: false }).limit(1);
       if (lastError) return fail("Could not prepare the question order.", 500);
       let position = Number(last?.[0]?.position ?? 0);
-      const rows = sourceRows.data.map(q => ({ ...q, assessment_id: id, position: ++position }));
+      const rows = sourceRows.data.map(q => ({
+        assessment_id: id,
+        position: ++position,
+        question: q.question,
+        option_a: q.option_a,
+        option_b: q.option_b,
+        option_c: q.option_c,
+        option_d: q.option_d,
+        correct: q.correct,
+        question_type: q.question_type,
+        accepted_answers: q.accepted_answers,
+        marks: q.marks,
+        passage_text: q.passage_text,
+        image_path: q.image_path,
+      }));
       const inserted = await sb.from("questions").insert(rows);
       if (inserted.error) return fail("Could not copy the selected questions and their supporting content.", 409);
       copied += rows.length;
