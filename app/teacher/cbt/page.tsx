@@ -604,6 +604,8 @@ function TeacherCbt() {
                     </div>
                   )}
 
+                  {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
+
                   <QuestionWorkspace
                     key={editingQuestion ? "edit-" + editingQuestion.id : "new-" + sel}
                     disabled={busy || !!cur?.is_published}
