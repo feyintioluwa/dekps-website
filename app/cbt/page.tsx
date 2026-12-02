@@ -573,7 +573,7 @@ function CbtPageInner() {
                     {(q.question_type ?? "obj") === "obj" ? (
                       <div className="cbt-options" role="group" aria-label={`Answers for question ${idx + 1}`}>
                         {LETTERS.map((letter) => {
-                          const option = q[`option_${letter.toLowerCase()}` as keyof Question];
+                          const option = q[`option_${letter.toLowerCase()}` as keyof Question] as string | undefined;
                           if (!option) return null;
                           const selected = active.answers[q.id] === letter;
                           return <button type="button" key={letter} className={`cbt-answer-option ${selected ? "selected" : ""}`} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
@@ -763,7 +763,7 @@ function CbtPageInner() {
                   {(q.question_type ?? "obj") === "obj" ? (
                     <div className="cbt-options" role="group" aria-label={"Answers for question " + (idx + 1)}>
                       {LETTERS.map(letter => {
-                        const option = q[("option_" + letter.toLowerCase()) as keyof Question];
+                        const option = q[("option_" + letter.toLowerCase()) as keyof Question] as string | undefined;
                         if (!option) return null;
                         const selected = active.answers[q.id] === letter;
                         return <button type="button" key={letter} className={"cbt-answer-option" + (selected ? " selected" : "")} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
