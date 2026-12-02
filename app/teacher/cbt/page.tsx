@@ -489,7 +489,7 @@ function TeacherCbt() {
       </header>
       <main className="tch-main cbt6-shell">
         {view === "landing" || signedOut ? <a href="/teacher" className="tch-link tch-back cbt6-back">← Back to dashboard</a> : null}
-      {msg && <p className="adm-msg" role="status">{msg}</p>}
+      {msg && <div className="cbt6-feedback" role="status">{msg}</div>}
       {loadError && classes.length > 0 && !signedOut && <div className="cbt6-notice" role="alert">{loadError} <button type="button" className="tch-link tch-back cbt6-back" onClick={() => void load()}>Retry loading</button></div>}
       {signedOut ? <section className="adm tch-card"><h1>Session ended</h1><p><a href="/teacher">Sign in again</a>.</p></section> : !loaded ? <section className="adm tch-card" aria-busy="true"><p>Loading your assessments…</p></section> : loadError && !classes.length ? <section className="adm tch-card"><p role="alert">{loadError}</p><button type="button" onClick={() => void load()}>Try again</button></section> : !classes.length ? <section className="adm tch-card"><h1>Tests &amp; Exams</h1><p>You have no assigned classes or subjects yet. Please see the school admin.</p><a href="/teacher">Back to dashboard</a></section> : view === "landing" ? (
         <AssessmentLanding classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk}/>
@@ -531,6 +531,7 @@ function TeacherCbt() {
                 {classSubjects.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></label>
               <AssessmentFormatFields value={f} onChange={patch => setF(prev => ({ ...prev, ...patch }))} configuration={configuration} />
+              <div className="cbt6-format-note">Subjects with historical marks cannot be silently switched to a different scoring format. If a format is blocked, existing results remain unchanged and the administrator must review the migration first.</div>
               <div className="cbt6-create-actions">
                 <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration)} onClick={create}>
                   {creating ? "Creating…" : classIds.length > 1 ? `Create for ${classIds.length} classes` : "Create assessment"}
