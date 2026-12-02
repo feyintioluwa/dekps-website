@@ -234,3 +234,25 @@
     padding:8px 11px !important;
   }
 }
+
+
+/* Compact creation feedback and mixed-question management. */
+.cbt6-page .cbt6-feedback{margin:10px 0 14px;padding:10px 13px;border:1px solid #e7c5c8;border-left:4px solid #a51d2b;border-radius:9px;background:#fff4f4;color:#8f1b27;font-size:.86rem;line-height:1.5;overflow-wrap:anywhere}
+.cbt6-page .cbt6-format-note{margin:10px 0;padding:10px 12px;border:1px solid #ead8b1;border-radius:9px;background:#fff9eb;color:#75571e;font-size:.78rem;line-height:1.5}
+.cbt6-page .dk-qw-siblings{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #dce4ed;border-radius:10px;background:#f8fafc}
+.cbt6-page .dk-qw-siblings>strong{color:#071f3d;font-size:.82rem}
+.cbt6-page .dk-qw-siblings>div{display:flex;flex-wrap:wrap;gap:8px 16px}
+.cbt6-page .dk-qw-siblings label{display:flex;align-items:center;gap:7px;margin:0!important;color:#33465f;font-size:.8rem}
+.cbt6-page .dk-qw-siblings input{width:17px!important;height:17px!important;min-height:0!important;margin:0!important;accent-color:#071f3d}
+.cbt6-page .dk-qw-preview-answer,.cbt6-page .dk-qw-meta{margin:8px 0!important;padding:8px 10px;border-radius:8px;background:#f4f7fa;color:#526174;font-size:.78rem;line-height:1.5}
+.cbt6-page .dk-cbt-marking{display:grid;gap:12px;margin-top:14px;padding:14px;border:1px solid #dce4ed;border-radius:12px;background:#fff}
+.cbt6-page .dk-cbt-marking-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.cbt6-page .dk-cbt-marking-head h3{margin:0!important}
+.cbt6-page .dk-cbt-marking-head p{margin:4px 0 0!important;color:#64748b;font-size:.8rem}
+.cbt6-page .dk-cbt-marking-item{display:grid;gap:8px;padding:12px;border:1px solid #e2e8f0;border-radius:9px;background:#fbfcfe}
+.cbt6-page .dk-cbt-marking-item p{margin:5px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.cbt6-page .dk-cbt-marking-passage,.cbt6-page .dk-cbt-marking-answer{padding:9px;border-radius:8px;background:#f1f5f9;font-size:.82rem}
+.cbt6-page .dk-cbt-marking-item>label{display:grid;gap:5px;color:#33465f;font-size:.8rem;font-weight:700}
+.cbt6-page .dk-cbt-marking-item input{width:120px;max-width:100%;min-height:42px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
+.cbt6-page .dk-cbt-marking button{width:auto;min-height:40px;padding:8px 12px;margin:0!important;border-radius:8px;font-size:.8rem}
+@media(max-width:560px){.cbt6-page .dk-cbt-marking-head{flex-wrap:wrap}.cbt6-page .dk-cbt-marking-item input{width:100%}}

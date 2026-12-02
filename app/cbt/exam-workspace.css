@@ -81,3 +81,13 @@
   .cbt-ws-layout {flex: auto; grid-template-rows: minmax(140px,auto) auto;}
   .cbt-ws-scroll {max-height: 200px; min-height: 100px;}
 }
+
+
+/* Typed response controls for fill-gap, short-answer and essay questions. */
+.cbt-typed-answer{display:grid;gap:8px;width:100%;max-width:100%;margin:16px 0}
+.cbt-typed-answer>label{display:grid;gap:8px;color:#33465f;font-size:.9rem;font-weight:700}
+.cbt-typed-answer input,.cbt-typed-answer textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:48px;padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172338;font:inherit;font-size:16px;line-height:1.55}
+.cbt-typed-answer textarea{min-height:104px;resize:vertical}
+.cbt-typed-answer small{color:#64748b;font-size:.78rem;line-height:1.5}
+.cbt-typed-answer input:focus,.cbt-typed-answer textarea:focus{outline:3px solid rgba(212,173,88,.22);border-color:#b38b37}
+@media(max-width:640px){.cbt-typed-answer{margin:12px 0}.cbt-typed-answer textarea{min-height:100px}.cbt-typed-answer input,.cbt-typed-answer textarea{font-size:16px}}

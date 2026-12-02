@@ -40,6 +40,8 @@ type Question = {
   option_b: string;
   option_c: string;
   option_d: string;
+  question_type?: "obj" | "fill_blank" | "short_answer" | "essay";
+  marks?: number;
 };
 type Active = {
   title: string;
@@ -52,10 +54,11 @@ type Active = {
   instructions: string | null;
 };
 type Result = {
-  score: number;
+  score: number | null;
   max: number;
   correct: number;
   total: number;
+  needsMarking?: boolean;
 };
 const STORE = "dkpsStudent";
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -94,12 +97,23 @@ function shuffled<T>(arr: T[], seed: string): T[] {
   }
   return a;
 }
-function statusLabel(state: string) {
+function shuffledWithPassages<T extends { passage_text?: string | null }>(questions: T[], seed: string): T[] {
+  const groups = new Map<string, T[]>();
+  questions.forEach((question, index) => {
+    const passage = String(question.passage_text ?? "").trim();
+    const key = passage ? "passage:" + passage : "question:" + index;
+    const group = groups.get(key) ?? [];
+    group.push(question);
+    groups.set(key, group);
+  });
+  return shuffled([...groups.values()], seed).flat();
+}
+function statusLabel(state: string, score: number | null) {
   switch (state) {
     case "open": return "Available";
     case "assessment_locked": return "Locked";
     case "in_progress": return "In Progress";
-    case "submitted": return "Submitted";
+    case "submitted": return score === null ? "Awaiting marking" : "Submitted";
     case "upcoming": return "Upcoming";
     case "expired": return "Expired";
     default: return "Closed";
@@ -295,7 +309,7 @@ function CbtPageInner() {
         attemptId: d.attemptId,
         deadline: new Date(d.deadline).getTime(),
         offset: d.serverNow - nowMs(),
-        questions: shuffled<Question>(d.questions, d.attemptId),
+        questions: shuffledWithPassages<Question>(d.questions, d.attemptId),
         answers: d.answers ?? {}, instructions: d.instructions,
       });
       setIdx(0);
@@ -307,7 +321,10 @@ function CbtPageInner() {
     const version = sessionVersion.current;
     submitting.current = true; setBusy(true); setMsg("");
     try {
-      await Promise.allSettled([...saving.current]);
+      const typedAnswers = active.questions
+        .filter(q => (q.question_type ?? "obj") !== "obj")
+        .map(q => call(creds, { action: "save", attemptId: active.attemptId, questionId: q.id, chosen: String(active.answers[q.id] ?? "").slice(0, 10000) }));
+      await Promise.allSettled([...saving.current, ...typedAnswers]);
       if (!current(version, creds.loginId)) return;
       const d = await call(creds, { action: "submit", attemptId: active.attemptId });
       if (!current(version, creds.loginId)) return;
@@ -389,6 +406,26 @@ function CbtPageInner() {
     },
     [creds, call, current]
   );
+  const saveTypedAnswer = useCallback((q: Question, value: string) => {
+    const attempt = activeRef.current;
+    const version = sessionVersion.current;
+    if (!creds || !attempt || submitting.current || confirming.current) return Promise.resolve();
+    const pending = call(creds, {
+      action: "save",
+      attemptId: attempt.attemptId,
+      questionId: q.id,
+      chosen: value.slice(0, 10000),
+    }).then(d => {
+      if (!current(version, creds.loginId)) return;
+      if (d.status !== "ok") setMsg("Your typed answer could not be saved. Check your connection.");
+      else setMsg("");
+    }).catch(() => {
+      if (current(version, creds.loginId)) setMsg("Answer not saved yet. Check your connection.");
+    });
+    saving.current.push(pending);
+    void pending.finally(() => { saving.current = saving.current.filter(p => p !== pending); });
+    return pending;
+  }, [creds, call, current]);
   const confirmSubmit = useCallback(async () => {
     if (
       !active ||
@@ -399,7 +436,7 @@ function CbtPageInner() {
     confirming.current = true;
     try {
       const answered = active.questions.filter(
-        (q) => active.answers[q.id]
+        (q) => String(active.answers[q.id] ?? "").trim()
       ).length;
       const unanswered =
         active.questions.length - answered;
@@ -485,7 +522,7 @@ function CbtPageInner() {
   if (!checking && creds && active) {
     const q = active.questions[idx];
     const total = active.questions.length;
-    const answered = active.questions.filter(question => !!active.answers[question.id]).length;
+    const answered = active.questions.filter(question => String(active.answers[question.id] ?? "").trim()).length;
     const progress = total > 0 ? (answered / total) * 100 : 0;
     const urgent = left <= 5 * 60 * 1000;
     if (!desktopWorkspace) {
@@ -528,58 +565,37 @@ function CbtPageInner() {
                 {q ? (
                   <section className="cbt-question-card">
                     <div className="cbt-question-top">
-                      <span className="cbt-question-tag">
-                        QUESTION {idx + 1} OF {total}
-                      </span>
-                      <span className="cbt-question-hint">
-                        Select one answer
-                      </span>
+                      <span className="cbt-question-tag">QUESTION {idx + 1} OF {total} · {q.marks ?? 1} MARK(S)</span>
+                      <span className="cbt-question-hint">{(q.question_type ?? "obj") === "obj" ? "Select one answer" : q.question_type === "essay" ? "Write your response" : "Type your answer"}</span>
                     </div>
-                    <QuestionSupportingContent content={q}/>
-                    <h2 className="cbt-question-text">
-                      <QuestionMath text={q.question}/>
-                    </h2>
-                    <div
-                      className="cbt-options"
-                      role="group"
-                      aria-label={`Answers for question ${idx + 1}`}
-                    >
-                      {LETTERS.map((letter) => {
-                        const option = q[
-                          `option_${letter.toLowerCase()}` as keyof Question
-                        ];
-                        if (!option) return null;
-                        const selected =
-                          active.answers[q.id] === letter;
-                        return (
-                          <button
-                            type="button"
-                            key={letter}
-                            className={`cbt-answer-option ${
-                              selected ? "selected" : ""
-                            }`}
-                            aria-pressed={selected}
-                            disabled={busy}
-                            onClick={() => choose(q, letter)}
-                          >
-                            <span className="cbt-answer-letter">
-                              {letter}
-                            </span>
-                            <span className="cbt-answer-text">
-                              <QuestionMath text={option}/>
-                            </span>
-                            {selected && (
-                              <span
-                                className="cbt-answer-check"
-                                aria-hidden="true"
-                              >
-                                ✓
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <QuestionSupportingContent content={q} showPassage={!!q.passage_text && (idx === 0 || active.questions[idx - 1]?.passage_text !== q.passage_text)}/>
+                    <h2 className="cbt-question-text"><QuestionMath text={q.question}/></h2>
+                    {(q.question_type ?? "obj") === "obj" ? (
+                      <div className="cbt-options" role="group" aria-label={`Answers for question ${idx + 1}`}>
+                        {LETTERS.map((letter) => {
+                          const option = q[`option_${letter.toLowerCase()}` as keyof Question] as string | undefined;
+                          if (!option) return null;
+                          const selected = active.answers[q.id] === letter;
+                          return <button type="button" key={letter} className={`cbt-answer-option ${selected ? "selected" : ""}`} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
+                            <span className="cbt-answer-letter">{letter}</span>
+                            <span className="cbt-answer-text"><QuestionMath text={option}/></span>
+                            {selected && <span className="cbt-answer-check" aria-hidden="true">✓</span>}
+                          </button>;
+                        })}
+                      </div>
+                    ) : (
+                      <div className="cbt-typed-answer">
+                        <label>
+                          <span>{q.question_type === "fill_blank" ? "Type the missing word or phrase" : q.question_type === "essay" ? "Your written response" : "Your answer"}</span>
+                          {q.question_type === "fill_blank" ? (
+                            <input type="text" maxLength={10000} value={active.answers[q.id] ?? ""} disabled={busy} onChange={e => setActive(prev => prev ? {...prev,answers:{...prev.answers,[q.id]:e.target.value}} : prev)} onBlur={e => void saveTypedAnswer(q,e.currentTarget.value)} placeholder="Type your answer here…" />
+                          ) : (
+                            <textarea rows={q.question_type === "essay" ? 8 : 3} maxLength={10000} value={active.answers[q.id] ?? ""} disabled={busy} onChange={e => setActive(prev => prev ? {...prev,answers:{...prev.answers,[q.id]:e.target.value}} : prev)} onBlur={e => void saveTypedAnswer(q,e.currentTarget.value)} placeholder={q.question_type === "essay" ? "Write your response here…" : "Type your answer here…"}/>
+                          )}
+                        </label>
+                        <small>{q.question_type === "essay" ? "Your written response will be marked by your teacher." : "Your answer is saved when you leave this field."}</small>
+                      </div>
+                    )}
                     <div className="cbt-question-actions">
                       <button
                         type="button"
@@ -661,7 +677,7 @@ function CbtPageInner() {
                   <p>Jump to any question.</p>
                   <div className="cbt-question-grid">
                     {active.questions.map((question, i) => {
-                      const done = !!active.answers[question.id];
+                      const done = !!String(active.answers[question.id] ?? "").trim();
                       const current = i === idx;
                       return (
                         <button
@@ -733,8 +749,8 @@ function CbtPageInner() {
           <div className="cbt-ws-layout">
             <section className="cbt-ws-question" aria-label="Current question">
               <div className="cbt-question-top">
-                <span className="cbt-question-tag">{q ? "QUESTION " + (idx + 1) + " OF " + total : "ASSESSMENT"}</span>
-                {q && <span className="cbt-question-hint">Select one answer</span>}
+                <span className="cbt-question-tag">{q ? "QUESTION " + (idx + 1) + " OF " + total + " · " + (q.marks ?? 1) + " MARK(S)" : "ASSESSMENT"}</span>
+                {q && <span className="cbt-question-hint">{(q.question_type ?? "obj") === "obj" ? "Select one answer" : q.question_type === "essay" ? "Write your response" : "Type your answer"}</span>}
               </div>
               <div className="cbt-ws-scroll" key={q?.id ?? "empty"} tabIndex={0} role="region" aria-label={q ? "Question " + (idx + 1) + " content" : "Assessment content"}>
                 {active.instructions && <details className="cbt-ws-instructions">
@@ -742,20 +758,34 @@ function CbtPageInner() {
                   <p>{active.instructions}</p>
                 </details>}
                 {q ? <>
-                  <QuestionSupportingContent content={q}/>
+                  <QuestionSupportingContent content={q} showPassage={!!q.passage_text && (idx === 0 || active.questions[idx - 1]?.passage_text !== q.passage_text)}/>
                   <h2 className="cbt-question-text"><QuestionMath text={q.question}/></h2>
-                  <div className="cbt-options" role="group" aria-label={"Answers for question " + (idx + 1)}>
-                    {LETTERS.map(letter => {
-                      const option = q[("option_" + letter.toLowerCase()) as keyof Question];
-                      if (!option) return null;
-                      const selected = active.answers[q.id] === letter;
-                      return <button type="button" key={letter} className={"cbt-answer-option" + (selected ? " selected" : "")} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
-                        <span className="cbt-answer-letter">{letter}</span>
-                        <span className="cbt-answer-text"><QuestionMath text={option}/></span>
-                        {selected && <span className="cbt-answer-check" aria-hidden="true">✓</span>}
-                      </button>;
-                    })}
-                  </div>
+                  {(q.question_type ?? "obj") === "obj" ? (
+                    <div className="cbt-options" role="group" aria-label={"Answers for question " + (idx + 1)}>
+                      {LETTERS.map(letter => {
+                        const option = q[("option_" + letter.toLowerCase()) as keyof Question] as string | undefined;
+                        if (!option) return null;
+                        const selected = active.answers[q.id] === letter;
+                        return <button type="button" key={letter} className={"cbt-answer-option" + (selected ? " selected" : "")} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
+                          <span className="cbt-answer-letter">{letter}</span>
+                          <span className="cbt-answer-text"><QuestionMath text={option}/></span>
+                          {selected && <span className="cbt-answer-check" aria-hidden="true">✓</span>}
+                        </button>;
+                      })}
+                    </div>
+                  ) : (
+                    <div className="cbt-typed-answer">
+                      <label>
+                        <span>{q.question_type === "fill_blank" ? "Type the missing word or phrase" : q.question_type === "essay" ? "Your written response" : "Your answer"}</span>
+                        {q.question_type === "fill_blank" ? (
+                          <input type="text" maxLength={10000} value={active.answers[q.id] ?? ""} disabled={busy} onChange={e => setActive(prev => prev ? {...prev,answers:{...prev.answers,[q.id]:e.target.value}} : prev)} onBlur={e => void saveTypedAnswer(q,e.currentTarget.value)} placeholder="Type your answer here…"/>
+                        ) : (
+                          <textarea rows={q.question_type === "essay" ? 8 : 3} maxLength={10000} value={active.answers[q.id] ?? ""} disabled={busy} onChange={e => setActive(prev => prev ? {...prev,answers:{...prev.answers,[q.id]:e.target.value}} : prev)} onBlur={e => void saveTypedAnswer(q,e.currentTarget.value)} placeholder={q.question_type === "essay" ? "Write your response here…" : "Type your answer here…"}/>
+                        )}
+                      </label>
+                      <small>{q.question_type === "essay" ? "Your written response will be marked by your teacher." : "Your answer is saved when you leave this field."}</small>
+                    </div>
+                  )}
                 </> : <><h2>No questions available</h2><p>No questions have been added yet. Contact your teacher.</p></>}
               </div>
             </section>
@@ -763,7 +793,7 @@ function CbtPageInner() {
               <div className="cbt-ws-nav-head"><h2>Question navigator</h2><span>{q ? idx + 1 : 0} / {total}</span></div>
               <div className="cbt-question-grid cbt-ws-grid" ref={workspaceNavigator} role="group" aria-label="Jump to a question">
                 {active.questions.map((question, i) => {
-                  const done = !!active.answers[question.id];
+                  const done = !!String(active.answers[question.id] ?? "").trim();
                   const isCurrent = i === idx;
                   return <button type="button" key={question.id} className={"cbt-question-number" + (done ? " answered" : "") + (isCurrent ? " current" : "")} aria-label={"Question " + (i + 1) + (done ? ", answered" : ", unanswered") + (isCurrent ? ", current" : "")} aria-current={isCurrent ? "step" : undefined} disabled={busy} onClick={() => setIdx(i)}>{i + 1}</button>;
                 })}
@@ -887,8 +917,9 @@ function CbtPageInner() {
           <div className="cbt-alert cbt-alert-success" role="status">
             <strong>Examination Submitted</strong>
             <p>
-              Your answers have been received.
-              Your teacher will give you your result.
+              {result.needsMarking
+                ? "Your written responses have been received. Your teacher must mark them before your final score is available."
+                : "Your answers have been received. Your teacher will give you your result."}
             </p>
           </div>
         )}
@@ -921,7 +952,7 @@ function CbtPageInner() {
                 <span
                   className={`cbt-status cbt-status-${it.state}`}
                 >
-                  {statusLabel(it.state)}
+                  {statusLabel(it.state, it.score)}
                 </span>
                 <span className="cbt-kind">
                   {assessmentKind(it)}

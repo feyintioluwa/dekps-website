@@ -17,6 +17,11 @@ type Question = {
   option_c: string | null;
   option_d: string | null;
   correct: string;
+  question_type?: string;
+  marks?: number;
+  passage_text?: string | null;
+  image_path?: string | null;
+  accepted_answers?: string[];
 };
 type SourceProps = {
   sources: Source[];
@@ -41,9 +46,10 @@ function EmptyState({ title, description }: { title: string; description: string
   );
 }
 
-export default function QuestionBank({ sources, label, load, onAdd, disabled }: SourceProps & {
+export default function QuestionBank({ sources, label, load, onAdd, onCopy, disabled }: SourceProps & {
   load: (id: string) => Promise<Question[]>;
   onAdd: (text: string) => void;
+  onCopy?: (sourceId: string, questionIds: string[]) => Promise<void>;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -57,7 +63,7 @@ export default function QuestionBank({ sources, label, load, onAdd, disabled }: 
   const seq = useRef(0);
   const available = uniqueSources(sources);
   const validSource = available.some(a => a.id === source) ? source : "";
-  const visible = validSource ? questions.filter(q => q.question.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  const visible = validSource ? questions.filter(q => (onCopy || ((q.question_type ?? "obj") === "obj" && /^[ABCD]$/.test(q.correct))) && q.question.toLowerCase().includes(query.trim().toLowerCase())) : [];
   const selection = validSource ? questions.filter(q => selected.has(q.id)) : [];
 
   async function choose(next: string) {
@@ -75,18 +81,30 @@ export default function QuestionBank({ sources, label, load, onAdd, disabled }: 
     }
   }
 
-  function copy() {
+  async function copy() {
     if (disabled || loading || !selection.length) return;
-    const clean = (s: string | null) => String(s ?? "").trim().replace(/\s*\n\s*/g, " ");
-    const blocks = selection.map(q => [
-      clean(q.question), "A) " + clean(q.option_a), "B) " + clean(q.option_b),
-      ...(q.option_c ? ["C) " + clean(q.option_c)] : []),
-      ...(q.option_d ? ["D) " + clean(q.option_d)] : []),
-      "Answer: " + q.correct,
-    ].join("\n"));
-    onAdd(blocks.join("\n\n"));
-    setSelected(new Set());
-    setMessage(`${selection.length} question${selection.length === 1 ? "" : "s"} copied to draft. Review validation before saving.`);
+    setError("");
+    try {
+      if (onCopy) {
+        await onCopy(validSource, selection.map(q => q.id));
+        setSelected(new Set());
+        setMessage(`${selection.length} question${selection.length === 1 ? "" : "s"} copied with their question type, marks, passages and saved image references.`);
+        return;
+      }
+      const clean = (value: string | null) => String(value ?? "").trim().replace(/\s*\n\s*/g, " ");
+      const blocks = selection.filter(q => (q.question_type ?? "obj") === "obj" && /^[ABCD]$/.test(q.correct)).map(q => [
+        clean(q.question), "A) " + clean(q.option_a), "B) " + clean(q.option_b),
+        ...(q.option_c ? ["C) " + clean(q.option_c)] : []),
+        ...(q.option_d ? ["D) " + clean(q.option_d)] : []),
+        "Answer: " + q.correct,
+      ].join("\n"));
+      if (!blocks.length) throw new Error("This question bank can only copy OBJ questions through the text importer.");
+      onAdd(blocks.join("\n\n"));
+      setSelected(new Set());
+      setMessage(`${blocks.length} OBJ question${blocks.length === 1 ? "" : "s"} copied to draft. Review validation before saving.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not copy the selected questions.");
+    }
   }
 
   return (
@@ -100,7 +118,7 @@ export default function QuestionBank({ sources, label, load, onAdd, disabled }: 
       </div>
       {!available.length ? <EmptyState title="No previous assessments" description="Questions from other assessments in this subject will appear here once available." /> : open && (
         <div className="dk-bank-body" id={`${id}-body`}>
-          <p className="dk-bank-note">Copies include question text, options and answers only. Add images and passages separately after saving.</p>
+          <p className="dk-bank-note">{onCopy ? "Copies preserve question type, marks, accepted answers, shared passages and saved image references." : "This question bank can copy standard OBJ questions. Use the teacher question workspace for typed answers, images and comprehension passages."}</p>
           <label className="dk-bank-field">
             Source assessment
             <select value={validSource} disabled={disabled} onChange={e => void choose(e.target.value)}>
@@ -126,11 +144,11 @@ export default function QuestionBank({ sources, label, load, onAdd, disabled }: 
               {visible.length ? <div className="dk-bank-list" aria-label="Questions to copy">
                 {visible.map(q => <label className="dk-bank-check" key={q.id}>
                   <input type="checkbox" checked={selected.has(q.id)} disabled={disabled} onChange={e => { const checked = e.target.checked; setSelected(p => { const next = new Set(p); if (checked) next.add(q.id); else next.delete(q.id); return next; }); }} />
-                  <span>{q.question}</span>
+                  <span className="dk-bank-check-copy"><span>{q.question}</span><small>{(q.question_type ?? "obj") === "obj" ? "Multiple choice" : q.question_type === "fill_blank" ? "Fill in the gap" : q.question_type === "short_answer" ? "Short answer" : "Essay"} · {q.marks ?? 1} mark(s){q.passage_text ? " · Passage" : ""}{q.image_path ? " · Image" : ""}</small></span>
                 </label>)}
               </div> : <p className="dk-bank-note" role="status">No questions match your search.</p>}
               <div className="dk-bank-footer">
-                <button type="button" className="dk-bank-primary" disabled={disabled || !selection.length} onClick={copy}>{selection.length ? `Copy ${selection.length} question${selection.length === 1 ? "" : "s"} to draft` : "Copy questions to draft"}</button>
+                <button type="button" className="dk-bank-primary" disabled={disabled || !selection.length} onClick={() => void copy()}>{selection.length ? (onCopy ? `Copy ${selection.length} question${selection.length === 1 ? "" : "s"} with content` : `Copy ${selection.length} OBJ question${selection.length === 1 ? "" : "s"} to draft`) : "Copy questions to draft"}</button>
                 {message && <p role="status" className="dk-bank-note">{message}</p>}
               </div>
             </>

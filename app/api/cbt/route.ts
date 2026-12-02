@@ -31,7 +31,7 @@ async function loadQuestions(sb: SupabaseClient, assessmentId: string, deadline:
   if (ids.size === 0) return [];
   const { data, error } = await sb
     .from("questions")
-    .select("id, position, question, option_a, option_b, option_c, option_d")
+    .select("id, position, question, option_a, option_b, option_c, option_d, question_type, marks")
     .in("id", [...ids])
     .order("position");
   if(error)throw new Error("Could not load questions");
@@ -295,8 +295,8 @@ export async function POST(request: Request) {
   if (body.action === "save") {
     if (att.submitted_at) return bad("already_submitted", 409);
     if (att.deadline && new Date(att.deadline).getTime() + 15000 < now) return bad("expired", 409);
-    const chosen = String(body.chosen ?? "").toUpperCase();
-    if (!["A", "B", "C", "D"].includes(chosen)) return bad("invalid");
+    const rawChosen = String(body.chosen ?? "");
+    if (rawChosen.length > 10000) return bad("invalid");
     // Only accept answers to questions assigned to this attempt's assessment.
     const questionId = String(body.questionId ?? "").trim();
     if (!questionId) return bad("invalid");
@@ -317,6 +317,12 @@ export async function POST(request: Request) {
       if (linkedError) return bad("error", 500);
       if (!linked) return bad("not_allowed", 403);
     }
+    const questionMeta = await sb.from("questions").select("question_type").eq("id", questionId).maybeSingle();
+    if (questionMeta.error || !questionMeta.data) return bad("error", 500);
+    const questionType = questionMeta.data.question_type ?? "obj";
+    const chosen = questionType === "obj" ? rawChosen.toUpperCase() : rawChosen;
+    if (questionType === "obj" && !["A", "B", "C", "D"].includes(chosen)) return bad("invalid");
+    if (!["obj", "fill_blank", "short_answer", "essay"].includes(questionType)) return bad("invalid");
     const { error } = await sb
       .from("answers")
       .upsert({ attempt_id: attemptId, question_id: questionId, chosen }, { onConflict: "attempt_id,question_id" });
@@ -334,7 +340,7 @@ export async function POST(request: Request) {
       return bad("error", 500);
     }
     const r = data[0];
-    return NextResponse.json({ status: "ok", score: r.o_score, max: r.o_max, correct: r.o_correct, total: r.o_total });
+    return NextResponse.json({ status: "ok", score: r.o_score, max: r.o_max, correct: r.o_correct, total: r.o_total, needsMarking: r.o_score === null });
   }
 
   return bad("invalid");

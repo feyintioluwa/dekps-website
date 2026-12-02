@@ -53,9 +53,9 @@ export default function QuestionContentEditor({assessmentId,questions,endpoint,a
     }catch(e){setMsg((e as Error).message);}finally{setLoading(false);}
   }
   return <section className="dk-cbt-card dk-qm-support">
-    <button type="button" onClick={()=>void toggle()} disabled={disabled||loading||!questions.length} aria-expanded={open}>{open?"Close images and passages":"Images & comprehension passages"}</button>
+    <button type="button" onClick={()=>void toggle()} disabled={disabled||loading||!questions.length} aria-expanded={open}>{open?"Close images and passages":"Manage saved images and passages"}</button>
     {open&&<>
-      <p>Save questions first, then select one for a diagram or several for a shared passage. Changes apply to this assessment only.</p>
+      <p>Use this to replace saved diagrams or update one passage across several existing questions. New questions can include images and a shared passage directly in the question workspace.</p>
       {msg&&<p role="status" style={{overflowWrap:"anywhere"}}>{msg}</p>}
       {loading&&<p role="status">Working…</p>}
       {ready&&<>
