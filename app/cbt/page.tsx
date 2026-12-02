@@ -521,7 +521,7 @@ function CbtPageInner() {
   if (!checking && creds && active) {
     const q = active.questions[idx];
     const total = active.questions.length;
-    const answered = active.questions.filter(question => !!active.answers[question.id]).length;
+    const answered = active.questions.filter(question => String(active.answers[question.id] ?? "").trim()).length;
     const progress = total > 0 ? (answered / total) * 100 : 0;
     const urgent = left <= 5 * 60 * 1000;
     if (!desktopWorkspace) {
@@ -676,7 +676,7 @@ function CbtPageInner() {
                   <p>Jump to any question.</p>
                   <div className="cbt-question-grid">
                     {active.questions.map((question, i) => {
-                      const done = !!active.answers[question.id];
+                      const done = !!String(active.answers[question.id] ?? "").trim();
                       const current = i === idx;
                       return (
                         <button
@@ -916,8 +916,9 @@ function CbtPageInner() {
           <div className="cbt-alert cbt-alert-success" role="status">
             <strong>Examination Submitted</strong>
             <p>
-              Your answers have been received.
-              Your teacher will give you your result.
+              {result.needsMarking
+                ? "Your written responses have been received. Your teacher must mark them before your final score is available."
+                : "Your answers have been received. Your teacher will give you your result."}
             </p>
           </div>
         )}
