@@ -295,7 +295,7 @@ export default function AdminCbt() {
     await load(); setMsg("Details saved.");
   });
   const deleteTest = () => guard(async () => {
-    if (!(await ask({ title: "Delete this test/exam?", message: "This deletes the test/exam and all its questions. This cannot be undone.", confirmText: "Delete", danger: true }))) return;
+    if (!(await ask({ title: "Delete this draft assessment?", message: "This removes the draft and its own questions. It cannot be deleted if a student has started it, another exam uses its questions, or it is linked to component scoring. Published assessments must be unpublished first.", confirmText: "Delete draft", danger: true }))) return;
     await post({ action: "deleteAssessment", assessmentId: sel });
     selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg("Deleted.");
   });
