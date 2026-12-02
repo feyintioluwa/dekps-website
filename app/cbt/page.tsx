@@ -40,6 +40,8 @@ type Question = {
   option_b: string;
   option_c: string;
   option_d: string;
+  question_type?: "obj" | "fill_blank" | "short_answer" | "essay";
+  marks?: number;
 };
 type Active = {
   title: string;
@@ -52,10 +54,11 @@ type Active = {
   instructions: string | null;
 };
 type Result = {
-  score: number;
+  score: number | null;
   max: number;
   correct: number;
   total: number;
+  needsMarking?: boolean;
 };
 const STORE = "dkpsStudent";
 const LETTERS = ["A", "B", "C", "D"] as const;
@@ -94,18 +97,28 @@ function shuffled<T>(arr: T[], seed: string): T[] {
   }
   return a;
 }
-function statusLabel(state: string) {
+function shuffledWithPassages<T extends { passage_text?: string | null }>(questions: T[], seed: string): T[] {
+  const groups = new Map<string, T[]>();
+  questions.forEach((question, index) => {
+    const passage = String(question.passage_text ?? "").trim();
+    const key = passage ? "passage:" + passage : "question:" + index;
+    const group = groups.get(key) ?? [];
+    group.push(question);
+    groups.set(key, group);
+  });
+  return shuffled([...groups.values()], seed).flat();
+}
+function statusLabel(state: string, score: number | null) {
   switch (state) {
     case "open": return "Available";
     case "assessment_locked": return "Locked";
     case "in_progress": return "In Progress";
-    case "submitted": return "Submitted";
+    case "submitted": return score === null ? "Awaiting marking" : "Submitted";
     case "upcoming": return "Upcoming";
     case "expired": return "Expired";
     default: return "Closed";
   }
-}
-export default function CbtPage() {
+}export default function CbtPage() {
   return (
     <DialogProvider>
       <CbtPageInner />
@@ -295,7 +308,7 @@ function CbtPageInner() {
         attemptId: d.attemptId,
         deadline: new Date(d.deadline).getTime(),
         offset: d.serverNow - nowMs(),
-        questions: shuffled<Question>(d.questions, d.attemptId),
+        questions: shuffledWithPassages<Question>(d.questions, d.attemptId),
         answers: d.answers ?? {}, instructions: d.instructions,
       });
       setIdx(0);
@@ -399,7 +412,7 @@ function CbtPageInner() {
     confirming.current = true;
     try {
       const answered = active.questions.filter(
-        (q) => active.answers[q.id]
+        (q) => String(active.answers[q.id] ?? "").trim()
       ).length;
       const unanswered =
         active.questions.length - answered;
@@ -921,7 +934,7 @@ function CbtPageInner() {
                 <span
                   className={`cbt-status cbt-status-${it.state}`}
                 >
-                  {statusLabel(it.state)}
+                  {statusLabel(it.state, it.score)}
                 </span>
                 <span className="cbt-kind">
                   {assessmentKind(it)}
