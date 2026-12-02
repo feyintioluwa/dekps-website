@@ -4,24 +4,14 @@ import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { adminClient } from "@/lib/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Deletes one test/exam only if it is safe: nobody started it and none of its questions are used in an exam.
+// Admin bulk draft deletion uses the same atomic safety checks as individual deletion.
 async function removeIfSafe(sb: SupabaseClient, id: string): Promise<{ status: "deleted" | "started" | "used" | "error"; message?: string }> {
-  try{if(await isBoundAssessment(sb,id))return {status:"used",message:"Bound assessment"};}catch{return {status:"error",message:"Could not verify assessment binding."};}
-  const { count: tries } = await sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", id);
-  if (tries) return { status: "started" };
-  const { data: own } = await sb.from("questions").select("id").eq("assessment_id", id);
-  const ownIds = (own ?? []).map((q) => q.id);
-  if (ownIds.length) {
-    const { count: used } = await sb.from("exam_questions").select("question_id", { count: "exact", head: true }).in("question_id", ownIds);
-    if (used) return { status: "used" };
-  }
-  const e1 = await sb.from("exam_questions").delete().eq("exam_id", id);
-  if (e1.error) return { status: "error", message: e1.error.message };
-  const e2 = await sb.from("questions").delete().eq("assessment_id", id);
-  if (e2.error) return { status: "error", message: e2.error.message };
-  const e3 = await sb.from("assessments").delete().eq("id", id);
-  if (e3.error) return { status: "error", message: e3.error.message };
-  return { status: "deleted" };
+  const { error } = await sb.rpc("dkps_delete_draft_assessment", { p_id: id });
+  if (!error) return { status: "deleted" };
+  const message = error.message || "Could not safely delete this draft.";
+  if (/already started|student has already started/i.test(message)) return { status: "started", message };
+  if (/another exam|component scoring|protected/i.test(message)) return { status: "used", message };
+  return { status: "error", message };
 }
 
 function client(request: Request) {
@@ -296,23 +286,13 @@ export async function POST(request: Request) {
   }
 
   if (b.action === "deleteAssessment") {
-    const id = b.assessmentId;
-    if (!id) return fail("Missing test", 400);
-    try{if(await isBoundAssessment(sb,String(id)))return fail("Bound assessments cannot be deleted directly.",409);}catch{return fail("Could not verify assessment binding.",500);}
-    const { count: tries } = await sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", id);
-    if (tries) return fail("Students have already started this one, so it cannot be deleted. Unpublish it instead.", 400);
-    const { data: own } = await sb.from("questions").select("id").eq("assessment_id", id);
-    const ownIds = (own ?? []).map((q) => q.id);
-    if (ownIds.length) {
-      const { count: used } = await sb.from("exam_questions").select("question_id", { count: "exact", head: true }).in("question_id", ownIds);
-      if (used) return fail("Some of its questions are used in an exam. Remove them from that exam first.", 400);
+    const id = String(b.assessmentId ?? "");
+    if (!id) return fail("Select an assessment to delete.", 400);
+    const { error } = await sb.rpc("dkps_delete_draft_assessment", { p_id: id });
+    if (error) {
+      console.error("Admin CBT draft delete failed", { assessmentId: id, code: error.code, message: error.message });
+      return fail(error.message || "Could not delete this assessment. Refresh and try again.", 409);
     }
-    const e1 = await sb.from("exam_questions").delete().eq("exam_id", id);
-    if (e1.error) return fail(e1.error.message);
-    const e2 = await sb.from("questions").delete().eq("assessment_id", id);
-    if (e2.error) return fail(e2.error.message);
-    const e3 = await sb.from("assessments").delete().eq("id", id);
-    if (e3.error) return fail(e3.error.message);
     return NextResponse.json({ ok: true });
   }
 
