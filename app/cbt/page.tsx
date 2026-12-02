@@ -748,8 +748,8 @@ function CbtPageInner() {
           <div className="cbt-ws-layout">
             <section className="cbt-ws-question" aria-label="Current question">
               <div className="cbt-question-top">
-                <span className="cbt-question-tag">{q ? "QUESTION " + (idx + 1) + " OF " + total : "ASSESSMENT"}</span>
-                {q && <span className="cbt-question-hint">Select one answer</span>}
+                <span className="cbt-question-tag">{q ? "QUESTION " + (idx + 1) + " OF " + total + " · " + (q.marks ?? 1) + " MARK(S)" : "ASSESSMENT"}</span>
+                {q && <span className="cbt-question-hint">{(q.question_type ?? "obj") === "obj" ? "Select one answer" : q.question_type === "essay" ? "Write your response" : "Type your answer"}</span>}
               </div>
               <div className="cbt-ws-scroll" key={q?.id ?? "empty"} tabIndex={0} role="region" aria-label={q ? "Question " + (idx + 1) + " content" : "Assessment content"}>
                 {active.instructions && <details className="cbt-ws-instructions">
@@ -757,20 +757,34 @@ function CbtPageInner() {
                   <p>{active.instructions}</p>
                 </details>}
                 {q ? <>
-                  <QuestionSupportingContent content={q}/>
+                  <QuestionSupportingContent content={q} showPassage={!!q.passage_text && (idx === 0 || active.questions[idx - 1]?.passage_text !== q.passage_text)}/>
                   <h2 className="cbt-question-text"><QuestionMath text={q.question}/></h2>
-                  <div className="cbt-options" role="group" aria-label={"Answers for question " + (idx + 1)}>
-                    {LETTERS.map(letter => {
-                      const option = q[("option_" + letter.toLowerCase()) as keyof Question];
-                      if (!option) return null;
-                      const selected = active.answers[q.id] === letter;
-                      return <button type="button" key={letter} className={"cbt-answer-option" + (selected ? " selected" : "")} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
-                        <span className="cbt-answer-letter">{letter}</span>
-                        <span className="cbt-answer-text"><QuestionMath text={option}/></span>
-                        {selected && <span className="cbt-answer-check" aria-hidden="true">✓</span>}
-                      </button>;
-                    })}
-                  </div>
+                  {(q.question_type ?? "obj") === "obj" ? (
+                    <div className="cbt-options" role="group" aria-label={"Answers for question " + (idx + 1)}>
+                      {LETTERS.map(letter => {
+                        const option = q[("option_" + letter.toLowerCase()) as keyof Question];
+                        if (!option) return null;
+                        const selected = active.answers[q.id] === letter;
+                        return <button type="button" key={letter} className={"cbt-answer-option" + (selected ? " selected" : "")} aria-pressed={selected} disabled={busy} onClick={() => choose(q, letter)}>
+                          <span className="cbt-answer-letter">{letter}</span>
+                          <span className="cbt-answer-text"><QuestionMath text={option}/></span>
+                          {selected && <span className="cbt-answer-check" aria-hidden="true">✓</span>}
+                        </button>;
+                      })}
+                    </div>
+                  ) : (
+                    <div className="cbt-typed-answer">
+                      <label>
+                        <span>{q.question_type === "fill_blank" ? "Type the missing word or phrase" : q.question_type === "essay" ? "Your written response" : "Your answer"}</span>
+                        {q.question_type === "fill_blank" ? (
+                          <input type="text" maxLength={10000} value={active.answers[q.id] ?? ""} disabled={busy} onChange={e => setActive(prev => prev ? {...prev,answers:{...prev.answers,[q.id]:e.target.value}} : prev)} onBlur={e => void saveTypedAnswer(q,e.currentTarget.value)} placeholder="Type your answer here…"/>
+                        ) : (
+                          <textarea rows={q.question_type === "essay" ? 8 : 3} maxLength={10000} value={active.answers[q.id] ?? ""} disabled={busy} onChange={e => setActive(prev => prev ? {...prev,answers:{...prev.answers,[q.id]:e.target.value}} : prev)} onBlur={e => void saveTypedAnswer(q,e.currentTarget.value)} placeholder={q.question_type === "essay" ? "Write your response here…" : "Type your answer here…"}/>
+                        )}
+                      </label>
+                      <small>{q.question_type === "essay" ? "Your written response will be marked by your teacher." : "Your answer is saved when you leave this field."}</small>
+                    </div>
+                  )}
                 </> : <><h2>No questions available</h2><p>No questions have been added yet. Contact your teacher.</p></>}
               </div>
             </section>
