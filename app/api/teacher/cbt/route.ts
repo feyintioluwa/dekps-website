@@ -1099,84 +1099,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, removedScores: Number(data) });
   }
 
-  // Safe deletion: nobody has started, and questions
-  // must not be used in another exam.
+  // Safe draft deletion is atomic and distinguishes own question links from reuse by another exam.
   if (b.action === "deleteAssessment") {
     const a = await own(b.assessmentId);
-
-    if (!a) {
-      return fail("Test not found", 404);
+    if (!a) return fail("Test not found", 404);
+    const { error } = await sb.rpc("dkps_delete_draft_assessment", { p_id: a.id });
+    if (error) {
+      console.error("Teacher CBT draft delete failed", { assessmentId: a.id, code: error.code, message: error.message });
+      return fail(error.message || "Could not delete this assessment. Refresh and try again.", 409);
     }
-
-    try{if(await isBoundAssessment(sb,a.id))return fail("Bound assessments cannot be deleted directly.",409);}catch{return fail("Could not verify assessment binding.",500);}
-
-    if (a.is_published) {
-      return fail(
-        "Unpublish it first, then delete it.",
-        400
-      );
-    }
-
-    if (await started(a.id)) {
-      return fail(
-        "Students have already started this one, so it cannot be deleted. Unpublish it instead.",
-        400
-      );
-    }
-
-    const { data: mine } = await sb
-      .from("questions")
-      .select("id")
-      .eq("assessment_id", a.id);
-
-    const ownIds = (mine ?? []).map(
-      (q) => q.id
-    );
-
-    if (ownIds.length) {
-      const { count: used } = await sb
-        .from("exam_questions")
-        .select("question_id", {
-          count: "exact",
-          head: true,
-        })
-        .in("question_id", ownIds);
-
-      if (used) {
-        return fail(
-          "Some of its questions are used in an exam. Remove them from that exam first.",
-          400
-        );
-      }
-    }
-
-    const e1 = await sb
-      .from("exam_questions")
-      .delete()
-      .eq("exam_id", a.id);
-
-    if (e1.error) {
-      return fail("Could not delete the test.");
-    }
-
-    const e2 = await sb
-      .from("questions")
-      .delete()
-      .eq("assessment_id", a.id);
-
-    if (e2.error) {
-      return fail("Could not delete the test.");
-    }
-
-    const e3 = await sb
-      .from("assessments")
-      .delete()
-      .eq("id", a.id);
-
-    if (e3.error) {
-      return fail("Could not delete the test.");
-    }
-
     return NextResponse.json({ ok: true });
   }
 
