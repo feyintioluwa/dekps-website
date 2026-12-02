@@ -590,77 +590,83 @@ function TeacherCbt() {
 
                   <div className="dk-qm-toolbar">
                     <h3 id="dk-cbt-questions">Questions ({qlist.length})</h3>
-                    <button type="button" onClick={() => setShowQs((v) => !v)}>
-                      {showQs ? "Hide questions" : "Show questions"}
-                    </button>
+                    <button type="button" onClick={() => setShowQs(v => !v)}>{showQs ? "Hide questions" : "Show questions"}</button>
                   </div>
-                  <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});if(!preview)void previewContent(sel);}}>{preview?"Close preview":"Preview assessment"}</button>
-              <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(selectedRef.current===sel)setSupport({assessmentId:sel,items});}} />
-                  {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
-                    <h3>Student question preview</h3>
-                    <p>Preview only. Answers are not submitted or saved.</p>
-                    {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
-                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/></legend>
-                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id)}/>
-                      {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;})}
-                    </fieldset>)}
-                  </section>}
-                  {showQs && qlist.length === 0 && <p>No questions yet.</p>}
-                  {showQs && qlist.map((q, i) => (
-                    <div key={q.id} className="dk-qm-question">
-                      {editQ === q.id ? (
-                        <>
-                          <textarea rows={7} value={editQText} onChange={(e) => setEditQText(e.target.value)} />
-                          <div className="adm-row">
-                            <button disabled={busy} onClick={() => saveQuestion(q.id)}>Save question</button>
-                            <button disabled={busy} onClick={() => setEditQ(null)}>Cancel</button>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="dk-qm-question-head"><span className="dk-qm-number">{i + 1}</span><p><QuestionMath text={q.question}/></p>{q.pulled && <span className="dk-qm-source">Question bank</span>}</div>
-                          {(["A", "B", "C", "D"] as const).map((L) => {
-                            const t = q[`option_${L.toLowerCase()}` as "option_a"];
-                            return t ? <div key={L} className={"dk-qm-option" + (q.correct === L ? " is-correct" : "")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={t}/></span>{q.correct === L && <span className="dk-qm-correct">Correct</span>}</div> : null;
-                          })}
-                          <div className="adm-row dk-qm-actions">
-                            {!q.pulled && <button disabled={busy} onClick={() => { setEditQ(q.id); setEditQText(toText(q)); }}>Edit</button>}
-                            {q.pulled
-                              ? <button style={{ background: "#9e1824" }} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
-                              : <button style={{ background: "#9e1824" }} disabled={busy} onClick={() => deleteQuestion(q.id)}>Delete</button>}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ))}
-
-                  {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
-              <h3>Add questions</h3>
-                  <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                  <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                  <ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                  <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
+                  <button type="button" disabled={!qlist.length || busy} onClick={() => { setPreview(v => !v); setPreviewAnswers({}); if (!preview) void previewContent(sel); }}>{preview ? "Close preview" : "Preview assessment"}</button>
 
                   {siblings.length > 0 && (
-                    <div style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
-                      <p style={{ fontSize: ".85rem", color: "#687385", marginBottom: 6 }}>
-                        Also add these questions to the same {(cur ? assessmentLabel(cur).toLowerCase() : "assessment")} for:
-                      </p>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
-                        {siblings.map((a) => (
-                          <label key={a.id} style={{ display: "flex", alignItems: "center" }}>
-                            <input type="checkbox" style={chk} checked={alsoSel.has(a.id)}
-                              onChange={() => { const n = new Set(alsoSel); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); setAlsoSel(n); }} />
-                            {name(classes, a.class_id)}
-                          </label>
-                        ))}
-                      </div>
+                    <div className="dk-qw-siblings">
+                      <strong>Also add new questions to selected sibling drafts</strong>
+                      <div>{siblings.map(a => <label key={a.id}><input type="checkbox" checked={alsoSel.has(a.id)} disabled={busy} onChange={() => { const next = new Set(alsoSel); if (next.has(a.id)) next.delete(a.id); else next.add(a.id); setAlsoSel(next); }} />{name(classes,a.class_id)}</label>)}</div>
                     </div>
                   )}
 
-                  <textarea rows={12} value={qtext} onChange={(e) => setQtext(e.target.value)} />
-                  {qtext.trim() && <QuestionImportPreview result={importResult} />}
-                  <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
+                  <QuestionWorkspace
+                    key={editingQuestion ? "edit-" + editingQuestion.id : "new-" + sel}
+                    disabled={busy || !!cur?.is_published}
+                    initial={editingQuestion ? {
+                      id: editingQuestion.id,
+                      question_type: editingQuestion.question_type ?? "obj",
+                      question: editingQuestion.question,
+                      a: editingQuestion.option_a,
+                      b: editingQuestion.option_b,
+                      c: editingQuestion.option_c,
+                      d: editingQuestion.option_d,
+                      correct: editingQuestion.correct,
+                      accepted_answers: editingQuestion.accepted_answers ?? [],
+                      marks: editingQuestion.marks ?? 1,
+                      passage_text: editingQuestion.passage_text,
+                    } : undefined}
+                    onSave={saveStructuredQuestion}
+                    onCancelEdit={() => setEditingQuestion(null)}
+                  />
+
+                  <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items => { if (selectedRef.current === sel) setSupport({assessmentId:sel,items}); }} />
+
+                  {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
+                    <h3>Student question preview</h3>
+                    <p>Preview only. Answers are not submitted or saved.</p>
+                    {qlist.map((q,i) => <fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
+                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/> · {q.marks ?? 1} mark(s)</legend>
+                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id) ?? q} showPassage={!q.passage_text || i===0 || qlist[i-1]?.passage_text!==q.passage_text}/>
+                      {q.question_type === "obj" ? (["A","B","C","D"] as const).map(L => {
+                        const option = q[`option_${L.toLowerCase()}` as "option_a"];
+                        return option ? <label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label> : null;
+                      }) : <div className="dk-qw-preview-answer">{q.question_type==="essay" ? "Student writes a longer response · Teacher marking" : q.question_type==="fill_blank" ? "Student types the missing word or phrase" : "Student types a short answer"}</div>}
+                    </fieldset>)}
+                  </section>}
+
+                  {showQs && qlist.length === 0 && <p>No questions yet.</p>}
+                  {showQs && qlist.map((q,i) => <div key={q.id} className="dk-qm-question">
+                    <div className="dk-qm-question-head">
+                      <span className="dk-qm-number">{i+1}</span>
+                      <p><QuestionMath text={q.question}/></p>
+                      <span className="dk-qm-source">{q.question_type==="obj"?"OBJ":q.question_type==="fill_blank"?"Fill gap":q.question_type==="short_answer"?"Short answer":"Essay"} · {q.marks ?? 1} mark(s)</span>
+                      {q.pulled && <span className="dk-qm-source">Question bank</span>}
+                    </div>
+                    {q.question_type === "obj" ? (["A","B","C","D"] as const).map(L => {
+                      const option = q[`option_${L.toLowerCase()}` as "option_a"];
+                      return option ? <div key={L} className={"dk-qm-option" + (q.correct===L?" is-correct":"")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={option}/></span>{q.correct===L && <span className="dk-qm-correct">Correct</span>}</div> : null;
+                    }) : q.question_type === "essay" ? <p className="dk-qw-preview-answer">Teacher marks this written response.</p> : <p className="dk-qw-preview-answer">Accepted answers: {(q.accepted_answers ?? []).join(" · ")}</p>}
+                    {q.passage_text && <p className="dk-qw-meta">Shared comprehension passage attached</p>}
+                    {q.image_path && <p className="dk-qw-meta">Diagram attached</p>}
+                    <div className="adm-row dk-qm-actions">
+                      {!q.pulled && <button disabled={busy || !!cur?.is_published} onClick={() => { setEditingQuestion(q); document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}); }}>Edit</button>}
+                      {q.pulled
+                        ? <button style={{background:"#9e1824"}} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
+                        : <button style={{background:"#9e1824"}} disabled={busy} onClick={() => deleteQuestion(q.id)}>Delete</button>}
+                    </div>
+                  </div>)}
+
+                  <details className="dk-qw-import">
+                    <summary>Import or reuse existing questions</summary>
+                    <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} onCopy={async (sourceId,questionIds) => { await guard(async () => { const copied=await post({action:"copyQuestions",sourceAssessmentId:sourceId,assessmentId:sel,alsoIds:[...alsoSel],questionIds}); await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]); setMsg(`${copied.added} question(s) copied with their associated passages and image references.`+(copied.skipped?` ${copied.skipped} sibling draft(s) skipped.`:"")); }); }} />
+                    <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                    <p style={{fontSize:".82rem",color:"#687385"}}>Bulk text/file import currently supports standard OBJ questions. Use the question workspace above for fill-gap, typed answers, essays, images and comprehension.</p>
+                    <textarea rows={8} value={qtext} onChange={e=>setQtext(e.target.value)} placeholder={"One OBJ question per block:\nWhat is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B"} />
+                    {qtext.trim() && <QuestionImportPreview result={importResult}/>}
+                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add imported OBJ questions"}</button>
+                  </details>
 
                   {cur?.kind === "exam" && (
                     <RandomQuestionPull key={"random-pull-"+sel}
