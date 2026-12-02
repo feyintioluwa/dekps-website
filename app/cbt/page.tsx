@@ -9,6 +9,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -111,6 +112,20 @@ export default function CbtPage() {
     </DialogProvider>
   );
 }
+// Keep the original mobile exam layout on phones and touch-first devices.
+const DESKTOP_EXAM_QUERY = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
+function subscribeDesktopExam(notify: () => void) {
+  const media = window.matchMedia(DESKTOP_EXAM_QUERY);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+function desktopExamSnapshot() {
+  return window.matchMedia(DESKTOP_EXAM_QUERY).matches;
+}
+function serverDesktopExamSnapshot() {
+  return false;
+}
+
 function CbtPageInner() {
   const ask = useConfirm();
   const router = useRouter();
@@ -125,11 +140,12 @@ function CbtPageInner() {
   const [checking, setChecking] = useState(true);
   const [active, setActive] = useState<Active | null>(null);
   const [idx, setIdx] = useState(0);
+  const desktopWorkspace = useSyncExternalStore(subscribeDesktopExam, desktopExamSnapshot, serverDesktopExamSnapshot);
   // Keep the current question number visible without scrolling the document.
   const workspaceNavigator = useRef<HTMLDivElement | null>(null);
   const workspaceAttempt = active?.attemptId;
   useEffect(() => {
-    if (!workspaceAttempt) return;
+    if (!workspaceAttempt || !desktopWorkspace) return;
     const grid = workspaceNavigator.current;
     const button = grid?.querySelector<HTMLButtonElement>('[aria-current="step"]');
     if (!grid || !button) return;
@@ -139,7 +155,7 @@ function CbtPageInner() {
     if (inner.right > outer.right) grid.scrollLeft += inner.right - outer.right + 4;
     if (inner.top < outer.top) grid.scrollTop += inner.top - outer.top - 4;
     if (inner.bottom > outer.bottom) grid.scrollTop += inner.bottom - outer.bottom + 4;
-  }, [workspaceAttempt, idx]);
+  }, [workspaceAttempt, idx, desktopWorkspace]);
 
   const [left, setLeft] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
@@ -472,6 +488,227 @@ function CbtPageInner() {
     const answered = active.questions.filter(question => !!active.answers[question.id]).length;
     const progress = total > 0 ? (answered / total) * 100 : 0;
     const urgent = left <= 5 * 60 * 1000;
+    if (!desktopWorkspace) {
+      return (
+        <div className="cbt cbt-premium">
+          {header}
+          <main className="cbt-exam-container">
+            <div className="cbt-exam-heading">
+              <div>
+                <span className="cbt-eyebrow">
+                  ONLINE EXAMINATION
+                </span>
+                <h1>{active.title}</h1>{active.maxScore!==null&&<p className="cbt-exam-mark">Maximum {active.maxScore} marks</p>}
+              </div>
+              <div
+                className={`cbt-clock ${
+                  urgent ? "cbt-clock-urgent" : ""
+                }`}
+                role="timer"
+                aria-label={`Time remaining ${mmss(left)}`}
+              >
+                <small>TIME REMAINING</small>
+                <strong>{mmss(left)}</strong>
+              </div>
+            </div>
+            <section className="cbt-live-progress" aria-label="Assessment progress"><div><strong>{answered} / {total} answered</strong><small>{total-answered} remaining</small></div><div className="cbt-progress-track" role="progressbar" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={total||1}><div className="cbt-progress-fill" style={{width:`${progress}%`}}/></div></section>
+            {msg && (
+              <div className="cbt-alert cbt-alert-error" role="alert">
+                {msg}
+              </div>
+            )}
+            <div className="cbt-exam-layout">
+              <div className="cbt-exam-main">
+                {active.instructions && (
+                  <section className="cbt-instructions">
+                    <h2>Examination Instructions</h2>
+                    <p>{active.instructions}</p>
+                  </section>
+                )}
+                {q ? (
+                  <section className="cbt-question-card">
+                    <div className="cbt-question-top">
+                      <span className="cbt-question-tag">
+                        QUESTION {idx + 1} OF {total}
+                      </span>
+                      <span className="cbt-question-hint">
+                        Select one answer
+                      </span>
+                    </div>
+                    <QuestionSupportingContent content={q}/>
+                    <h2 className="cbt-question-text">
+                      <QuestionMath text={q.question}/>
+                    </h2>
+                    <div
+                      className="cbt-options"
+                      role="group"
+                      aria-label={`Answers for question ${idx + 1}`}
+                    >
+                      {LETTERS.map((letter) => {
+                        const option = q[
+                          `option_${letter.toLowerCase()}` as keyof Question
+                        ];
+                        if (!option) return null;
+                        const selected =
+                          active.answers[q.id] === letter;
+                        return (
+                          <button
+                            type="button"
+                            key={letter}
+                            className={`cbt-answer-option ${
+                              selected ? "selected" : ""
+                            }`}
+                            aria-pressed={selected}
+                            disabled={busy}
+                            onClick={() => choose(q, letter)}
+                          >
+                            <span className="cbt-answer-letter">
+                              {letter}
+                            </span>
+                            <span className="cbt-answer-text">
+                              <QuestionMath text={option}/>
+                            </span>
+                            {selected && (
+                              <span
+                                className="cbt-answer-check"
+                                aria-hidden="true"
+                              >
+                                ✓
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="cbt-question-actions">
+                      <button
+                        type="button"
+                        className="cbt-action-secondary"
+                        disabled={idx === 0 || busy}
+                        onClick={() =>
+                          setIdx((i) => Math.max(0, i - 1))
+                        }
+                      >
+                        ← Previous
+                      </button>
+                      {idx < total - 1 ? (
+                        <button
+                          type="button"
+                          className="cbt-action-primary"
+                          disabled={busy}
+                          onClick={() =>
+                            setIdx((i) =>
+                              Math.min(total - 1, i + 1)
+                            )
+                          }
+                        >
+                          Next Question →
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="cbt-action-primary"
+                          disabled={busy}
+                          onClick={() => void confirmSubmit()}
+                        >
+                          Submit Examination
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                ) : (
+                  <section className="cbt-question-card">
+                    <h2>No questions available</h2>
+                    <p>
+                      No questions have been added yet.
+                      Contact your teacher.
+                    </p>
+                    <button
+                      className="cbt-action-primary"
+                      disabled={busy}
+                      onClick={() => void submit()}
+                    >
+                      Leave
+                    </button>
+                  </section>
+                )}
+              </div>
+              <aside className="cbt-exam-sidebar">
+                <section className="cbt-side-card">
+                  <div className="cbt-side-heading">
+                    <h2>Exam Progress</h2>
+                    <strong>{answered}/{total}</strong>
+                  </div>
+                  <div
+                    className="cbt-progress-track"
+                    role="progressbar"
+                    aria-valuenow={answered}
+                    aria-valuemin={0}
+                    aria-valuemax={total}
+                    aria-label="Questions answered"
+                  >
+                    <div
+                      className="cbt-progress-fill"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <p>
+                    {answered} answered · {total - answered} remaining
+                  </p>
+                </section>
+                <section className="cbt-side-card">
+                  <h2>Question Navigator</h2>
+                  <p>Jump to any question.</p>
+                  <div className="cbt-question-grid">
+                    {active.questions.map((question, i) => {
+                      const done = !!active.answers[question.id];
+                      const current = i === idx;
+                      return (
+                        <button
+                          type="button"
+                          key={question.id}
+                          className={`cbt-question-number ${
+                            done ? "answered" : ""
+                          } ${current ? "current" : ""}`}
+                          aria-label={`Question ${i + 1}${
+                            done ? ", answered" : ", unanswered"
+                          }${current ? ", current" : ""}`}
+                          aria-current={current ? "step" : undefined}
+                          disabled={busy}
+                          onClick={() => setIdx(i)}
+                        >
+                          {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="cbt-legend">
+                    <span><i className="legend-done" /> Answered</span>
+                    <span><i className="legend-current" /> Current</span>
+                    <span><i className="legend-empty" /> Unanswered</span>
+                  </div>
+                </section>
+                <section className="cbt-side-card cbt-shortcuts">
+                  <h2>Keyboard Shortcuts</h2>
+                  <div><span>Select answer</span><strong>A – D</strong></div>
+                  <div><span>Next question</span><strong>N</strong></div>
+                  <div><span>Previous question</span><strong>P</strong></div>
+                  <div><span>Submit exam</span><strong>S</strong></div>
+                </section>
+                <button
+                  type="button"
+                  className="cbt-submit-side"
+                  disabled={busy}
+                  onClick={() => void confirmSubmit()}
+                >
+                  Submit Examination
+                </button>
+              </aside>
+            </div>
+          </main>
+        </div>
+      );
+    }
     return (
       <div className="cbt cbt-premium cbt-exam-workspace-v2">
         {header}
