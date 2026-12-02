@@ -91,15 +91,15 @@ export default function QuestionBank({ sources, label, load, onAdd, onCopy, disa
         setMessage(`${selection.length} question${selection.length === 1 ? "" : "s"} copied with their question type, marks, passages and saved image references.`);
         return;
       }
-      const clean = (value: string | null) => String(value ?? "").trim().replace(/\\s*\\n\\s*/g, " ");
+      const clean = (value: string | null) => String(value ?? "").trim().replace(/\s*\n\s*/g, " ");
       const blocks = selection.filter(q => (q.question_type ?? "obj") === "obj" && /^[ABCD]$/.test(q.correct)).map(q => [
         clean(q.question), "A) " + clean(q.option_a), "B) " + clean(q.option_b),
         ...(q.option_c ? ["C) " + clean(q.option_c)] : []),
         ...(q.option_d ? ["D) " + clean(q.option_d)] : []),
         "Answer: " + q.correct,
-      ].join("\\n"));
+      ].join("\n"));
       if (!blocks.length) throw new Error("This question bank can only copy OBJ questions through the text importer.");
-      onAdd(blocks.join("\\n\\n"));
+      onAdd(blocks.join("\n\n"));
       setSelected(new Set());
       setMessage(`${blocks.length} OBJ question${blocks.length === 1 ? "" : "s"} copied to draft. Review validation before saving.`);
     } catch (e) {
