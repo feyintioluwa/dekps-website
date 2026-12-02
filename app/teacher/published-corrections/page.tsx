@@ -1,5 +1,7 @@
 "use client";
 
+// DKPS partial publication integration v1
+import { isPublishedSubject } from "@/lib/publication-locks";
 import {
   useCallback,
   useEffect,
@@ -277,6 +279,7 @@ function CorrectionsContent() {
   const [published, setPublished] = useState<
     string[]
   >([]);
+  const [publishedSubjects,setPublishedSubjects] = useState<Record<string,string[]> | undefined>(undefined);
 
   const [studentNames, setStudentNames] =
     useState<Record<string, string>>({});
@@ -462,6 +465,7 @@ function CorrectionsContent() {
         setPublished(
           component?.published ?? []
         );
+        setPublishedSubjects(component?.publishedSubjects);
 
         const mergedElectives = new Map<
           string,
@@ -775,11 +779,7 @@ function CorrectionsContent() {
           "The existing component mark is unavailable.";
       } else if (
         scoreOption.component &&
-        !published.includes(
-          students.find(
-            (s) => s.id === row.studentId
-          )?.login_id ?? ""
-        )
+        !isPublishedSubject({published,publishedSubjects}, students.find((s)=>s.id===row.studentId)?.login_id ?? "", row.subjectId)
       ) {
         error =
           "This student's result has not been published.";

@@ -26,13 +26,45 @@ export async function POST(request: Request) {
   if (!me || me.o_status !== "ok") return NextResponse.json({ status: me?.o_status ?? "invalid" });
   const studentId: string = me.o_student_id;
 
-  // Published results for this login ID and the linked previous one
-  const ids = [loginId];
-  const { data: stu } = await sb.from("students").select("previous_login_id").eq("login_id", loginId).maybeSingle();
-  if (stu?.previous_login_id) ids.push(stu.previous_login_id);
-  const { data: res } = await sb.from("student_results")
-    .select("term, session, average, grade, subjects, created_at")
-    .in("login_id", ids).order("created_at", { ascending: false });
+  // DKPS portal speed stage 2
+  const [res, assignments] = await Promise.all([
+    (async () => {
+      // Published results for this login ID and the linked previous one
+      const ids = [loginId];
+      const { data: stu } = await sb.from("students").select("previous_login_id").eq("login_id", loginId).maybeSingle();
+      if (stu?.previous_login_id) ids.push(stu.previous_login_id);
+      const { data: res } = await sb.from("student_results")
+        .select("term, session, average, grade, subjects, created_at")
+        .in("login_id", ids).order("created_at", { ascending: false });
+    
+          return res;
+    })(),
+    (async () => {
+      // Marked assignments, newest first
+      const { data: subs } = await sb.from("assignment_submissions")
+        .select("assignment_id, score, submitted_at")
+        .eq("student_id", studentId).not("score", "is", null)
+        .order("submitted_at", { ascending: false }).limit(20);
+      const aids = (subs ?? []).map((s) => s.assignment_id);
+      const { data: asgs } = aids.length
+        ? await sb.from("assignments").select("id, title, subject_id, max_score").in("id", aids)
+        : { data: [] as { id: string; title: string; subject_id: string; max_score: number }[] };
+      const sids = [...new Set((asgs ?? []).map((a) => a.subject_id))];
+      const { data: subjects } = sids.length
+        ? await sb.from("subjects").select("id, name").in("id", sids)
+        : { data: [] as { id: string; name: string }[] };
+      const assignments = (subs ?? []).flatMap((s) => {
+        const a = (asgs ?? []).find((x) => x.id === s.assignment_id);
+        if (!a) return [];
+        return [{
+          subject: (subjects ?? []).find((x) => x.id === a.subject_id)?.name ?? "",
+          title: a.title, score: Number(s.score), max: Number(a.max_score),
+        }];
+      });
+    
+          return assignments;
+    })(),
+  ]);
 
   // One row per term and session (the newest), oldest term first
   const seen = new Set<string>();
@@ -74,28 +106,6 @@ export async function POST(request: Request) {
       weak: k > 0 ? sorted.slice(-k).reverse() : [],
     };
   }
-
-  // Marked assignments, newest first
-  const { data: subs } = await sb.from("assignment_submissions")
-    .select("assignment_id, score, submitted_at")
-    .eq("student_id", studentId).not("score", "is", null)
-    .order("submitted_at", { ascending: false }).limit(20);
-  const aids = (subs ?? []).map((s) => s.assignment_id);
-  const { data: asgs } = aids.length
-    ? await sb.from("assignments").select("id, title, subject_id, max_score").in("id", aids)
-    : { data: [] as { id: string; title: string; subject_id: string; max_score: number }[] };
-  const sids = [...new Set((asgs ?? []).map((a) => a.subject_id))];
-  const { data: subjects } = sids.length
-    ? await sb.from("subjects").select("id, name").in("id", sids)
-    : { data: [] as { id: string; name: string }[] };
-  const assignments = (subs ?? []).flatMap((s) => {
-    const a = (asgs ?? []).find((x) => x.id === s.assignment_id);
-    if (!a) return [];
-    return [{
-      subject: (subjects ?? []).find((x) => x.id === a.subject_id)?.name ?? "",
-      title: a.title, score: Number(s.score), max: Number(a.max_score),
-    }];
-  });
 
   return NextResponse.json({ status: "ok", terms, latest, assignments });
 }

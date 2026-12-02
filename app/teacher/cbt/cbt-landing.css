@@ -158,3 +158,41 @@
 
 .cbt6-page .cbt6-status.locked { background: #fff0d9; color: #794714; }
 .dkps-assessment-lock-button { min-height: 44px; }
+
+/* DKPS bulk assessment controls v1 — scoped to CBT centre and manage view. */
+.cbt6-page .adm .adm-row > button.dkps-assessment-lock-button {
+  flex:0 0 auto !important; align-self:center; width:auto !important; max-width:100%;
+  display:inline-flex; align-items:center; justify-content:center;
+  min-height:40px !important; height:auto !important; padding:8px 12px !important;
+  margin:0 !important; font-size:.78rem; line-height:1.25; white-space:normal;
+}
+.cbt6-page .dkps-bulk { display:grid; gap:12px; min-width:0; margin:10px 0; padding:12px; border:1px solid #dce4ed; border-radius:12px; background:#fff; color:#071f3d; box-sizing:border-box; }
+.cbt6-page .dkps-bulk * { box-sizing:border-box; min-width:0; }
+.cbt6-page .dkps-bulk-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.cbt6-page .dkps-bulk h3 { margin:0 !important; font-size:.98rem; line-height:1.4; color:#071f3d; }
+.cbt6-page .dkps-bulk p { margin:4px 0 0 !important; color:#536579; font-size:.79rem; line-height:1.5; }
+.cbt6-page .dkps-bulk button { display:inline-flex; align-items:center; justify-content:center; width:auto; max-width:100%; margin:0 !important; padding:8px 12px; border:1px solid #cbd5e1; background:#fff; color:#071f3d; border-radius:8px; min-height:44px; height:auto; font:inherit; font-size:.78rem; font-weight:700; line-height:1.3; white-space:normal; text-align:center; cursor:pointer; overflow-wrap:anywhere; }
+.cbt6-page .dkps-bulk button:disabled { opacity:.5; cursor:not-allowed; }
+.cbt6-page .dkps-bulk button:focus-visible,.cbt6-page .dkps-bulk input:focus-visible { outline:2px solid #1e5c98; outline-offset:2px; }
+.cbt6-page .dkps-bulk-body { display:grid; gap:10px; border-top:1px solid #e4eaf1; padding-top:12px; }
+.cbt6-page .dkps-bulk-select { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; font-size:.78rem; color:#536579; }
+.cbt6-page .dkps-bulk label { margin:0 !important; }
+.cbt6-page .dkps-bulk-select label,.cbt6-page .dkps-bulk-item { display:flex; gap:9px; align-items:center; color:#071f3d; font-size:.82rem; font-weight:600; cursor:pointer; }
+.cbt6-page .dkps-bulk input[type=checkbox] { appearance:auto; width:18px !important; height:18px !important; min-height:0 !important; flex:0 0 18px; margin:0 !important; padding:0 !important; accent-color:#071f3d; }
+.cbt6-page .dkps-bulk-list { display:grid; gap:6px; max-height:300px; overflow:auto; overscroll-behavior:contain; padding:2px; }
+.cbt6-page .dkps-bulk-item { padding:10px; min-height:48px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; }
+.cbt6-page .dkps-bulk-copy { flex:1; display:grid; gap:3px; overflow-wrap:anywhere; }
+.cbt6-page .dkps-bulk-copy small { font-size:.72rem; color:#536579; font-weight:400; }
+.cbt6-page .dkps-bulk-state { flex:none; font-size:.67rem; font-weight:700; padding:4px 6px; border-radius:6px; background:#e7f6ee; color:#176448; }
+.cbt6-page .dkps-bulk-state.locked { background:#fff0d9; color:#794714; }
+.cbt6-page .dkps-bulk-state.draft { background:#edf1f6; color:#536579; }
+.cbt6-page .dkps-bulk-actions { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.cbt6-page .dkps-bulk-actions .is-lock { background:#8a5218; border-color:#8a5218; color:#fff; }
+.cbt6-page .dkps-bulk-actions .is-unlock { background:#176448; border-color:#176448; color:#fff; }
+.cbt6-page .dkps-bulk-actions .is-publish { background:#071f3d; border-color:#071f3d; color:#fff; }
+.cbt6-page .dkps-bulk-actions .is-unpublish { color:#9e1824; border-color:#dfb7ba; }
+.cbt6-page .dkps-bulk-empty { background:#f4f6f9; padding:10px; border-radius:8px; }
+.cbt6-page .dkps-bulk-subject { padding:0 10px; }
+@media(max-width:550px) { .cbt6-page .adm .adm-row > button.dkps-assessment-lock-button { min-height:44px !important; padding:8px 10px !important; flex:0 1 auto !important; } }
+@media(min-width:701px) { .cbt6-page .dkps-bulk { padding:15px; } .cbt6-page .dkps-bulk-actions { display:flex; flex-wrap:wrap; } }
+

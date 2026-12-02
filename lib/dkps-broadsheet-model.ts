@@ -1,3 +1,5 @@
+// DKPS partial publication integration v1
+import { isPublishedSubject } from "./publication-locks";
 import { components, isComponentMark, type CaMode, type ExamMode } from './assessment-components';
 export type Student = {
     id: string;
@@ -42,6 +44,7 @@ export type ClassData = {
     }[];
     lockedSubjects: string[];
     published: string[];
+    publishedSubjects?: Record<string, string[]>;
     termLocked: boolean;
     legacyCbt: {
         subject_id: string;
@@ -114,7 +117,7 @@ export function buildAdminLayout(data: ClassData, classId: string, className: st
         const value = eligible ? (g.planId ? comp.get(cellKey(st.id, g.planId, f.id)) : legacy?.score) ?? null : null;
         if (value !== null && !isComponentMark(value, f.max))
             throw Error(`Invalid saved mark for ${g.name}.`);
-        return { value, eligible, editable: eligible && !data.termLocked && !data.lockedSubjects.includes(g.id) && !data.published.includes(st.login_id) && f.source === 'manual' && (!!g.planId || legacy?.source !== 'cbt') };
+        return { value, eligible, editable: eligible && !data.termLocked && !data.lockedSubjects.includes(g.id) && !isPublishedSubject(data, st.login_id, g.id) && f.source === 'manual' && (!!g.planId || legacy?.source !== 'cbt') };
     })));
     return { classId, className, students: data.students, groups, cells };
 }

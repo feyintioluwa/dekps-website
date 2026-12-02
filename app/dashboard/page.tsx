@@ -151,7 +151,13 @@ export default function Dashboard() {
       });
       const d = await res.json();
       if (!current(version, c.loginId)) return;
-      if (d.status === "ok") { setCode(""); await loadAccess(c); }
+      if (d.status === "ok") {
+        setCode("");
+        // Only a successful examination access-code check opens CBT directly.
+        // The CBT page consumes this navigation marker and revalidates the session.
+        sessionStorage.setItem("dkpsVia", "/cbt");
+        window.location.assign("/cbt");
+      }
       else if (d.status === "code_blocked") setCodeMsg("Too many wrong codes. Please wait 15 minutes.");
       else if (d.status === "class_locked") setCodeMsg("Tests are not open yet. Ask your teacher.");
       else if (d.status === "wrong_code") setCodeMsg(`Wrong code. ${d.left} tries left.`);

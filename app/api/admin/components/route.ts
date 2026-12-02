@@ -1,3 +1,6 @@
+// DKPS partial publication integration v1
+import { publicationLockColumns, type PublicationResultRow } from "@/lib/publication-staging-server";
+import { buildPublicationLocks, isPublishedSubject } from "@/lib/publication-locks";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/admin";
 import { componentScoringEnabled } from "@/lib/component-scoring-server";
@@ -127,7 +130,7 @@ export async function GET(req: Request) {
     score: number;
   }[] = [];
 
-  const published = new Set<string>();
+  const publishedRows: PublicationResultRow[] = [];
 
   for (let offset = 0; ids.length; offset += 500) {
     const r = await db
@@ -168,24 +171,22 @@ export async function GET(req: Request) {
     offset += 500
   ) {
     const r = await db
-      .from("student_results")
-      .select("login_id")
+      .from("student_results").select(publicationLockColumns())
       .eq("term_id", term)
       .in(
         "login_id",
         students.map((s) => s.login_id)
       )
-      .order("login_id")
-      .range(offset, offset + 499);
+      .order("login_id").range(offset, offset+499).returns<PublicationResultRow[]>();
 
     if (r.error) return fail(r.error.message, 500);
 
-    for (const x of r.data ?? [])
-      published.add(x.login_id);
+    publishedRows.push(...(r.data ?? []));
 
     if ((r.data ?? []).length < 500) break;
   }
 
+  const publicationLocks = buildPublicationLocks(publishedRows);
   const rows: WorkbookRow[] = [];
 
   for (const s of students) {
@@ -194,7 +195,7 @@ export async function GET(req: Request) {
     );
 
     if (
-      published.has(s.login_id) ||
+      isPublishedSubject(publicationLocks, s.login_id, plan.subject_id) ||
       (mine.length &&
         !mine.some(
           (e) => e.subject_id === plan.subject_id

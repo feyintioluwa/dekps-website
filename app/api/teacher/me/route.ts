@@ -37,7 +37,6 @@ export async function GET() {
   const [
     classes,
     subjects,
-    classSubjects,
     students,
     allPositions,
     personalPositions,
@@ -52,20 +51,6 @@ export async function GET() {
       .from("subjects")
       .select("id, name")
       .order("name"),
-
-    // Class teachers see every subject in their class.
-    classTeacherIds.length
-      ? db
-          .from("class_subjects")
-          .select("class_id, subject_id")
-          .in("class_id", classTeacherIds)
-      : Promise.resolve({
-          data: [] as {
-            class_id: string;
-            subject_id: string;
-          }[],
-          error: null,
-        }),
 
     db
       .from("students")
@@ -89,7 +74,6 @@ export async function GET() {
   if (
     classes.error ||
     subjects.error ||
-    classSubjects.error ||
     students.error ||
     allPositions.error ||
     personalPositions.error
@@ -97,7 +81,6 @@ export async function GET() {
     console.error("teacher/me failed", {
       classes: classes.error,
       subjects: subjects.error,
-      classSubjects: classSubjects.error,
       students: students.error,
       allPositions: allPositions.error,
       personalPositions: personalPositions.error,
@@ -152,7 +135,7 @@ export async function GET() {
       const ids = new Set<string>(
         isClassTeacher
           ? (
-              (classSubjects.data ?? []) as {
+              (allPositions.data ?? []) as {
                 class_id: string;
                 subject_id: string;
               }[]

@@ -25,32 +25,46 @@ export async function POST(request: Request) {
   const classId: string = me.o_class_id;
   const now = Date.now();
 
-  const { data: cur } = await sb.from("terms").select("term, session").eq("is_active", true).maybeSingle();
-
-  // Prefect role for the current session (none if the student has no role)
-  let prefect: { role: string; session: string } | null = null;
-  if (cur?.session) {
-    const { data: pf } = await sb.from("prefects").select("role").eq("student_id", studentId).eq("session", cur.session).maybeSingle();
-    if (pf?.role) prefect = { role: pf.role, session: cur.session };
-  }
-
-  // Notices for this student's class (or all classes) that have not expired, newest first
+  // DKPS dashboard performance: only start queries after verified student login.
+  // Independent reads run concurrently; dependent reads use the verified scope.
   const nowIso = new Date(now).toISOString();
-  const { data: nts } = await sb.from("notices")
-    .select("id, title, body, created_at")
-    .or(`class_id.is.null,class_id.eq.${classId}`)
-    .or(`hide_after.is.null,hide_after.gt.${nowIso}`)
-    .order("created_at", { ascending: false }).limit(3);
-
-  const { data: asms } = await sb.from("assessments")
-    .select("id, kind, subject_id, start_at, end_at, opens_at, closes_at, is_start_locked")
-    .eq("class_id", classId).eq("is_published", true);
+  const [{ data: cur }, { data: nts }, { data: asms }, { data: asgs }, { data: stu }, { data: cs }, { data: mine }] = await Promise.all([
+    sb.from("terms").select("term, session").eq("is_active", true).maybeSingle(),
+    sb.from("notices").select("id, title, body, created_at")
+      .or(`class_id.is.null,class_id.eq.${classId}`)
+      .or(`hide_after.is.null,hide_after.gt.${nowIso}`)
+      .order("created_at", { ascending: false }).limit(3),
+    sb.from("assessments").select("id, kind, subject_id, start_at, end_at, opens_at, closes_at, is_start_locked")
+      .eq("class_id", classId).eq("is_published", true),
+    sb.from("assignments").select("id, subject_id, title, due_at")
+      .eq("class_id", classId).eq("is_published", true).order("created_at", { ascending: false }),
+    sb.from("students").select("previous_login_id").eq("login_id", loginId).maybeSingle(),
+    sb.from("class_subjects").select("subject_id, position").eq("class_id", classId).order("position"),
+    sb.from("student_subjects").select("subject_id").eq("student_id", studentId),
+  ]);
   const asmList = asms ?? [];
-  const { data: atts } = asmList.length
-    ? await sb.from("attempts").select("assessment_id, submitted_at").eq("student_id", studentId).in("assessment_id", asmList.map((a) => a.id))
-    : { data: [] as { assessment_id: string; submitted_at: string | null }[] };
+  const asgList = asgs ?? [];
+  const ids = [loginId];
+  if (stu?.previous_login_id) ids.push(stu.previous_login_id);
+  const [{ data: pf }, { data: atts }, { data: subs }, { data: res }] = await Promise.all([
+    cur?.session
+      ? sb.from("prefects").select("role").eq("student_id", studentId).eq("session", cur.session).maybeSingle()
+      : Promise.resolve({ data: null }),
+    asmList.length
+      ? sb.from("attempts").select("assessment_id, submitted_at").eq("student_id", studentId).in("assessment_id", asmList.map(a => a.id))
+      : Promise.resolve({ data: [] as { assessment_id: string; submitted_at: string | null }[] }),
+    asgList.length
+      ? sb.from("assignment_submissions").select("assignment_id, score").eq("student_id", studentId).in("assignment_id", asgList.map(a => a.id))
+      : Promise.resolve({ data: [] as { assignment_id: string; score: number | null }[] }),
+    sb.from("student_results").select("term, session, grade, average, teacher_remark, school_remark")
+      .in("login_id", ids).order("created_at", { ascending: false }),
+  ]);
+  const prefect = cur?.session && pf?.role ? { role: pf.role, session: cur.session } : null;
+  const attemptByAssessment = new Map<string, { assessment_id: string; submitted_at: string | null }>();
+  for (const attempt of atts ?? []) if (!attemptByAssessment.has(attempt.assessment_id)) attemptByAssessment.set(attempt.assessment_id, attempt);
+  const submittedAssignments = new Set((subs ?? []).map(s => s.assignment_id));
   const openTests = asmList.filter((a) => {
-    const att = (atts ?? []).find((t) => t.assessment_id === a.id);
+    const att = attemptByAssessment.get(a.id);
     if (att?.submitted_at) return false;
     if (a.is_start_locked && !att) return false;
     const start = a.start_at ?? a.opens_at;
@@ -61,21 +75,14 @@ export async function POST(request: Request) {
   });
   // Tests not yet submitted and not yet over (open now or opening later), for the Coming up list
   const liveTests = asmList.filter((a) => {
-    const att = (atts ?? []).find((t) => t.assessment_id === a.id);
+    const att = attemptByAssessment.get(a.id);
     if (att?.submitted_at) return false;
     const end = a.end_at ?? a.closes_at;
     return !(end && new Date(end).getTime() < now);
   });
 
-  const { data: asgs } = await sb.from("assignments")
-    .select("id, subject_id, title, due_at")
-    .eq("class_id", classId).eq("is_published", true).order("created_at", { ascending: false });
-  const asgList = asgs ?? [];
-  const { data: subs } = asgList.length
-    ? await sb.from("assignment_submissions").select("assignment_id, score").eq("student_id", studentId).in("assignment_id", asgList.map((a) => a.id))
-    : { data: [] as { assignment_id: string; score: number | null }[] };
   const todo = asgList.filter((a) => {
-    if ((subs ?? []).some((s) => s.assignment_id === a.id)) return false;
+    if (submittedAssignments.has(a.id)) return false;
     return !(a.due_at && new Date(a.due_at).getTime() < now);
   });
   // Nearest deadline first; no deadline goes last
@@ -83,16 +90,7 @@ export async function POST(request: Request) {
   const todoByDeadline = [...todo].sort((x, y) => dueMs(x.due_at) - dueMs(y.due_at));
   const markedCount = (subs ?? []).filter((s) => s.score !== null && s.score !== undefined).length;
 
-  const ids = [loginId];
-  const { data: stu } = await sb.from("students").select("previous_login_id").eq("login_id", loginId).maybeSingle();
-  if (stu?.previous_login_id) ids.push(stu.previous_login_id);
-  const { data: res } = await sb.from("student_results")
-    .select("term, session, grade, average, teacher_remark, school_remark")
-    .in("login_id", ids).order("created_at", { ascending: false });
-
-  // The student's subjects: every subject of the class, unless the student has their own list (e.g. SSS electives)
-  const { data: cs } = await sb.from("class_subjects").select("subject_id, position").eq("class_id", classId).order("position");
-  const { data: mine } = await sb.from("student_subjects").select("subject_id").eq("student_id", studentId);
+  // Student elective filtering remains unchanged.
   const mySet = new Set((mine ?? []).map((x) => x.subject_id));
   const classSubIds = (cs ?? []).map((x) => x.subject_id).filter((id) => mySet.size === 0 || mySet.has(id));
 

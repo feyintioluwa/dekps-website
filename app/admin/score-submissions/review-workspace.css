@@ -1,0 +1,78 @@
+/* DKPS Phase 3 score review workspace. Scoped to the admin review modal. */
+html:has(.s14-admin .s14-review-overlay), body:has(.s14-admin .s14-review-overlay) { overflow: hidden; }
+.s14-admin .s14-review-overlay {
+  box-sizing: border-box; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  align-items: center; justify-content: center; overflow: hidden;
+}
+.s14-admin .s14-review-dialog {
+  display: flex; flex-direction: column; width: min(100%, 1080px); min-width: 0;
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - max(14px, env(safe-area-inset-top)) - max(14px, env(safe-area-inset-bottom)));
+  overflow: hidden; border: 1px solid #dfe4ea; border-top: 4px solid #d4ad58; border-radius: 16px;
+}
+.s14-admin .s14-review-heading { flex: 0 0 auto; align-items: center; gap: 10px; padding: 15px 16px; }
+.s14-admin .s14-review-heading > div { min-width: 0; }
+.s14-admin .s14-review-heading h2 { font-size: clamp(16px, 2.2vw, 20px); line-height: 1.35; overflow-wrap: anywhere; }
+.s14-admin .s14-review-heading p { font-size: 12px; line-height: 1.45; }
+.s14-admin .s14-review-heading > button { flex: none; min-height: 44px; margin: 0; }
+.s14-admin .s14-review-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.s14-admin .s14-review-details { padding: 14px 16px; gap: 10px; }
+.s14-admin .s14-review-details strong { overflow-wrap: anywhere; }
+.s14-admin .s14-review-summary { padding: 12px 16px; gap: 6px; line-height: 1.5; }
+.s14-admin .s14-review-search { padding: 12px 16px; }
+.s14-admin .s14-review-search input { box-sizing: border-box; min-width: 0; width: 100%; max-width: none; min-height: 44px; font-size: 16px; }
+.s14-admin .s14-review-table-wrap { max-height: none; overflow-x: auto; overflow-y: hidden; margin: 0 16px; border: 1px solid #dfe4ea; border-radius: 10px; }
+.s14-admin .s14-review-table { min-width: 0; width: 100%; table-layout: fixed; }
+.s14-admin .s14-review-table th { position: static; white-space: normal; line-height: 1.4; padding: 11px 9px; }
+.s14-admin .s14-review-table th:first-child { width: 29%; }
+.s14-admin .s14-review-table th:nth-child(2) { width: 17%; }
+.s14-admin .s14-review-table th:nth-child(3), .s14-admin .s14-review-table th:nth-child(4), .s14-admin .s14-review-table th:nth-child(5) { width: 12%; }
+.s14-admin .s14-review-table td { padding: 12px 9px; overflow-wrap: anywhere; }
+.s14-admin .s14-review-table td:nth-child(n+3):nth-child(-n+5) { font-variant-numeric: tabular-nums; }
+.s14-admin .s14-review-pagination { display: grid; gap: 10px; align-items: center; padding: 14px 16px; min-width: 0; border-top: 1px solid #eef1f5; margin-top: 10px; }
+.s14-admin .s14-review-pagination-info { display: grid; gap: 3px; color: #33465f; font-size: 12px; line-height: 1.5; }
+.s14-admin .s14-review-pagination-info small { color: #687385; font-size: 11px; }
+.s14-admin .s14-review-pagination-controls { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 7px; min-width: 0; }
+.s14-admin .s14-review-pagination-controls button { min-height: 44px; min-width: 0; margin: 0; padding: 8px; white-space: normal; }
+.s14-admin .s14-review-pagination-controls span { text-align: center; color: #071f3d; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.s14-admin .s14-review-footer { flex: 0 0 auto; padding: 12px 16px; gap: 9px; background: #fff; box-shadow: 0 -5px 18px rgba(7,31,61,.04); }
+.s14-admin .s14-review-footer > span { line-height: 1.45; }
+.s14-admin .s14-review-footer .s14-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); width: 100%; gap: 8px; }
+.s14-admin .s14-review-footer .s14-actions > button { width: 100%; min-height: 44px; margin: 0; line-height: 1.4; }
+.s14-admin .s14-review-footer .s14-actions > button:last-child:nth-child(3) { grid-column: 1 / -1; }
+.s14-admin .s14-review-footer .s14-actions > button:only-child { grid-column: 1 / -1; }
+.s14-admin .s14-review-cards { display: grid; padding: 0 12px; gap: 10px; }
+.s14-admin .s14-review-table-wrap { display: none; }
+.s14-admin .s14-review-student { border: 1px solid #dce5ef; border-radius: 12px; padding: 12px; min-width: 0; }
+.s14-admin .s14-review-student-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.s14-admin .s14-review-student-head > div { min-width: 0; display: grid; gap: 4px; }
+.s14-admin .s14-review-student-head strong { font-size: .86rem; overflow-wrap: anywhere; }
+.s14-admin .s14-review-student-head small { font-size: .72rem; color: #64748b; overflow-wrap: anywhere; }
+.s14-admin .s14-review-student-head > span { font-size: .72rem; overflow-wrap: anywhere; }
+.s14-admin .s14-review-marks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-top: 12px; }
+.s14-admin .s14-review-marks > div { background: #eff4fa; border-radius: 8px; padding: 8px 4px; text-align: center; display: grid; gap: 5px; min-width: 0; }
+.s14-admin .s14-review-marks > div:last-child { background: #071f3d; color: #d4ad58; }
+.s14-admin .s14-review-marks small { font-size: .64rem; }
+.s14-admin .s14-review-marks strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.s14-admin .s14-review-dialog button:focus-visible, .s14-admin .s14-review-dialog input:focus-visible, .s14-admin .s14-review-dialog summary:focus-visible { outline: 2px solid #1e5c98; outline-offset: 2px; }
+@media(min-width: 780px) {
+  .s14-admin .s14-review-overlay { padding: 24px; }
+  .s14-admin .s14-review-dialog { max-height: calc(100dvh - 48px); }
+  .s14-admin .s14-review-heading, .s14-admin .s14-review-footer { padding: 18px 24px; }
+  .s14-admin .s14-review-details { padding: 16px 24px; }
+  .s14-admin .s14-review-summary, .s14-admin .s14-review-search { padding: 13px 24px; }
+  .s14-admin .s14-review-table-wrap { display: block; margin: 0 24px; }
+  .s14-admin .s14-review-cards { display: none; }
+  .s14-admin .s14-review-search input { max-width: 390px; font-size: 14px; }
+  .s14-admin .s14-review-pagination { grid-template-columns: minmax(0,1fr) auto; padding: 14px 24px; }
+  .s14-admin .s14-review-pagination-controls { grid-template-columns: auto auto auto; }
+  .s14-admin .s14-review-pagination-controls button { padding: 9px 14px; }
+  .s14-admin .s14-review-footer .s14-actions { display: flex; width: auto; }
+  .s14-admin .s14-review-footer .s14-actions > button { width: auto; }
+}
+@media(max-width: 779px) { .s14-admin .s14-review-details { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-height: 470px) {
+  /* Keep controls reachable on unusually short viewports and with on-screen keyboards. */
+  .s14-admin .s14-review-dialog { overflow-y: auto; overscroll-behavior: contain; }
+  .s14-admin .s14-review-body { flex: 0 0 auto; overflow: visible; scrollbar-gutter: auto; }
+}

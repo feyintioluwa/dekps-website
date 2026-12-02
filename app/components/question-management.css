@@ -33,3 +33,49 @@
 .dk-qm-review-btn{width:100%;margin:0!important}
 .dk-qm-import-list{margin-top:12px;max-height:55vh;overflow-y:auto;min-width:0;overscroll-behavior:contain}
 @media(min-width:640px){.dk-qm-question,.dk-qm-support,.dk-qm-import{padding:16px!important}.dk-qm-actions button{flex:0 1 auto}.dk-qm-source{margin-left:0}.dk-qm-support>button,.dk-qm-review-btn{width:auto}.dk-qm-stats>div{padding:16px}}
+
+/* DKPS question-bank layout v2: scoped to the two reuse tools. */
+.adm .dk-bank { box-sizing:border-box; display:grid; gap:14px; container-type:inline-size; width:100%; max-width:100%; min-width:0; margin:14px 0; padding:14px; border:1px solid #dce4ed; border-radius:12px; background:#fff; overflow-wrap:anywhere; }
+.adm .dk-bank *, .adm .dk-bank *::before, .adm .dk-bank *::after { box-sizing:border-box; }
+.adm .dk-bank-head { display:grid; gap:12px; align-items:center; min-width:0; }
+.adm .dk-bank-head > div { min-width:0; }
+.adm .dk-bank h3 { margin:0 0 5px !important; color:#071f3d; font-size:1rem; line-height:1.4; }
+.adm .dk-bank p { margin:0 !important; font-size:.85rem; color:#536579; line-height:1.6; }
+.adm .dk-bank-body { display:grid; gap:14px; min-width:0; border-top:1px solid #e5ebf2; padding-top:14px; }
+.adm .dk-bank-empty { display:flex; align-items:flex-start; gap:12px; padding:14px; border:1px dashed #cbd5e1; border-radius:10px; background:#f6f8fb; min-width:0; }
+.adm .dk-bank-empty-icon { flex:0 0 40px; height:40px; display:grid; place-items:center; background:#f4e8cb; color:#72541b; border-radius:9px; }
+.adm .dk-bank-empty > div { min-width:0; }
+.adm .dk-bank-empty strong { display:block; margin-bottom:4px; color:#071f3d; font-size:.9rem; line-height:1.45; }
+.adm .dk-bank .dk-bank-field { display:grid; gap:6px; color:#33465f; font-size:.82rem; font-weight:650; min-width:0; margin:0 !important; }
+.adm .dk-bank .dk-bank-field > :is(input, select) { box-sizing:border-box; width:100%; max-width:100%; min-width:0; height:46px; min-height:46px; padding:10px 12px; margin:0 !important; border:1px solid #cbd5e1; border-radius:8px; font:inherit; font-size:16px; line-height:1.4; color:#18212f; background:#fff; }
+.adm .dk-bank .dk-bank-field > select { text-overflow:ellipsis; }
+.adm .dk-bank .dk-bank-field > input[aria-invalid=true] { border-color:#9e1824; }
+.adm .dk-bank button { display:inline-flex; justify-content:center; align-items:center; width:100%; max-width:100%; min-width:0; min-height:46px; padding:10px 14px; margin:0 !important; border:1px solid #071f3d; border-radius:8px; color:#fff; background:#071f3d; font:inherit; font-size:.83rem; line-height:1.4; font-weight:700; white-space:normal; text-align:center; overflow-wrap:anywhere; }
+.adm .dk-bank button.dk-bank-secondary { color:#071f3d; background:#fff; border-color:#cbd5e1; }
+.adm .dk-bank button.dk-bank-secondary:hover:not(:disabled) { color:#071f3d; background:#edf3fa; border-color:#9baec2; }
+.adm .dk-bank button.dk-bank-primary:hover:not(:disabled) { background:#123e70; }
+.adm .dk-bank button:disabled { opacity:1; color:#66768a; background:#edf1f6; border-color:#dce4ed; cursor:not-allowed; }
+.adm .dk-bank :is(button, input, select):focus-visible { outline:2px solid #1e5c98; outline-offset:2px; }
+.adm .dk-bank-tools, .adm .dk-bank-actions, .adm .dk-bank-footer, .adm .dk-bank-pull-row { display:grid; gap:10px; min-width:0; align-items:center; }
+.adm .dk-bank .dk-bank-count { color:#536579; font-size:.8rem; font-weight:650; line-height:1.4; }
+.adm .dk-bank-list { display:grid; gap:6px; min-width:0; max-height:320px; overflow:auto; overscroll-behavior:contain; padding:3px; }
+.adm .dk-bank .dk-bank-check { display:flex; align-items:flex-start; gap:10px; min-width:0; min-height:44px; padding:11px; margin:0 !important; border:1px solid #e1e7ef; border-radius:8px; background:#f8fafc; cursor:pointer; }
+.adm .dk-bank .dk-bank-check:hover { background:#edf3fa; }
+.adm .dk-bank .dk-bank-check > input[type=checkbox] { appearance:auto; flex:0 0 18px; width:18px; height:18px; margin:2px 0 0 !important; padding:0; accent-color:#071f3d; }
+.adm .dk-bank .dk-bank-check > span { flex:1; min-width:0; overflow-wrap:anywhere; color:#33465f; font-size:.85rem; line-height:1.5; white-space:pre-wrap; }
+.adm .dk-bank-fieldset { border:0; padding:0; margin:0; min-width:0; }
+.adm .dk-bank-fieldset > legend { color:#33465f; font-size:.82rem; font-weight:650; padding:0; margin-bottom:6px; }
+.adm .dk-bank .dk-bank-error, .adm .dk-bank .dk-bank-error p { color:#9e1824; }
+.adm .dk-bank-error { display:grid; gap:8px; min-width:0; }
+.adm .dk-bank-footer { border-top:1px solid #e5ebf2; padding-top:12px; }
+@container (min-width:480px) {
+  .adm .dk-bank-head { grid-template-columns:minmax(0,1fr) auto; }
+  .adm .dk-bank-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .adm .dk-bank-pull-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:end; }
+  .adm .dk-bank-footer > button { width:auto; justify-self:start; }
+}
+@container (min-width:700px) {
+  .adm .dk-bank-tools { grid-template-columns:minmax(0,1fr) minmax(0,auto); }
+  .adm .dk-bank-actions { grid-template-columns:repeat(2,minmax(130px,auto)); }
+  .adm .dk-bank-pull-row { grid-template-columns:minmax(120px,220px) minmax(0,auto); justify-content:start; }
+}

@@ -179,6 +179,7 @@ async function currentTerm(t: TeacherCtx): Promise<Term | null> {
 
 
 
+// DKPS portal speed stage 2
 export async function GET(request: Request) {
 
   const t = await getTeacher();
@@ -199,7 +200,7 @@ export async function GET(request: Request) {
 
   try {
 
-    const term = await currentTerm(t);
+    const [term, pairs] = await Promise.all([currentTerm(t), allowedPairs(t)]);
 
 
 
@@ -219,7 +220,7 @@ export async function GET(request: Request) {
 
 
 
-    const pairs = await allowedPairs(t);
+
 
     const classIds = [...new Set(pairs.map((p) => p.class_id))];
 
@@ -304,7 +305,7 @@ export async function GET(request: Request) {
       subjectIds = subjectIds.filter(id=>!configured.has(id));
     }
     if (componentScoringEnabled() && !subjectIds.length) return NextResponse.json({term:termInfo,students:[],subjects:[],studentSubjects:[],scores:[],editableSubjectIds:[],frozenSubjectIds:[]});
-    const [students, cs, subs] = await Promise.all([
+    const [students, cs, subs, studentOrder, subjectOrder, frozenResult] = await Promise.all([
 
       db
 
@@ -346,6 +347,15 @@ export async function GET(request: Request) {
 
         .in("id", subjectIds),
 
+
+      db.from("teacher_student_order").select("student_id, position")
+        .eq("teacher_id", t.teacher.id).eq("class_id", classId),
+      db.from("teacher_global_subject_order").select("subject_id, position")
+        .eq("teacher_id", t.teacher.id),
+    
+      studentView && term
+      ? db.from("score_submissions").select("subject_id").eq("term_id", term.id).eq("class_id", classId).in("status", ["pending", "approved"])
+      : null,
     ]);
 
 
@@ -371,11 +381,7 @@ export async function GET(request: Request) {
 
 
     const allClassSubjectIds = (cs.data ?? []).map(x => x.subject_id);
-    const extraSubjects = studentView
-      ? await db.from("subjects").select("id, name").in("id", allClassSubjectIds.length ? allClassSubjectIds : ["00000000-0000-0000-0000-000000000000"])
-      : null;
-    if (extraSubjects?.error) return fail("Could not load class subjects.");
-    const availableSubjects = studentView ? (extraSubjects?.data ?? []) : (subs.data ?? []);
+    const availableSubjects = subs.data ?? [];
     const subjects = (cs.data ?? [])
       .filter(x => studentView || subjectIds.includes(x.subject_id))
 
@@ -394,12 +400,6 @@ export async function GET(request: Request) {
 
 
     // Personal orders apply to every school level, without changing permissions.
-    const [studentOrder, subjectOrder] = await Promise.all([
-      db.from("teacher_student_order").select("student_id, position")
-        .eq("teacher_id", t.teacher.id).eq("class_id", classId),
-      db.from("teacher_global_subject_order").select("subject_id, position")
-        .eq("teacher_id", t.teacher.id),
-    ]);
     if (studentOrder.error || subjectOrder.error) {
       return fail("Could not load your personal arrangement.");
     }
@@ -504,9 +504,6 @@ export async function GET(request: Request) {
 
 
 
-    const frozenResult = studentView && term
-      ? await db.from("score_submissions").select("subject_id").eq("term_id", term.id).eq("class_id", classId).in("status", ["pending", "approved"])
-      : null;
     if (frozenResult?.error) return fail("Could not verify submission locks.");
     return NextResponse.json({
 

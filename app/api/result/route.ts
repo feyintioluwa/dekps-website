@@ -1,3 +1,5 @@
+// DKPS partial publication integration v1
+import { partialPublicationEnabled } from "@/lib/publication-staging-server";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -78,7 +80,7 @@ export async function POST(request: Request) {
   if (resultId !== null) {
     const { data: row } = await supabase
       .from("student_results")
-      .select(COLUMNS)
+      .select(partialPublicationEnabled() ? COLUMNS + ",dkps_is_partial" : COLUMNS)
       .eq("id", resultId)
       .in("login_id", ids)
       .maybeSingle();

@@ -10,9 +10,10 @@ import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
 import "../../components/question-management.css";
 import QuestionFileImport from "../../components/QuestionFileImport";
-import QuestionBank from "../../components/QuestionBank";
+import QuestionBank, { RandomQuestionPull } from "../../components/QuestionBank";
 import AssessmentFormatFields, { canCreateFormat } from "./AssessmentFormatFields";
 import AssessmentLanding, { assessmentLabel, termLabel, type Assessment } from "./AssessmentLanding";
+import BulkAssessmentControls, { eligibleFor, type BulkAction } from "./BulkAssessmentControls";
 import "../teacher.css";
 import "../../admin/students/admin.css";
 import "../teacher-dashboard-overview.css";
@@ -57,6 +58,7 @@ function TeacherCbt() {
   const [links, setLinks] = useState<Link[]>([]);
   const [terms, setTerms] = useState<Record<string, unknown>[] | null>(null);
   const [asms, setAsms] = useState<Asm[]>([]);
+  const [createdBatch, setCreatedBatch] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [f, setF] = useState({ termId: "", subjectId: "", kind: "test1", maxScore: "40", duration: "30", instructions: "" });
   const [classIds, setClassIds] = useState<string[]>([]);
@@ -147,6 +149,7 @@ function TeacherCbt() {
       setView("manage");
       window.scrollTo({ top: 0 });
       setAlsoSel(new Set<string>(d.ids.slice(1)));
+      setCreatedBatch(Array.isArray(d.ids) ? d.ids : []);
       setMsg(
         `Created for ${d.ids.length} class(es). Now add questions below.` +
         (d.skipped?.length ? ` Skipped (you do not teach this subject there): ${d.skipped.join(", ")}.` : "")
@@ -166,6 +169,43 @@ function TeacherCbt() {
     } catch (e) { setMsg((e as Error).message); }
     finally { setBusy(false); }
   }
+  // Bulk actions reuse the authorized single-assessment API, never bypass its checks.
+  async function applyBulk(action: BulkAction, ids: string[]) {
+    if (busy || creating || loadError || !termId) return;
+    const picked = new Set(ids);
+    const targets = Array.from(new Map(asms.filter(a => picked.has(a.id) && a.term_id === termId && eligibleFor(a, action)).map(a => [a.id, a])).values());
+    if (!targets.length) return;
+    if (action === "publish" && qtext.trim()) {
+      toast("Save or clear your unsaved question draft before publishing.", "err"); return;
+    }
+    const verb = action[0].toUpperCase() + action.slice(1);
+    const describe = (a: Asm) => `${name(subjects,a.subject_id)} · ${name(classes,a.class_id)} · ${assessmentLabel(a)} (${a.max_score} marks)`;
+    const scope = targets.slice(0, 8).map(describe).join("; ") + (targets.length > 8 ? `; and ${targets.length - 8} more` : "");
+    await guard(async () => {
+      if (!(await ask({ title: `${verb} ${targets.length} assessment(s)?`, message: `${scope}. ${action === "lock" ? "New attempts will be blocked; existing attempts may continue." : action === "unlock" ? "Class access codes and scheduled windows still apply." : action === "unpublish" ? "Students will no longer be able to start these assessments; this may affect existing attempts." : "Saved questions and scoring configuration must be ready. Existing access settings remain in effect."} Each assessment is updated separately; any failures will be reported.`, confirmText: `${verb} (${targets.length})`, danger: action === "lock" || action === "unpublish" }))) return;
+      if (action === "publish") {
+        const invalid: string[] = [];
+        for (const a of targets) {
+          try { const d = await post({ action: "listQuestions", assessmentId: a.id }); if (!Array.isArray(d.questions) || !d.questions.length) invalid.push(`${describe(a)}: no saved questions`); }
+          catch (e) { invalid.push(`${describe(a)}: ${e instanceof Error ? e.message : "could not check questions"}`); }
+        }
+        if (invalid.length) throw new Error(`Nothing published. ${invalid.join("; ")}`);
+      }
+      const succeeded: string[] = [], failures: string[] = [];
+      for (const a of targets) {
+        try {
+          await post({ action: action === "lock" || action === "unlock" ? "assessmentLock" : "publish", assessmentId: a.id, value: action === "lock" || action === "publish" });
+          succeeded.push(a.id);
+        } catch (e) { failures.push(`${describe(a)}: ${e instanceof Error ? e.message : "Request failed"}`); }
+      }
+      const done = new Set(succeeded);
+      setAsms(prev => prev.map(a => !done.has(a.id) ? a : action === "lock" || action === "unlock" ? { ...a, is_start_locked: action === "lock" } : { ...a, is_published: action === "publish" }));
+      await load();
+      const message = `${verb}: ${succeeded.length} successful, ${failures.length} failed.${failures.length ? " " + failures.join("; ") : ""}`;
+      setMsg(message); toast(message, failures.length ? "err" : "ok");
+    });
+  }
+
   async function changeAssessmentLock(value: boolean) {
     const assessment = asms.find(a => a.id === sel);
     if (busy || !assessment?.is_published || !!assessment.is_start_locked === value) return;
@@ -245,6 +285,7 @@ function TeacherCbt() {
     catch (e) { if (selectedRef.current === id && seq === questionSeq.current) setMsg((e as Error).message); }
   }
   function selectAsm(id: string, dur?: string, instr?: string) {
+    setCreatedBatch([]);
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
@@ -309,9 +350,12 @@ function TeacherCbt() {
     await loadQuestions(); loadResults(); setMsg("Removed from the exam.");
   });
   async function pull() {
-    if (busy || !sel) return;
+    if (busy || !sel || !cur || cur.kind !== "exam") return;
+    const count = Number(pullN);
+    const sourceIds = asms.filter(a => a.kind === "test1" && a.subject_id === cur.subject_id && a.id !== sel && srcSel.has(a.id)).map(a => a.id);
+    if (!sourceIds.length || !/^\d+$/.test(pullN.trim()) || !Number.isInteger(count) || count < 1 || count > 200) return;
     await guard(async () => {
-      const d = await post({ action: "pull", assessmentId: sel, sourceIds: [...srcSel], count: Number(pullN) });
+      const d = await post({ action: "pull", assessmentId: sel, sourceIds, count });
       setMsg(`${d.added} questions pulled into this exam (${d.available} were available).`);
       await Promise.all([loadResults(), loadQuestions()]);
     });
@@ -331,6 +375,7 @@ function TeacherCbt() {
     selectAsm(""); setQtext(""); setView("landing"); setMsg(""); window.scrollTo({top:0});
   }
   function openAssessment(id: string, showResults = false) {
+    if (busy || creating || guardedActionInFlight.current) return;
     if (!asms.some(a => a.id === id)) return;
     selectAsm(id); setQtext(""); setMsg("");
     if (!asms.find(a => a.id === id)?.is_published) setLastDraft(id);
@@ -338,6 +383,7 @@ function TeacherCbt() {
     if (showResults) { setResultsFirst(true); void loadResults(id); }
   }
   function startCreate(classId?: string, subjectId?: string) {
+    if (busy || creating || guardedActionInFlight.current) return;
     const active = terms?.filter(t => t.is_active === true);
     const current = active?.length === 1 ? String(active[0].id) : "";
     setF({termId:termId || current,subjectId:subjectId ?? "",kind:"test1",maxScore:"40",duration:"30",instructions:""});
@@ -375,7 +421,7 @@ function TeacherCbt() {
       {msg && <p className="adm-msg" role="status">{msg}</p>}
       {loadError && classes.length > 0 && !signedOut && <div className="cbt6-notice" role="alert">{loadError} <button type="button" className="tch-link tch-back cbt6-back" onClick={() => void load()}>Retry loading</button></div>}
       {signedOut ? <section className="adm tch-card"><h1>Session ended</h1><p><a href="/teacher">Sign in again</a>.</p></section> : !loaded ? <section className="adm tch-card" aria-busy="true"><p>Loading your assessments…</p></section> : loadError && !classes.length ? <section className="adm tch-card"><p role="alert">{loadError}</p><button type="button" onClick={() => void load()}>Try again</button></section> : !classes.length ? <section className="adm tch-card"><h1>Tests &amp; Exams</h1><p>You have no assigned classes or subjects yet. Please see the school admin.</p><a href="/teacher">Back to dashboard</a></section> : view === "landing" ? (
-        <AssessmentLanding classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft}/>
+        <AssessmentLanding classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk}/>
       ) : (
         <>
           <button className="tch-link tch-back cbt6-back" type="button" disabled={busy || creating} onClick={() => void backToLanding()}>← Assessment centre</button>
@@ -431,6 +477,12 @@ function TeacherCbt() {
                     <button disabled={busy} onClick={() => void loadResults()}>View results</button>
                     <button disabled={busy || !cur} onClick={finalize}>Finalize overdue</button>
                   </div>
+                  {createdBatch.length > 1 && createdBatch.includes(sel) && cur && <BulkAssessmentControls
+                    key={createdBatch.join("|")}
+                    title="Publish or manage newly created classes"
+                    label={assessmentLabel} items={asms.filter(a => createdBatch.includes(a.id) && a.term_id === cur.term_id && a.subject_id === cur.subject_id)}
+                    classes={classes} subjects={subjects} busy={busy || creating || !!loadError}
+                    onApply={applyBulk} initiallyOpen initiallySelected />}
                   {resultsFirst && resultsPanel}
                   <h3>Test details</h3>
                   <div className="adm-row">
@@ -512,7 +564,7 @@ function TeacherCbt() {
 
                   {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
               <h3>Add questions</h3>
-                  <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>name(classes,a.class_id)+" · "+assessmentLabel(asms.find(x=>x.id===a.id)!)+" · "+(a.is_published?"Published":"Draft")} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                  <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
@@ -539,21 +591,11 @@ function TeacherCbt() {
                   <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
 
                   {cur?.kind === "exam" && (
-                    <>
-                      <h3>Build exam from tests (question bank)</h3>
-                      <p style={{ fontSize: ".85rem", color: "#687385" }}>Tick your source tests, choose how many random questions to pull. Duplicates are skipped.</p>
-                      {asms.filter((a) => a.kind === "test1" && a.subject_id === cur.subject_id).map((a) => (
-                        <label key={a.id} style={{ display: "block" }}>
-                          <input type="checkbox" style={chk} checked={srcSel.has(a.id)}
-                            onChange={() => { const n = new Set(srcSel); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); setSrcSel(n); }} />
-                          {name(classes, a.class_id)} test
-                        </label>
-                      ))}
-                      <div className="adm-row" style={{ marginTop: 8 }}>
-                        <input value={pullN} onChange={(e) => setPullN(e.target.value)} placeholder="How many" />
-                        <button disabled={!srcSel.size} onClick={pull}>Pull random questions</button>
-                      </div>
-                    </>
+                    <RandomQuestionPull key={"random-pull-"+sel}
+                      sources={asms.filter(a=>a.kind==="test1"&&a.subject_id===cur.subject_id&&a.id!==sel)}
+                      label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}}
+                      disabled={busy} selected={srcSel} onSelect={setSrcSel}
+                      count={pullN} onCount={setPullN} onPull={pull} />
                   )}
 
                   {!resultsFirst && resultsLoaded && resultsPanel}

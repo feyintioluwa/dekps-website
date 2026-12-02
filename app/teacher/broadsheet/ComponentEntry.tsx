@@ -1,4 +1,6 @@
 "use client";
+// DKPS partial publication integration v1
+import { isPublishedSubject } from "@/lib/publication-locks";
 import { useEffect, useMemo, useState } from "react";
 import { useConfirm, useNotice, useInputDialog } from "@/lib/dialog";
 import { components, summarizeComponents, isComponentMark, type CaMode, type ExamMode, type ComponentId, type ComponentValues, type ScorePlan } from "@/lib/assessment-components";
@@ -38,6 +40,7 @@ type Data = {
         subject_id: string;
     }[];
     published: string[];
+    publishedSubjects?: Record<string,string[]>;
     term: {
         id: string;
         term: string;
@@ -100,7 +103,7 @@ export default function ComponentEntry({ classes, onDirtyChange, onBusyChange }:
     finally {
         setLoading(false);
     } }
-    function locked(p: Plan, s: Student) { return p.locked || !!data?.published.includes(s.login_id); }
+    function locked(p: Plan, s: Student) { return p.locked || isPublishedSubject(data, s.login_id, p.subject_id); }
     function fieldList(p: Plan) { return components(model(p)); }
     function configurationValid(p: Plan) { const f = fieldList(p); return f.length === p.fields.length && f.every(x => p.fields.some(y => y.component === x.id && y.max_score === x.max && y.source === x.source)); }
     function values(p: Plan, s: Student) { const v: ComponentValues = {}; for (const f of fieldList(p)) {
@@ -204,7 +207,7 @@ export default function ComponentEntry({ classes, onDirtyChange, onBusyChange }:
         }
     }
     const plan = data?.plans.find(p => p.id === planId), student = data?.students.find(s => s.id === studentId);
-    async function requestCorrection(p: Plan, s: Student, f: ReturnType<typeof components>[number]) { if (!data || busy || !online || f.source !== "manual" || !data.published.includes(s.login_id) || dirty)
+    async function requestCorrection(p: Plan, s: Student, f: ReturnType<typeof components>[number]) { if (!data || busy || !online || f.source !== "manual" || !isPublishedSubject(data, s.login_id, p.subject_id) || dirty)
         return; const old = original[key(p.id, s.id, f.id)]; if (old == null || old === "")
         return; const value = await inputDialog({ title: `Correct ${f.label}`, message: `${s.name} · ${p.name} · current score ${old}/${f.max}`, placeholder: `New score (0–${f.max})`, required: true }); if (value === null)
         return; if (!/^\d+$/.test(value.trim()) || !isComponentMark(Number(value), f.max) || Number(value) === Number(old)) {
@@ -229,7 +232,7 @@ export default function ComponentEntry({ classes, onDirtyChange, onBusyChange }:
         setBusy(false);
     } }
     function card(p: Plan, s: Student) { const summary = summarizeComponents(model(p), values(p, s)); const disabled = busy || loading || stale || locked(p, s) || !configurationValid(p); return <article className="ce-card" key={`${p.id}|${s.id}`}><div className="ce-card-head"><div><h3>{mode === "subject" ? s.name : p.name}</h3><small>{mode === "subject" ? s.login_id : s.login_id}</small></div><span className="ce-status">{locked(p, s) ? "Locked" : summary.invalid.length ? "Invalid marks" : summary.complete ? "Complete" : "Incomplete"}</span></div><div className="ce-fields">{fieldList(p).map(f => { const k = key(p.id, s.id, f.id); return <label key={f.id}><span>{f.label} /{f.max}</span><input type="text" inputMode="numeric" aria-label={`${s.name} ${p.name} ${f.label}`} value={draft[k] ?? ""} placeholder="—" readOnly={f.source === "cbt"} disabled={disabled} onChange={e => { if (f.source === "manual" && /^\d{0,3}$/.test(e.target.value))
-        setDraft(prev => ({ ...prev, [k]: e.target.value })); }} aria-invalid={summary.invalid.includes(f.id)}/><small>{f.source === "cbt" ? "Automatic CBT · locked" : "Manual entry"}</small>{data?.published.includes(s.login_id) && f.source === "manual" && original[k] !== undefined && <button type="button" disabled={busy || loading || !online || stale || dirty} onClick={() => void requestCorrection(p, s, f)}>Request correction</button>}</label>; })}</div><div className="ce-totals">{([["CA /40", summary.ca], ["Exam /60", summary.exam], ["Total /100", summary.total]] as const).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value ?? "—"}</strong></div>)}</div>{!configurationValid(p) && <p role="alert">Assessment configuration does not match the scoring model. Contact Admin.</p>}</article>; }
+        setDraft(prev => ({ ...prev, [k]: e.target.value })); }} aria-invalid={summary.invalid.includes(f.id)}/><small>{f.source === "cbt" ? "Automatic CBT · locked" : "Manual entry"}</small>{isPublishedSubject(data, s.login_id, p.subject_id) && f.source === "manual" && original[k] !== undefined && <button type="button" disabled={busy || loading || !online || stale || dirty} onClick={() => void requestCorrection(p, s, f)}>Request correction</button>}</label>; })}</div><div className="ce-totals">{([["CA /40", summary.ca], ["Exam /60", summary.exam], ["Total /100", summary.total]] as const).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value ?? "—"}</strong></div>)}</div>{!configurationValid(p) && <p role="alert">Assessment configuration does not match the scoring model. Contact Admin.</p>}</article>; }
     function saveButton(p: Plan, onlyStudent?: string) { const changes = rowsFor(p, onlyStudent).length; return <button type="button" className="ce-primary" disabled={!changes || p.locked || busy || loading || stale || !online || !configurationValid(p)} onClick={() => void save(p, onlyStudent)}>{busy ? "Saving…" : `Save ${p.name} (${changes})`}</button>; }
     return <section className="ce"><div className="bs-panel ce-toolbar"><h2>Assessment component scores</h2><p>For configured subjects only. Normal subjects remain in the original By Subject and By Student tabs.</p><div className="ce-switch"><button type="button" disabled={busy || loading} aria-pressed={mode === "subject"} onClick={() => setMode("subject")}>By Subject</button><button type="button" disabled={busy || loading} aria-pressed={mode === "student"} onClick={() => setMode("student")}>By Student</button></div><div className="ce-selects"><label>Class<select value={classId} disabled={busy || loading} onChange={async (e) => { const id = e.target.value; if (await confirmDiscard()) {
         setDraft({});

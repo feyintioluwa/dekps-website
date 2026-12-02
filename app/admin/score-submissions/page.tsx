@@ -1,8 +1,11 @@
 "use client";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useAdminKey} from "../AdminShell";
 import {useConfirm,useInputDialog,useToast} from "@/lib/dialog";
 import "../../teacher/score-submissions/submissions.css";
+import "./review-workspace.css";
+// DKPS Phase 3 score review workspace
+const REVIEW_PAGE_SIZE=10;
 type Item={id:string;class_name:string;subject_name:string;teacher_name:string;status:string;review_note:string;submitted_at:string|null};
 type Filter="pending"|"all"|"approved"|"returned"|"withdrawn";
 type ReviewRow={student_id:string;login_id:string;name:string;ca:number|null;exam:number|null;total:number|null;complete:boolean;issue:string;fields?:{label:string;max:number;source:string;score:number|null}[]};
@@ -17,16 +20,37 @@ export default function Page(){
  const [reviewError,setReviewError]=useState("");
  const [reviewed,setReviewed]=useState<string[]>([]);
  const [reviewSearch,setReviewSearch]=useState("");
+ const [reviewPage,setReviewPage]=useState(1);
+ const reviewRequest=useRef<AbortController|null>(null);
+ const reviewDialog=useRef<HTMLElement|null>(null);
+ const reviewBody=useRef<HTMLDivElement|null>(null);
  const reviewRows=useMemo(()=>review?.rows.filter(r=>`${r.name} ${r.login_id}`.toLowerCase().includes(reviewSearch.trim().toLowerCase()))??[],[review,reviewSearch]);
+ const reviewPageCount=Math.max(1,Math.ceil(reviewRows.length/REVIEW_PAGE_SIZE));
+ const currentReviewPage=Math.min(reviewPage,reviewPageCount);
+ const reviewStart=(currentReviewPage-1)*REVIEW_PAGE_SIZE;
+ const pageRows=reviewRows.slice(reviewStart,reviewStart+REVIEW_PAGE_SIZE);
+ const changeReviewPage=(page:number)=>{
+  setReviewPage(Math.min(reviewPageCount,Math.max(1,page)));
+  reviewBody.current?.scrollTo({top:0});
+ };
  const openReview=useCallback(async(id:string)=>{
-  setReviewId(id);setReview(null);setReviewError("");setReviewSearch("");setReviewLoading(true);
-  try{const r=await fetch(`/api/admin/score-submissions?id=${encodeURIComponent(id)}`,{headers:{"x-admin-key":key},cache:"no-store"});
+  reviewRequest.current?.abort();
+  const controller=new AbortController();reviewRequest.current=controller;
+  setReviewId(id);setReview(null);setReviewError("");setReviewSearch("");setReviewPage(1);setReviewLoading(true);
+  try{const r=await fetch(`/api/admin/score-submissions?id=${encodeURIComponent(id)}`,{headers:{"x-admin-key":key},cache:"no-store",signal:controller.signal});
    const d=await r.json().catch(()=>null);if(!r.ok)throw Error(d?.error||"Could not load score sheet.");
-   setReview(d as Review);
-  }catch(e){setReviewError(e instanceof Error?e.message:"Network error");}
-  finally{setReviewLoading(false);}
+   if(!controller.signal.aborted&&reviewRequest.current===controller)setReview(d as Review);
+  }catch(e){if(!controller.signal.aborted&&reviewRequest.current===controller)setReviewError(e instanceof Error?e.message:"Network error");}
+  finally{if(!controller.signal.aborted&&reviewRequest.current===controller)setReviewLoading(false);}
  },[key]);
- const closeReview=()=>{if(!busy){setReviewId(null);setReview(null);setReviewError("");}};
+ const closeReview=()=>{if(!busy){reviewRequest.current?.abort();reviewRequest.current=null;setReviewId(null);setReview(null);setReviewError("");setReviewLoading(false);}};
+ useEffect(()=>()=>reviewRequest.current?.abort(),[]);
+ useEffect(()=>{
+  if(!reviewId)return;
+  const opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  reviewDialog.current?.querySelector<HTMLButtonElement>(".s14-review-heading button")?.focus({preventScroll:true});
+  return ()=>{if(opener?.isConnected)opener.focus({preventScroll:true});};
+ },[reviewId]);
  const load=useCallback(async()=>{if(!key){setLoading(false);return;}setLoading(true);try{const r=await fetch("/api/admin/score-submissions",{headers:{"x-admin-key":key},cache:"no-store"});const d=await r.json().catch(()=>null);if(!r.ok)throw Error(d?.error||`Could not load submissions (${r.status})`);setItems(Array.isArray(d?.items)?d.items:[]);setError("");}catch(e){setError(e instanceof Error?e.message:"Network error");}finally{setLoading(false);}},[key]);
  useEffect(()=>{void load();},[load]);
  const pending=useMemo(()=>items.filter(x=>x.status==="pending"),[items]);
@@ -69,16 +93,31 @@ export default function Page(){
    </> : <div className="s14-admin-empty" role="status"><span className="s14-admin-empty-icon" aria-hidden="true">✓</span><h3>{items.length === 0 ? "No submissions yet" : "No matching submissions"}</h3><p>{items.length === 0 ? "Teacher score submissions will appear here for review." : "No submissions match the selected filter."}</p></div>}
   </section>
   {reviewId && <div className="s14-review-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)closeReview();}}>
-   <section className="s14-review-dialog" role="dialog" aria-modal="true" aria-label="Review submitted scores">
-    <div className="s14-review-heading"><div><span className="s14-eyebrow">ACADEMICS / SCORE REVIEW</span><h2>Review submitted scores</h2><p>Inspect student marks before making an approval decision.</p></div><button className="secondary" type="button" onClick={closeReview} disabled={busy}>Close</button></div>
-    {reviewLoading?<p className="s14-empty">Loading student scores…</p>:reviewError?<div className="s14-error" role="alert">{reviewError}<button type="button" onClick={()=>void openReview(reviewId)}>Retry</button></div>:review&&<>
+   <section ref={reviewDialog} className="s14-review-dialog" role="dialog" aria-modal="true" aria-labelledby="s14-review-title" onKeyDown={e=>{
+    if(e.key==="Escape"){e.stopPropagation();closeReview();return;}
+    if(e.key!=="Tab")return;
+    const focusable=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),summary,a[href]")).filter(el=>el.getClientRects().length>0);
+    const first=focusable[0],last=focusable[focusable.length-1];
+    if(!first||!last)return;
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+   }}>
+    <div className="s14-review-heading"><div><span className="s14-eyebrow">ACADEMICS / SCORE REVIEW</span><h2 id="s14-review-title">Review submitted scores</h2><p>Inspect student marks before making an approval decision.</p></div><button className="secondary" type="button" onClick={closeReview} disabled={busy}>Close</button></div>
+    <div className="s14-review-body" ref={reviewBody} aria-busy={reviewLoading}>
+    {reviewLoading?<p className="s14-empty" role="status">Loading student scores…</p>:reviewError?<div className="s14-error" role="alert">{reviewError}<button type="button" onClick={()=>void openReview(reviewId)}>Retry</button></div>:review&&<>
      <div className="s14-review-details"><div><small>Class</small><strong>{review.submission.class_name}</strong></div><div><small>Subject</small><strong>{review.submission.subject_name}</strong></div><div><small>Teacher</small><strong>{review.submission.teacher_name}</strong></div><div><small>Academic term</small><strong>{review.submission.term_label}</strong></div><div><small>Status</small><span className={`s14-pill s14-${review.submission.status}`}>{review.submission.status}</span></div></div>
      <div className="s14-review-summary"><strong>{review.complete} / {review.total} students complete</strong><span className={review.ready?"s14-review-ok":"s14-review-warning"}>{review.ready?"All scores complete":"Missing or invalid scores — approval blocked"}</span></div>
-     <div className="s14-review-search"><input aria-label="Search reviewed students" placeholder="Search student name or ID…" value={reviewSearch} onChange={e=>setReviewSearch(e.target.value)}/></div>
-     <div className="s14-review-table-wrap"><table className="s14-table s14-review-table"><thead><tr><th>Student</th><th>Student ID</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th><th>Check</th></tr></thead><tbody>{reviewRows.map(row=><tr key={row.student_id}><td><strong>{row.name}</strong>{row.fields&&<details className="s14-components"><summary>Assessment components</summary>{row.fields.map(f=><div key={f.label}>{f.label}: {f.score??"—"}/{f.max} {f.source==="cbt"?" · CBT":""}</div>)}</details>}</td><td>{row.login_id}</td><td>{row.ca??"—"}</td><td>{row.exam??"—"}</td><td><strong>{row.total??"—"}</strong></td><td><span className={row.complete?"s14-review-ok":"s14-review-warning"}>{row.complete?"Complete":row.issue}</span></td></tr>)}</tbody></table>{!reviewRows.length&&<p className="s14-empty">No matching students.</p>}</div>
-     <div className="s14-review-cards">{reviewRows.map(row=><article key={row.student_id} className="s14-review-student"><div className="s14-review-student-head"><div><strong>{row.name}</strong><small>{row.login_id}</small></div><span className={row.complete?"s14-review-ok":"s14-review-warning"}>{row.complete?"Complete":row.issue}</span></div><div className="s14-review-marks">{[{label:"CA /40",score:row.ca},{label:"Exam /60",score:row.exam},{label:"Total /100",score:row.total}].map(m=><div key={m.label}><small>{m.label}</small><strong>{m.score??"—"}</strong></div>)}</div>{row.fields&&<details className="s14-components"><summary>Assessment components</summary>{row.fields.map(f=><div key={f.label}>{f.label}: {f.score??"—"}/{f.max} {f.source==="cbt"?" · CBT":""}</div>)}</details>}</article>)}{!reviewRows.length&&<p className="s14-empty">No matching students.</p>}</div>
-     <div className="s14-review-footer"><span>Read-only review. Scores must be edited by the teacher.</span><div className="s14-actions"><button type="button" className="secondary" disabled={busy} onClick={closeReview}>Close</button>{review.submission.status==="pending"&&<><button type="button" className="secondary" disabled={busy} onClick={()=>{setReviewId(null);setReview(null);void act(review.submission,"return");}}>Return to teacher</button><button type="button" disabled={busy||!review.ready} onClick={()=>{setReviewed(old=>[...new Set([...old,review.submission.id])]);toast("Score sheet reviewed. You can now approve it.","ok");closeReview();}}>Mark Reviewed</button></>}</div></div>
+     <div className="s14-review-search"><input aria-label="Search reviewed students" placeholder="Search student name or ID…" value={reviewSearch} onChange={e=>{setReviewSearch(e.target.value);setReviewPage(1);}}/></div>
+     <div className="s14-review-table-wrap"><table className="s14-table s14-review-table"><thead><tr><th>Student</th><th>Student ID</th><th>CA / 40</th><th>Exam / 60</th><th>Total / 100</th><th>Check</th></tr></thead><tbody>{pageRows.map(row=><tr key={row.student_id}><td><strong>{row.name}</strong>{row.fields&&<details className="s14-components"><summary>Assessment components</summary>{row.fields.map(f=><div key={f.label}>{f.label}: {f.score??"—"}/{f.max} {f.source==="cbt"?" · CBT":""}</div>)}</details>}</td><td>{row.login_id}</td><td>{row.ca??"—"}</td><td>{row.exam??"—"}</td><td><strong>{row.total??"—"}</strong></td><td><span className={row.complete?"s14-review-ok":"s14-review-warning"}>{row.complete?"Complete":row.issue}</span></td></tr>)}</tbody></table>{!reviewRows.length&&<p className="s14-empty">No matching students.</p>}</div>
+     <div className="s14-review-cards">{pageRows.map(row=><article key={row.student_id} className="s14-review-student"><div className="s14-review-student-head"><div><strong>{row.name}</strong><small>{row.login_id}</small></div><span className={row.complete?"s14-review-ok":"s14-review-warning"}>{row.complete?"Complete":row.issue}</span></div><div className="s14-review-marks">{[{label:"CA /40",score:row.ca},{label:"Exam /60",score:row.exam},{label:"Total /100",score:row.total}].map(m=><div key={m.label}><small>{m.label}</small><strong>{m.score??"—"}</strong></div>)}</div>{row.fields&&<details className="s14-components"><summary>Assessment components</summary>{row.fields.map(f=><div key={f.label}>{f.label}: {f.score??"—"}/{f.max} {f.source==="cbt"?" · CBT":""}</div>)}</details>}</article>)}{!reviewRows.length&&<p className="s14-empty">No matching students.</p>}</div>
+     <div className="s14-review-pagination" aria-label="Student score pagination">
+      <div className="s14-review-pagination-info" role="status" aria-live="polite"><strong>{reviewRows.length?`Showing ${reviewStart+1}–${Math.min(reviewStart+REVIEW_PAGE_SIZE,reviewRows.length)} of ${reviewRows.length} students`:"No matching students"}</strong><small>{reviewSearch.trim()?`Filtered from ${review.total} students`:`${REVIEW_PAGE_SIZE} students per page`}</small></div>
+      {reviewPageCount>1&&<div className="s14-review-pagination-controls"><button className="secondary" type="button" disabled={busy||currentReviewPage===1} onClick={()=>changeReviewPage(currentReviewPage-1)}>← Previous</button><span>Page {currentReviewPage} / {reviewPageCount}</span><button className="secondary" type="button" disabled={busy||currentReviewPage===reviewPageCount} onClick={()=>changeReviewPage(currentReviewPage+1)}>Next →</button></div>}
+     </div>
     </>}
+    </div>
+    {review&&!reviewLoading&&!reviewError&&<div className="s14-review-footer"><span>Read-only review. Scores must be edited by the teacher.</span><div className="s14-actions"><button type="button" className="secondary" disabled={busy} onClick={closeReview}>Close</button>{review.submission.status==="pending"&&<><button type="button" className="secondary" disabled={busy} onClick={()=>{setReviewId(null);setReview(null);void act(review.submission,"return");}}>Return to teacher</button><button type="button" disabled={busy||!review.ready} onClick={()=>{setReviewed(old=>[...new Set([...old,review.submission.id])]);toast("Score sheet reviewed. You can now approve it.","ok");closeReview();}}>Mark Reviewed</button></>}</div></div>
+    }
    </section>
   </div>}
  </main>;

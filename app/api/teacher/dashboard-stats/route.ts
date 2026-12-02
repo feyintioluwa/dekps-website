@@ -63,11 +63,12 @@ export async function GET() {
   try {
     const db = t.db;
 
-    const { data: active, error: termError } = await db
-      .from("terms")
-      .select("id")
-      .eq("is_active", true)
-      .limit(1);
+    const [{ data: active, error: termError }, classSubjects] = await Promise.all([
+      db.from("terms").select("id").eq("is_active", true).limit(1),
+      t.classTeacherIds.length
+        ? db.from("class_subjects").select("class_id, subject_id").in("class_id", t.classTeacherIds)
+        : Promise.resolve({ data: [] as Pair[], error: null }),
+    ]);
 
     if (termError) throw termError;
 
@@ -91,18 +92,8 @@ export async function GET() {
       pairs.set(key(p.class_id, p.subject_id), p);
     }
 
-    if (t.classTeacherIds.length) {
-      const { data, error } = await db
-        .from("class_subjects")
-        .select("class_id, subject_id")
-        .in("class_id", t.classTeacherIds);
-
-      if (error) throw error;
-
-      for (const p of (data ?? []) as Pair[]) {
-        pairs.set(key(p.class_id, p.subject_id), p);
-      }
-    }
+    if (classSubjects.error) throw classSubjects.error;
+    for (const p of (classSubjects.data ?? []) as Pair[]) pairs.set(key(p.class_id, p.subject_id), p);
 
     const allowed = new Set(pairs.keys());
 
@@ -202,65 +193,96 @@ export async function GET() {
           !x.is_published
       ).length;
 
-    let unmarked = 0;
+    // Independent workloads: overlap them while each retains its existing bounded batches.
+    async function loadUnmarked() {
+      let unmarked = 0;
 
-    const publishedIds = ownAssignments
-      .filter((x) => x.is_published)
-      .map((x) => x.id);
+      const publishedIds = ownAssignments
+        .filter((x) => x.is_published)
+        .map((x) => x.id);
 
-    for (let i = 0; i < publishedIds.length; i += 50) {
-      const ids = publishedIds.slice(i, i + 50);
+      for (let i = 0; i < publishedIds.length; i += 50) {
+        const ids = publishedIds.slice(i, i + 50);
 
-      const rows = await pages<Submission>((a, b) =>
-        db
-          .from("assignment_submissions")
-          .select("assignment_id, score")
-          .in("assignment_id", ids)
-          .order("id")
-          .range(a, b)
-      );
-
-      unmarked += rows.filter(
-        (r) => r.score == null
-      ).length;
-    }
-
-    const studentIds = students.map((s) => s.id);
-
-    const enrollments: Enrollment[] = [];
-    const scores: Score[] = [];
-
-    for (let i = 0; i < studentIds.length; i += 100) {
-      const ids = studentIds.slice(i, i + 100);
-
-      const [enrolled, marked] = await Promise.all([
-        pages<Enrollment>((a, b) =>
+        const rows = await pages<Submission>((a, b) =>
           db
-            .from("student_subjects")
-            .select("student_id, subject_id")
-            .in("student_id", ids)
-            .order("student_id")
-            .order("subject_id")
+            .from("assignment_submissions")
+            .select("assignment_id, score")
+            .in("assignment_id", ids)
+            .order("id")
             .range(a, b)
-        ),
+        );
 
-        pages<Score>((a, b) =>
-          db
-            .from("scores")
-            .select("student_id, subject_id, kind")
-            .eq("term_id", termId)
-            .in("student_id", ids)
-            .in("kind", ["test1", "exam"])
-            .order("student_id")
-            .order("subject_id")
-            .order("kind")
-            .range(a, b)
-        ),
-      ]);
-
-      enrollments.push(...enrolled);
-      scores.push(...marked);
+        unmarked += rows.filter(
+          (r) => r.score == null
+        ).length;
+      }
+      return unmarked;
     }
+    async function loadStudentMarks() {
+      const studentIds = students.map((s) => s.id);
+
+      const enrollments: Enrollment[] = [];
+      const scores: Score[] = [];
+
+      for (let i = 0; i < studentIds.length; i += 100) {
+        const ids = studentIds.slice(i, i + 100);
+
+        const [enrolled, marked] = await Promise.all([
+          pages<Enrollment>((a, b) =>
+            db
+              .from("student_subjects")
+              .select("student_id, subject_id")
+              .in("student_id", ids)
+              .order("student_id")
+              .order("subject_id")
+              .range(a, b)
+          ),
+
+          pages<Score>((a, b) =>
+            db
+              .from("scores")
+              .select("student_id, subject_id, kind")
+              .eq("term_id", termId)
+              .in("student_id", ids)
+              .in("kind", ["test1", "exam"])
+              .order("student_id")
+              .order("subject_id")
+              .order("kind")
+              .range(a, b)
+          ),
+        ]);
+
+        enrollments.push(...enrolled);
+        scores.push(...marked);
+      }
+      return { enrollments, scores };
+    }
+    async function loadComponents() {
+      // For configured subjects count saved components, not just the synchronized aggregate.
+      type Plan={id:string;class_id:string;subject_id:string};
+      type Field={plan_id:string;component:string;max_score:number};
+      type ComponentMark={plan_id:string;student_id:string;component:string;score:number};
+      const activePlans=new Map<string,Plan>();
+      const fieldsByPlan=new Map<string,Field[]>();
+      const componentMarks=new Map<string,number>();
+      if(componentScoringEnabled()){
+        const plans=await pages<Plan>((a,b)=>db.from("dkps_score_plans").select("id,class_id,subject_id").eq("term_id",termId).eq("enabled",true).in("class_id",classIds).order("id").range(a,b));
+        for(const p of plans)if(allowed.has(key(p.class_id,p.subject_id)))activePlans.set(key(p.class_id,p.subject_id),p);
+        const ids=[...activePlans.values()].map(p=>p.id);
+        for(let i=0;i<ids.length;i+=50){const batch=ids.slice(i,i+50);
+          const [fields,marks]=await Promise.all([
+            pages<Field>((a,b)=>db.from("dkps_score_plan_components").select("plan_id,component,max_score").in("plan_id",batch).order("plan_id").order("component").range(a,b)),
+            pages<ComponentMark>((a,b)=>db.from("dkps_component_scores").select("plan_id,student_id,component,score").in("plan_id",batch).order("plan_id").order("student_id").order("component").range(a,b))]);
+          for(const f of fields)fieldsByPlan.set(f.plan_id,[...(fieldsByPlan.get(f.plan_id)??[]),f]);
+          for(const m of marks)componentMarks.set(`${m.plan_id}|${m.student_id}|${m.component}`,m.score);
+        }
+      }
+      return { activePlans, fieldsByPlan, componentMarks };
+    }
+    const [unmarked, { enrollments, scores }, { activePlans, fieldsByPlan, componentMarks }] = await Promise.all([
+      loadUnmarked(), loadStudentMarks(), loadComponents(),
+    ]);
 
     const enrolledByStudent = new Map<
       string,
@@ -329,25 +351,6 @@ export async function GET() {
       }
     }
 
-    // For configured subjects count saved components, not just the synchronized aggregate.
-    type Plan={id:string;class_id:string;subject_id:string};
-    type Field={plan_id:string;component:string;max_score:number};
-    type ComponentMark={plan_id:string;student_id:string;component:string;score:number};
-    const activePlans=new Map<string,Plan>();
-    const fieldsByPlan=new Map<string,Field[]>();
-    const componentMarks=new Map<string,number>();
-    if(componentScoringEnabled()){
-      const plans=await pages<Plan>((a,b)=>db.from("dkps_score_plans").select("id,class_id,subject_id").eq("term_id",termId).eq("enabled",true).in("class_id",classIds).order("id").range(a,b));
-      for(const p of plans)if(allowed.has(key(p.class_id,p.subject_id)))activePlans.set(key(p.class_id,p.subject_id),p);
-      const ids=[...activePlans.values()].map(p=>p.id);
-      for(let i=0;i<ids.length;i+=50){const batch=ids.slice(i,i+50);
-        const [fields,marks]=await Promise.all([
-          pages<Field>((a,b)=>db.from("dkps_score_plan_components").select("plan_id,component,max_score").in("plan_id",batch).order("plan_id").order("component").range(a,b)),
-          pages<ComponentMark>((a,b)=>db.from("dkps_component_scores").select("plan_id,student_id,component,score").in("plan_id",batch).order("plan_id").order("student_id").order("component").range(a,b))]);
-        for(const f of fields)fieldsByPlan.set(f.plan_id,[...(fieldsByPlan.get(f.plan_id)??[]),f]);
-        for(const m of marks)componentMarks.set(`${m.plan_id}|${m.student_id}|${m.component}`,m.score);
-      }
-    }
     let missingScores = 0;
 
     for (const student of students) {

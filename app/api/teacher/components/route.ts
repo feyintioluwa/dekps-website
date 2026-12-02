@@ -1,3 +1,6 @@
+// DKPS partial publication integration v1
+import { publicationLockColumns, type PublicationResultRow } from "@/lib/publication-staging-server";
+import { buildPublicationLocks } from "@/lib/publication-locks";
 import { NextResponse } from "next/server";
 import { getTeacher, teacherDenied } from "@/lib/teacher";
 import { componentScoringEnabled } from "@/lib/component-scoring-server";
@@ -40,7 +43,7 @@ export async function GET(request: Request) {
   // Paginate all row sets that can exceed the Supabase response limit.
   const marks: {plan_id:string;student_id:string;component:string;score:number}[]=[];
   const electives: {student_id:string;subject_id:string}[]=[];
-  const published: string[]=[];
+  const publishedRows: PublicationResultRow[]=[];
   for (let offset=0;stuIds.length;offset+=1000) {
     const result=await db.from("dkps_component_scores").select("plan_id,student_id,component,score").in("plan_id",ids).in("student_id",stuIds).order("plan_id").order("student_id").order("component").range(offset,offset+999);
     if(result.error) return fail("Could not load component marks.",500);
@@ -52,14 +55,14 @@ export async function GET(request: Request) {
     electives.push(...(result.data??[]));if((result.data??[]).length<1000)break;
   }
   for(let offset=0;roster.length;offset+=1000){
-    const result=await db.from("student_results").select("login_id").eq("term_id",termId).in("login_id",roster.map(s=>s.login_id)).order("login_id").range(offset,offset+999);
+    const result=await db.from("student_results").select(publicationLockColumns()).eq("term_id",termId).in("login_id",roster.map(s=>s.login_id)).order("login_id").range(offset,offset+999).returns<PublicationResultRow[]>();
     if(result.error)return fail("Could not verify published result locks.",500);
-    published.push(...(result.data??[]).map(s=>s.login_id));if((result.data??[]).length<1000)break;
+    publishedRows.push(...(result.data??[]));if((result.data??[]).length<1000)break;
   }
   const rank=new Map<string,number>((subjectOrder.data??[]).map(s=>[s.subject_id,s.position]));
   const defaultRank=new Map<string,number>((subjects.data??[]).map(s=>[s.subject_id,s.position]));
   const ordered=configured.map(p=>({...p,name:names.data?.find(n=>n.id===p.subject_id)?.name??"Subject",locked:!!activeTerm.is_locked||(locks.data??[]).some(l=>l.subject_id===p.subject_id),fields:(fields.data??[]).filter(f=>f.plan_id===p.id)})).sort((a,b)=>(rank.get(a.subject_id)??Number.MAX_SAFE_INTEGER)-(rank.get(b.subject_id)??Number.MAX_SAFE_INTEGER)||(defaultRank.get(a.subject_id)??0)-(defaultRank.get(b.subject_id)??0));
-  return NextResponse.json({term:activeTerm,students:roster,plans:ordered,electives,marks,published});
+  return NextResponse.json({term:activeTerm,students:roster,plans:ordered,electives,marks,...buildPublicationLocks(publishedRows)});
 }
 
 export async function POST(request: Request) {

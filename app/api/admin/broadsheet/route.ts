@@ -1,3 +1,7 @@
+// DKPS partial publication integration v1
+import { buildPublicationLocks, isPublishedSubject } from "@/lib/publication-locks";
+import { publicationLockColumns, type PublicationResultRow } from "@/lib/publication-staging-server";
+import { partialPublicationEnabled } from "@/lib/publication-staging-server";
 import { componentScoringEnabled } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/admin";
@@ -119,7 +123,7 @@ export async function GET(request: Request) {
             student_id: string;
             subject_id: string;
         }[] = [];
-        const published: string[] = [];
+        const publishedRows: PublicationResultRow[] = [];
         const scores: {
             student_id: string;
             subject_id: string;
@@ -183,13 +187,11 @@ export async function GET(request: Request) {
             studentSubjects.push(...await pages<(typeof studentSubjects)[number]>((a, b) => sb.from("student_subjects").select("student_id,subject_id").in("student_id", ids).order("student_id").order("subject_id").range(a, b)));
             if (termId) {
                 scores.push(...await pages<(typeof scores)[number]>((a, b) => sb.from("scores").select("student_id,subject_id,kind,score,source").eq("term_id", termId).eq("class_id", classId).in("student_id", ids).order("id").range(a, b)));
-                const rows = await pages<{
-                    login_id: string;
-                }>((a, b) => sb.from("student_results").select("login_id").eq("term_id", termId).in("login_id", batch.map(s => s.login_id)).order("login_id").range(a, b));
-                published.push(...rows.map(x => x.login_id));
+                const rows = await pages<PublicationResultRow>((a, b) => sb.from("student_results").select(publicationLockColumns()).eq("term_id", termId).in("login_id", batch.map(s => s.login_id)).order("login_id").range(a, b).returns<PublicationResultRow[]>());
+                publishedRows.push(...rows);
             }
         }
-        return NextResponse.json({ students, subjects, studentSubjects, scores: scores.map(x => ({ ...x, kind: x.kind === "test1" ? "ca" : x.kind })), componentPlans, componentMarks, lockedSubjects, published, termLocked, legacyCbt });
+        return NextResponse.json({ students, subjects, studentSubjects, scores: scores.map(x => ({ ...x, kind: x.kind === "test1" ? "ca" : x.kind })), componentPlans, componentMarks, lockedSubjects, ...buildPublicationLocks(publishedRows), termLocked, legacyCbt });
     }
     catch (error) {
         return NextResponse.json({ error: error instanceof Error ? error.message : "Could not load workbook data." }, { status: 500 });
@@ -280,15 +282,16 @@ export async function POST(request: Request) {
             for (let i = 0; i < students.length; i += 50) {
                 const ids = students.slice(i, i + 50), logins = (studs ?? []).filter(x => ids.includes(x.id)).map(x => x.login_id);
                 const [pub, elec, marks] = await Promise.all([
-                    sb.from("student_results").select("login_id").eq("term_id", b.termId).in("login_id", logins).limit(1000),
+                    sb.from("student_results").select(publicationLockColumns()).eq("term_id", b.termId).in("login_id", logins).limit(1000).returns<PublicationResultRow[]>(),
                     sb.from("student_subjects").select("student_id,subject_id").in("student_id", ids).limit(1000),
                     sb.from("scores").select("student_id,subject_id,kind,score,source").eq("term_id", b.termId).eq("class_id", b.classId).in("student_id", ids).limit(1000),
                 ]);
                 if (pub.error || elec.error || marks.error || [pub, elec, marks].some(r => (r.data ?? []).length >= 1000))
                     return fail("Could not verify all current score protections; split the import.", 409);
-                if (pub.data?.length)
-                    return fail("Published student scores require the correction workflow.", 409);
+                const publicationLocks = buildPublicationLocks(pub.data ?? []);
                 for (const x of out.filter(x => ids.includes(x.student_id))) {
+                    const login = (studs ?? []).find(st => st.id === x.student_id)?.login_id;
+                    if (!login || isPublishedSubject(publicationLocks, login, x.subject_id)) return fail("Published subject scores require the correction workflow.", 409);
                     const electives = (elec.data ?? []).filter(e => e.student_id === x.student_id);
                     if (electives.length && !electives.some(e => e.subject_id === x.subject_id))
                         return fail("Workbook contains a subject not offered by a student.", 409);
@@ -310,8 +313,25 @@ export async function POST(request: Request) {
         }
         return NextResponse.json({ ok: true, saved, unknown });
     }
-    if (b.action === "publish") {
-        // Require approval of every subject assigned to this class before publication.
+    // DKPS: named publication blockers
+    // DKPS partial publication staging: no client request can bypass the database's checks.
+    if (partialPublicationEnabled() && (b.action === "publishCheck" || b.action === "publishPartial")) {
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (typeof b.termId !== "string" || !uuid.test(b.termId) || typeof b.classId !== "string" || !uuid.test(b.classId)) return fail("Invalid term or class.", 400);
+        if (b.action === "publishCheck") {
+            const { data, error } = await sb.rpc("dkps_result_publication_readiness", { p_term: b.termId, p_class: b.classId });
+            if (error || !Array.isArray(data)) return fail(error?.message || "Could not verify publication readiness.", 409);
+            const subjects = data as { subject_id: string; subject_name: string; approval_status: string; required_count: number; complete_count: number; ready: boolean; reason: string }[];
+            if (!subjects.length) return fail("No subjects assigned to this class.", 409);
+            return NextResponse.json({ ok: true, partialAvailable: true, subjects, missingSubjects: subjects.filter(s => !s.ready).map(s => s.subject_name) });
+        }
+        if (typeof b.reason !== "string" || !b.reason.trim() || b.reason.trim().length > 1000 || typeof b.termLabel !== "string" || !b.termLabel.trim() || typeof b.session !== "string" || !b.session.trim() || !Array.isArray(b.expectedSubjects) || !b.expectedSubjects.length || b.expectedSubjects.some((id: unknown) => typeof id !== "string" || !uuid.test(id))) return fail("Review the eligible subjects and enter an override reason.", 400);
+        const { data, error } = await sb.rpc("dkps_partial_publish_results", { p_term: b.termId, p_class: b.classId, p_term_label: b.termLabel, p_session: b.session, p_reason: b.reason.trim(), p_expected_subjects: [...new Set(b.expectedSubjects)] });
+        if (error) return fail(error.message, 409);
+        return NextResponse.json({ ok: true, published: data, partial: true });
+    }
+    if (b.action === "publish" || b.action === "publishCheck") {
+        // Both the preflight and actual publication use the same approval guard.
         const { data: assigned, error: assignmentError } = await sb.from("class_subjects")
             .select("subject_id").eq("class_id", b.classId);
         if (assignmentError)
@@ -321,9 +341,18 @@ export async function POST(request: Request) {
         if (submissionError)
             return fail("Could not verify score approvals. Apply Stage 14 migration.", 500);
         const approved = new Set((submissions ?? []).filter(x => x.status === "approved").map(x => x.subject_id));
-        const missing = (assigned ?? []).filter(x => !approved.has(x.subject_id));
-        if (missing.length)
-            return fail(`${missing.length} class subject(s) are not approved. Review Score Approvals before publishing.`, 409);
+        const missing = [...new Set((assigned ?? []).filter(x => !approved.has(x.subject_id)).map(x => x.subject_id))];
+        let missingSubjects: string[] = [];
+        if (missing.length) {
+            const { data: subjectRows, error: subjectError } = await sb.from("subjects").select("id,name").in("id", missing);
+            if (subjectError) return fail("Could not load the names of unapproved subjects. Publication blocked.", 500);
+            const names = new Map<string, string>((subjectRows ?? []).map(s => [String(s.id), String(s.name || "")]));
+            missingSubjects = missing.map(id => names.get(String(id)) || ("Unknown subject (" + id + ")")).sort((a, z) => a.localeCompare(z));
+        }
+        if (b.action === "publishCheck")
+            return NextResponse.json({ ok: true, missingSubjects });
+        if (missingSubjects.length)
+            return NextResponse.json({ error: missingSubjects.length + " subject(s) not approved: " + missingSubjects.join(", ") + ". Review Score Approvals before publishing.", missingSubjects }, { status: 409 });
         if (!b.termLabel || !b.session)
             return fail("Enter the term name and session", 400);
         const { data, error } = await sb.rpc("admin_publish_results", {

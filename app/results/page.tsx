@@ -1,4 +1,5 @@
 "use client";
+// DKPS partial publication integration v1
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import "./results.css";
 import "./extra.css";
@@ -10,6 +11,7 @@ type Subject = {
   total: number | null;
 };
 type Student = {
+  dkps_is_partial?: boolean;
   login_id: string;
   name: string;
   class: string;
@@ -328,13 +330,13 @@ export default function ResultsPage() {
                   <h1>De Kings Perfection Private School</h1>
                   <h2>Academic and Moral Excellence</h2>
                   <p>13, Abosule Street, Agbado Crossing, Ogun State</p>
-                  <div className="result-heading">STUDENT ACADEMIC RESULT</div>
+                  <div className="result-heading">{student.dkps_is_partial ? "PROVISIONAL ACADEMIC RESULT" : "STUDENT ACADEMIC RESULT"}</div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  {!student.dkps_is_partial && <img
                     src="/assets/stamp.webp"
                     alt="Verified Result"
                     className="verified-stamp"
-                  />
+                  />}
                 </div>
                 <div className="student-details">
                   <Detail label="Student Name" value={student.name} />
@@ -343,9 +345,10 @@ export default function ResultsPage() {
                   <Detail label="Session" value={student.session} />
                   <Detail label="Term" value={student.term} />
                   <Detail label="Subjects" value={student.subjects.length} />
-                  <Detail label="Result Status" value="Verified" />
+                  <Detail label="Result Status" value={student.dkps_is_partial ? "Provisional" : "Verified"} />
                   <Detail label="Grade" value={student.grade} />
                 </div>
+                {student.dkps_is_partial && <p role="status" style={{padding:"12px",border:"1px solid #d4ad58",borderRadius:8,color:"#654817",background:"#fff8e8",fontSize:".85rem"}}>Some subjects are awaiting publication. Totals and grades reflect only the subjects shown.</p>}
                 <div className="summary-grid">
                   <div className="summary-card">
                     <span>Total Score</span>

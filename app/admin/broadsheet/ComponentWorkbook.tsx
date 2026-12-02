@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { buildAdminLayout, type ClassData, type Change } from "@/lib/dkps-broadsheet-model";
 import { downloadBroadsheet, readSnapshots, readChanges } from "@/lib/dkps-broadsheet-excel";
 import { useConfirm, useToast } from "../Dialog";
+import WorkbookReview, { WorkbookIcon } from "./WorkbookReview";
 export default function ComponentWorkbook({ termId, classId, className, adminKey, onDirtyChange, onBusyChange, disabled }: {
     termId: string;
     classId: string;
@@ -78,15 +79,15 @@ export default function ComponentWorkbook({ termId, classId, className, adminKey
     finally {
         setBusy(false);
     } }
-    return <section className="dkps-bs-card dkps-component-workbook">
-  <span className="dkps-bs-kicker">SUBJECT WORKBOOK</span><h2>Assessment component Excel</h2>
-  <p>Download the original DKPS workbook for one configured subject. Grey cells are protected; only manual fields can be changed.</p>
-  {error && <p role="alert">{error}</p>}
+    return <section className="dkps-bs-card dkps-component-workbook dkps-excel-card">
+  <div className="dkps-excel-head"><WorkbookIcon kind="download"/><div><span className="dkps-bs-kicker">OPTIONAL · SINGLE SUBJECT</span><h2>Assessment component Excel</h2></div></div>
+  <p>Use a separate workbook for one configured subject. Only manual fields can be changed.</p>
+  {error && <p role="alert" className="dkps-excel-warning">{error}</p>}
   <label>Subject<select value={subject} disabled={busy || disabled} onChange={async (e) => { const next = e.target.value; if (pending.length && !await ask({ title: "Discard workbook review?", message: "Unsaved workbook changes will be discarded.", confirmText: "Discard" }))
         return; setPending([]); setSubject(next); }}><option value="">Choose subject</option>{plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-  <div className="dkps-component-actions"><button type="button" disabled={!plan || busy || disabled} onClick={() => void download()}>Download workbook</button><label>Import workbook<input type="file" accept=".xlsx" disabled={!plan || busy || locked || disabled} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f)
-        void loadFile(f); }}/></label></div>
-  {plan && locked && <p>Read-only workbook: scores have been submitted, approved or locked.</p>}
-  {!!pending.length && <><p>{pending.length} changed marks. Review before importing.</p><div className="dkps-bs-preview">{pending.map((p, i) => <div key={i}><strong>{data?.students.find(r => r.id === p.studentId)?.name ?? p.loginId}</strong><span>{p.component}: {p.expected ?? "—"} → {p.score}</span></div>)}</div><button type="button" disabled={busy || locked || disabled} onClick={() => void save()}>Confirm workbook import</button></>}
+  <div className="dkps-component-actions dkps-excel-component-actions"><div className="dkps-excel-actions"><button type="button" disabled={!plan || busy || disabled} onClick={() => void download()}>Download workbook</button></div><label className="dkps-excel-picker">Import workbook<input type="file" accept=".xlsx" disabled={!plan || busy || locked || disabled} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f)
+        void loadFile(f); }}/><small>.xlsx workbook</small></label></div>
+  {plan && locked && <p className="dkps-excel-note">Read-only workbook: scores have been submitted, approved or locked.</p>}
+  {!!pending.length && <><p>{pending.length} changed marks. Review before importing.</p><WorkbookReview lines={pending.map(p=>`${data?.students.find(r => r.id === p.studentId)?.name ?? p.loginId} · ${p.component}: ${p.expected ?? "—"} → ${p.score}`)}/><div className="dkps-excel-actions"><button type="button" disabled={busy || locked || disabled} onClick={() => void save()}>Confirm workbook import</button></div></>}
  </section>;
 }

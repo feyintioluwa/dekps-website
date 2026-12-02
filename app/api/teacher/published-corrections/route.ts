@@ -1,3 +1,6 @@
+// DKPS partial publication integration v1
+import { publicationLockColumns, type PublicationResultRow } from "@/lib/publication-staging-server";
+import { buildPublicationLocks, isPublishedSubject } from "@/lib/publication-locks";
 import { componentScoringEnabled } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { getTeacher, teacherDenied } from "@/lib/teacher";
@@ -34,11 +37,11 @@ export async function POST(request:Request) {
  if(student.error||link.error||term.error||score.error) return bad("Unable to verify score",500);
  if(!student.data||!link.data||!term.data||!score.data) return bad("Student, subject, term or existing score not found");
  const [published,enrolment]=await Promise.all([
-  t.db.from("student_results").select("id").eq("login_id",student.data.login_id).eq("term_id",b.termId).maybeSingle(),
+  t.db.from("student_results").select(publicationLockColumns()).eq("login_id",student.data.login_id).eq("term_id",b.termId).maybeSingle().returns<PublicationResultRow>(),
   t.db.from("student_subjects").select("subject_id").eq("student_id",b.studentId),
  ]);
  if(published.error||enrolment.error) return bad("Unable to verify published result",500);
- if(!published.data) return bad("This result has not been published yet");
+ if(!published.data || !isPublishedSubject(buildPublicationLocks([published.data]), student.data.login_id, b.subjectId)) return bad("This subject has not been published yet");
  if((enrolment.data?.length??0)>0 && !enrolment.data?.some(x=>x.subject_id===b.subjectId)) return bad("Student is not enrolled in this subject");
  let proposed=b.proposedScore as number;
  let componentData:Record<string,unknown>={};

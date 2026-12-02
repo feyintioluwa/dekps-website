@@ -1,31 +1,187 @@
 "use client";
-import {useState,useRef} from "react";
-type Source={id:string;subject_id:string;class_id:string;kind:string;is_published:boolean};
-type Question={id:string;question:string;option_a:string;option_b:string;option_c:string|null;option_d:string|null;correct:string};
-export default function QuestionBank({sources,label,load,onAdd,disabled}:{sources:Source[];label:(a:Source)=>string;load:(id:string)=>Promise<Question[]>;onAdd:(text:string)=>void;disabled:boolean}){
- const [open,setOpen]=useState(false),[source,setSource]=useState(""),[query,setQuery]=useState(""),[questions,setQuestions]=useState<Question[]>([]),[selected,setSelected]=useState<Set<string>>(new Set()),[message,setMessage]=useState(""),[loading,setLoading]=useState(false);
- const seq=useRef(0);
- async function choose(id:string){
-  const n=++seq.current;setSource(id);setQuestions([]);setSelected(new Set());setMessage("");setLoading(!!id);
-  if(!id)return;
-  try{const q=await load(id);if(seq.current===n){setQuestions(q);setMessage(q.length?"Select questions to reuse.":"No questions found.");}}
-  catch(e){if(seq.current===n)setMessage(e instanceof Error?e.message:"Unable to load questions.");}
-  finally{if(seq.current===n)setLoading(false);}
- }
- const visible=questions.filter(q=>q.question.toLowerCase().includes(query.toLowerCase()));
- return <section className="dk-cbt-card" style={{marginBottom:12}}>
- <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>{open?"Close question bank":"Browse question bank"}</button>
- {open&&<>
- <p>Reuse questions from accessible assessments in the same subject. Copies contain question text, options and answers only. Images and passages must be added separately after saving.</p>
- <select aria-label="Source assessment" value={source} disabled={disabled} onChange={e=>void choose(e.target.value)}><option value="">Choose source assessment</option>{sources.map(a=><option key={a.id} value={a.id}>{label(a)}</option>)}</select>
- <p role="status">{loading?"Loading questions…":message}</p>
- <input type="search" placeholder="Search question text" value={query} onChange={e=>setQuery(e.target.value)}/>
- <button type="button" disabled={loading||!visible.length} onClick={()=>setSelected(p=>new Set([...p,...visible.map(q=>q.id)]))}>Select visible</button>
- <button type="button" onClick={()=>setSelected(new Set())}>Clear selection</button>
- <div style={{maxHeight:"45vh",overflowY:"auto"}}>
- {visible.map(q=><label key={q.id} style={{display:"flex",alignItems:"flex-start",gap:8,padding:8,minHeight:44,overflowWrap:"anywhere"}}><input type="checkbox" style={{width:"auto",margin:0,flexShrink:0}} checked={selected.has(q.id)} onChange={()=>setSelected(p=>{const s=new Set(p);if(s.has(q.id))s.delete(q.id);else s.add(q.id);return s;})}/><span>{q.question}</span></label>)}
- </div>
- <button type="button" disabled={disabled||loading||!selected.size} onClick={()=>{const clean=(s:string|null)=>String(s??"").trim().replace(/\s*\n\s*/g," ");const blocks=questions.filter(q=>selected.has(q.id)).map(q=>[clean(q.question),"A) "+clean(q.option_a),"B) "+clean(q.option_b),...(q.option_c?["C) "+clean(q.option_c)]:[]),...(q.option_d?["D) "+clean(q.option_d)]:[]),"Answer: "+q.correct].join("\n"));onAdd(blocks.join("\n\n"));setSelected(new Set());setMessage("Questions copied to draft. Review validation before saving.");}}>Copy {selected.size} questions to draft</button>
- </>}
- </section>;
+
+import { useId, useRef, useState } from "react";
+
+type Source = {
+  id: string;
+  subject_id: string;
+  class_id: string;
+  kind: string;
+  is_published: boolean;
+};
+type Question = {
+  id: string;
+  question: string;
+  option_a: string;
+  option_b: string;
+  option_c: string | null;
+  option_d: string | null;
+  correct: string;
+};
+type SourceProps = {
+  sources: Source[];
+  label: (a: Source) => string;
+  disabled: boolean;
+};
+
+function uniqueSources(sources: Source[]) {
+  return Array.from(new Map(sources.map(a => [a.id, a])).values());
+}
+
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="dk-bank-empty" role="status">
+      <span className="dk-bank-empty-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 5h6a2 2 0 0 1 2 2v13a3 3 0 0 0-3-3H4zM20 5h-6a2 2 0 0 0-2 2v13a3 3 0 0 1 3-3h5z" />
+        </svg>
+      </span>
+      <div><strong>{title}</strong><p>{description}</p></div>
+    </div>
+  );
+}
+
+export default function QuestionBank({ sources, label, load, onAdd, disabled }: SourceProps & {
+  load: (id: string) => Promise<Question[]>;
+  onAdd: (text: string) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [source, setSource] = useState("");
+  const [query, setQuery] = useState("");
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const seq = useRef(0);
+  const available = uniqueSources(sources);
+  const validSource = available.some(a => a.id === source) ? source : "";
+  const visible = validSource ? questions.filter(q => q.question.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  const selection = validSource ? questions.filter(q => selected.has(q.id)) : [];
+
+  async function choose(next: string) {
+    const n = ++seq.current;
+    setSource(next); setQuestions([]); setSelected(new Set());
+    setQuery(""); setMessage(""); setError(""); setLoading(!!next);
+    if (!next) return;
+    try {
+      const q = await load(next);
+      if (seq.current === n) setQuestions(Array.from(new Map(q.map(item => [item.id, item])).values()));
+    } catch (e) {
+      if (seq.current === n) setError(e instanceof Error ? e.message : "Unable to load questions.");
+    } finally {
+      if (seq.current === n) setLoading(false);
+    }
+  }
+
+  function copy() {
+    if (disabled || loading || !selection.length) return;
+    const clean = (s: string | null) => String(s ?? "").trim().replace(/\s*\n\s*/g, " ");
+    const blocks = selection.map(q => [
+      clean(q.question), "A) " + clean(q.option_a), "B) " + clean(q.option_b),
+      ...(q.option_c ? ["C) " + clean(q.option_c)] : []),
+      ...(q.option_d ? ["D) " + clean(q.option_d)] : []),
+      "Answer: " + q.correct,
+    ].join("\n"));
+    onAdd(blocks.join("\n\n"));
+    setSelected(new Set());
+    setMessage(`${selection.length} question${selection.length === 1 ? "" : "s"} copied to draft. Review validation before saving.`);
+  }
+
+  return (
+    <section className="dk-bank" aria-labelledby={`${id}-heading`}>
+      <div className="dk-bank-head">
+        <div>
+          <h3 id={`${id}-heading`}>Question bank</h3>
+          <p>Reuse questions from other accessible assessments in this subject.</p>
+        </div>
+        {!!available.length && <button className="dk-bank-secondary" type="button" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(v => !v)}>{open ? "Close question bank" : "Browse question bank"}</button>}
+      </div>
+      {!available.length ? <EmptyState title="No previous assessments" description="Questions from other assessments in this subject will appear here once available." /> : open && (
+        <div className="dk-bank-body" id={`${id}-body`}>
+          <p className="dk-bank-note">Copies include question text, options and answers only. Add images and passages separately after saving.</p>
+          <label className="dk-bank-field">
+            Source assessment
+            <select value={validSource} disabled={disabled} onChange={e => void choose(e.target.value)}>
+              <option value="">Choose source assessment</option>
+              {available.map(a => <option key={a.id} value={a.id}>{label(a)}</option>)}
+            </select>
+          </label>
+          {!validSource ? <p className="dk-bank-note">Select an assessment to browse its saved questions.</p> : loading ? <p role="status" className="dk-bank-note">Loading questions…</p> : error ? (
+            <div className="dk-bank-error" role="alert"><p>{error}</p><button type="button" className="dk-bank-secondary" disabled={disabled} onClick={() => void choose(validSource)}>Try again</button></div>
+          ) : !questions.length ? <EmptyState title="No saved questions" description="This assessment does not contain any questions to reuse yet." /> : (
+            <>
+              <label className="dk-bank-field">
+                Search questions
+                <input type="search" placeholder="Search question text" value={query} disabled={disabled} onChange={e => setQuery(e.target.value)} />
+              </label>
+              <div className="dk-bank-tools">
+                <span className="dk-bank-count" role="status">{selection.length} selected · {visible.length} shown</span>
+                <div className="dk-bank-actions">
+                  <button type="button" className="dk-bank-secondary" disabled={disabled || !visible.length || visible.every(q => selected.has(q.id))} onClick={() => setSelected(p => new Set([...p, ...visible.map(q => q.id)]))}>Select visible</button>
+                  <button type="button" className="dk-bank-secondary" disabled={disabled || !selection.length} onClick={() => setSelected(new Set())}>Clear selection</button>
+                </div>
+              </div>
+              {visible.length ? <div className="dk-bank-list" aria-label="Questions to copy">
+                {visible.map(q => <label className="dk-bank-check" key={q.id}>
+                  <input type="checkbox" checked={selected.has(q.id)} disabled={disabled} onChange={e => { const checked = e.target.checked; setSelected(p => { const next = new Set(p); if (checked) next.add(q.id); else next.delete(q.id); return next; }); }} />
+                  <span>{q.question}</span>
+                </label>)}
+              </div> : <p className="dk-bank-note" role="status">No questions match your search.</p>}
+              <div className="dk-bank-footer">
+                <button type="button" className="dk-bank-primary" disabled={disabled || !selection.length} onClick={copy}>{selection.length ? `Copy ${selection.length} question${selection.length === 1 ? "" : "s"} to draft` : "Copy questions to draft"}</button>
+                {message && <p role="status" className="dk-bank-note">{message}</p>}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function RandomQuestionPull({ sources, label, disabled, selected, onSelect, count, onCount, onPull }: SourceProps & {
+  selected: Set<string>;
+  onSelect: (ids: Set<string>) => void;
+  count: string;
+  onCount: (count: string) => void;
+  onPull: () => void | Promise<void>;
+}) {
+  const id = useId();
+  const available = uniqueSources(sources);
+  const activeSelection = available.filter(a => selected.has(a.id));
+  const n = Number(count);
+  const valid = /^\d+$/.test(count.trim()) && Number.isInteger(n) && n >= 1 && n <= 200;
+  return (
+    <section className="dk-bank" aria-labelledby={`${id}-heading`}>
+      <div className="dk-bank-head"><div>
+        <h3 id={`${id}-heading`}>Build exam from tests</h3>
+        <p>Pull random questions from existing tests in this subject. Previously linked questions are skipped.</p>
+      </div></div>
+      {!available.length ? <EmptyState title="No source tests available" description="Create a test for this subject before pulling random questions." /> : (
+        <div className="dk-bank-body">
+          <fieldset className="dk-bank-fieldset">
+            <legend>Choose source tests</legend>
+            <div className="dk-bank-list" aria-label="Source tests">
+              {available.map(a => <label key={a.id} className="dk-bank-check">
+                <input type="checkbox" checked={selected.has(a.id)} disabled={disabled} onChange={e => { const next = new Set(activeSelection.map(item => item.id)); if (e.target.checked) next.add(a.id); else next.delete(a.id); onSelect(next); }} />
+                <span>{label(a)}</span>
+              </label>)}
+            </div>
+          </fieldset>
+          <p className="dk-bank-count" role="status">{activeSelection.length} source test{activeSelection.length === 1 ? "" : "s"} selected</p>
+          {!!activeSelection.length && <>
+            <div className="dk-bank-pull-row">
+              <label className="dk-bank-field">Number of questions
+                <input type="number" inputMode="numeric" min={1} max={200} step={1} value={count} disabled={disabled} onChange={e => onCount(e.target.value)} aria-invalid={!valid} />
+              </label>
+              <button className="dk-bank-primary" type="button" disabled={disabled || !valid} onClick={() => { if (!disabled && valid) void onPull(); }}>Pull random questions</button>
+            </div>
+            {!valid && <p className="dk-bank-error" role="status">Enter a whole number from 1 to 200.</p>}
+          </>}
+        </div>
+      )}
+    </section>
+  );
 }
