@@ -6,7 +6,7 @@ import QuestionSupportingContent, {type SupportingContent} from "../../component
 import QuestionContentEditor from "../../components/QuestionContentEditor";
 import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question-parser";
 import DuplicateAssessment from "../../components/DuplicateAssessment";
-import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
+import QuestionWorkspace, {type QuestionDraft} from "../../components/QuestionWorkspace";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
 import "../../components/question-management.css";
 import QuestionFileImport from "../../components/QuestionFileImport";
@@ -23,7 +23,9 @@ import { DialogProvider, useConfirm, useToast } from "@/lib/dialog";
 type Opt = { id: string; name: string };
 type Asm = Assessment;
 type Link = { class_id: string; subject_id: string };
-type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; pulled: boolean };
+type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; question_type: "obj" | "fill_blank" | "short_answer" | "essay"; accepted_answers: string[]; marks: number; passage_text: string | null; image_path: string | null; pulled: boolean };
+type MarkingQuestion = { id: string; question: string; marks: number; passage_text: string | null; answer: string };
+type MarkingData = { attemptId: string; studentName: string; questions: MarkingQuestion[] };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
 
 const API = "/api/teacher/cbt";
@@ -88,8 +90,9 @@ function TeacherCbt() {
   const [finalDeleteReady, setFinalDeleteReady] = useState(false);
   const [configuration,setConfiguration]=useState(false);
   const [qlist, setQlist] = useState<QRow[]>([]);
-  const [editQ, setEditQ] = useState<string | null>(null);
-  const [editQText, setEditQText] = useState("");
+  const [editingQuestion, setEditingQuestion] = useState<QRow | null>(null);
+  const [markingData, setMarkingData] = useState<MarkingData | null>(null);
+  const [markValues, setMarkValues] = useState<Record<string,string>>({});
   const [editDur, setEditDur] = useState("");
   const [editInstr, setEditInstr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -289,7 +292,7 @@ function TeacherCbt() {
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setSrcSel(new Set());
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditingQuestion(null); setMarkingData(null); setMarkValues({}); setAlsoSel(new Set()); setShowQs(false); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
@@ -331,14 +334,46 @@ function TeacherCbt() {
     const d = await post({ action: "deleteAll", assessmentId: a.id, confirm: "DELETE" });
     selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg(`Assessment and student work permanently deleted. ${d.removedScores} matching CBT/component score(s) removed from the broadsheet.`);
   });
-  const toText = (q: QRow) =>
-    `${q.question}\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
-  const saveQuestion = (id: string) => guard(async () => {
-    const { qs, errors } = parse(editQText);
-    if (errors.length || qs.length !== 1) { setMsg("Keep one question: the question, A) to D) lines, then Answer: B"); return; }
-    await post({ action: "updateQuestion", question: { id, ...qs[0] } });
-    setEditQ(null); await loadQuestions(); setMsg("Question saved.");
-  });
+  async function saveStructuredQuestion(draft: QuestionDraft, imageFile: File | null, id?: string) {
+    await guard(async () => {
+      const imageFailures: string[] = [];
+      if (id) {
+        await post({ action: "updateQuestion", question: { ...draft, id } });
+        if (imageFile) {
+          const form = new FormData();
+          form.set("assessmentId", sel);
+          form.set("action", "save");
+          form.set("questionIds", JSON.stringify([id]));
+          form.set("image", imageFile);
+          const response = await fetch("/api/teacher/cbt/content", { method: "POST", body: form });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) imageFailures.push(data.error || "Image upload failed");
+        }
+      } else {
+        const created = await post({ action: "questions", assessmentId: sel, alsoIds: [...alsoSel], questions: [draft] });
+        const mapping = (created.questionIdsByAssessment ?? {}) as Record<string,string[]>;
+        if (imageFile) {
+          for (const [assessmentId, ids] of Object.entries(mapping)) {
+            if (!ids?.[0]) continue;
+            const form = new FormData();
+            form.set("assessmentId", assessmentId);
+            form.set("action", "save");
+            form.set("questionIds", JSON.stringify([ids[0]]));
+            form.set("image", imageFile);
+            const response = await fetch("/api/teacher/cbt/content", { method: "POST", body: form });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) imageFailures.push(data.error || "Image upload failed");
+          }
+        }
+        if (created.skipped) setMsg("Question saved to the main assessment. Some selected sibling drafts were skipped because they were unavailable or already started.");
+      }
+      setEditingQuestion(null);
+      await Promise.all([loadQuestions(), loadResults(), previewContent(sel)]);
+      setMsg(imageFailures.length
+        ? "Question saved, but an image could not be uploaded. Use Manage saved images and passages to attach it."
+        : id ? "Question updated." : "Question saved to the assessment.");
+    });
+  }
   const deleteQuestion = (id: string) => guard(async () => {
     if (!(await ask({ title: "Delete this question?", message: "This cannot be undone.", confirmText: "Delete", danger: true }))) return;
     await post({ action: "deleteQuestion", questionId: id });
@@ -369,7 +404,7 @@ function TeacherCbt() {
   async function backToLanding() {
     if (busy || creating) return;
     const changed = view === "manage"
-      ? !!(qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
+      ? !!(qtext.trim() || editingQuestion || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
       : !!(classIds.length || f.subjectId || f.instructions.trim() || f.duration !== "30" || f.kind !== "test1" || f.maxScore !== "40");
     if (changed && !(await ask({title:"Discard unsaved changes?",message:"Your unsaved changes will be lost if you return to the assessment centre.",confirmText:"Discard changes",danger:true}))) return;
     selectAsm(""); setQtext(""); setView("landing"); setMsg(""); window.scrollTo({top:0});
