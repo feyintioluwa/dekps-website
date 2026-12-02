@@ -603,10 +603,15 @@ export async function POST(request: Request) {
     if (!ids.length || ids.length > 200) return fail("Select between 1 and 200 questions to copy.", 400);
 
     const sourceRows = await sb.from("questions")
-      .select("question,option_a,option_b,option_c,option_d,correct,question_type,accepted_answers,marks,passage_text,image_path")
-      .eq("assessment_id", source.id)
+      .select("id,question,option_a,option_b,option_c,option_d,correct,question_type,accepted_answers,marks,passage_text,image_path")
       .in("id", ids);
-    if (sourceRows.error || sourceRows.data?.length !== ids.length) return fail("Some selected questions are no longer available in the source assessment.", 409);
+    const [ownedQuestions, linkedQuestions] = await Promise.all([
+      sb.from("questions").select("id").eq("assessment_id", source.id).in("id", ids),
+      sb.from("exam_questions").select("question_id").eq("exam_id", source.id).in("question_id", ids),
+    ]);
+    if (sourceRows.error || ownedQuestions.error || linkedQuestions.error || sourceRows.data?.length !== ids.length) return fail("Some selected questions are no longer available in the source assessment.", 409);
+    const allowedIds = new Set([...(ownedQuestions.data ?? []).map(q => q.id), ...(linkedQuestions.data ?? []).map(q => q.question_id)]);
+    if (ids.some(id => !allowedIds.has(id))) return fail("One or more selected questions do not belong to the source assessment.", 403);
 
     const targets = [...new Set([target.id, ...((b.alsoIds ?? []) as string[]).map(String)])];
     let copied = 0, skipped = 0;
