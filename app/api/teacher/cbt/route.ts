@@ -628,6 +628,64 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, added: sourceRows.data.length, copied, skipped });
   }
 
+  // Results follow the teacher's personal student arrangement.
+  if (b.action === "results") {
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Test not found", 404);
+
+    const { data: atts, error } = await sb
+      .from("attempts")
+      .select("id, student_id, submitted_at, score, deadline")
+      .eq("assessment_id", a.id);
+    if (error) return fail("Could not load the results.");
+
+    const ids = [...new Set((atts ?? []).map(x => x.student_id))];
+    const [studentsResult, personalPositions, questionsResult, pulledResult] = await Promise.all([
+      ids.length ? sb.from("students").select("id,name,login_id,display_order").in("id", ids) : Promise.resolve({data: [] as Student[], error: null}),
+      sb.from("teacher_student_order").select("student_id,position").eq("teacher_id", teacher.id).eq("class_id", a.class_id),
+      sb.from("questions").select("id", {count:"exact",head:true}).eq("assessment_id", a.id),
+      sb.from("exam_questions").select("question_id", {count:"exact",head:true}).eq("exam_id", a.id),
+    ]);
+    if (studentsResult.error || personalPositions.error) {
+      console.error("Teacher CBT results failed", {students:studentsResult.error,personalPositions:personalPositions.error});
+      return fail("Could not load the results.");
+    }
+    const personalOrder = new Map<string,number>();
+    for (const row of personalPositions.data ?? []) personalOrder.set(row.student_id,row.position);
+    const studentMap = new Map<string,Student>();
+    for (const student of studentsResult.data ?? []) studentMap.set(student.id,student);
+    const orderedAttempts = [...(atts ?? [])].sort((x,y) => {
+      const personal = comparePersonal(x.student_id,y.student_id,personalOrder);
+      if (personal !== 0) return personal;
+      const sx = studentMap.get(x.student_id), sy = studentMap.get(y.student_id);
+      const px = sx?.display_order ?? LAST, py = sy?.display_order ?? LAST;
+      return px-py || (sx?.name ?? "").localeCompare(sy?.name ?? "") || x.student_id.localeCompare(y.student_id) || x.id.localeCompare(y.id);
+    });
+    return NextResponse.json({
+      questionCount: (questionsResult.count ?? 0) + (pulledResult.count ?? 0),
+      rows: orderedAttempts.map(x => ({
+        ...x,
+        name: studentMap.get(x.student_id)?.name ?? "",
+        loginId: studentMap.get(x.student_id)?.login_id ?? "",
+      })),
+    });
+  }
+
+  // Finalize attempts whose time has expired.
+  if (b.action === "finalize") {
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Test not found", 404);
+    const { data: atts } = await sb.from("attempts").select("id,deadline,student_id").eq("assessment_id", a.id).is("submitted_at", null);
+    let n = 0;
+    for (const x of atts ?? []) {
+      if (x.deadline && new Date(x.deadline).getTime() < Date.now()) {
+        const { error } = await submitAssessment(sb,x.id,x.student_id);
+        if (!error) n++;
+      }
+    }
+    return NextResponse.json({ok:true,finalized:n});
+  }
+
   // List existing and pulled questions.
   if (b.action === "listQuestions") {
     const a = await own(b.assessmentId);
