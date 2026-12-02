@@ -173,7 +173,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
       </div>
 
       <div className="dk-qw-image">
-        <div><strong>Image or diagram (optional)</strong><small>Attach a diagram to this question. A passage can also have an image.</small></div>
+        <div><strong>Image or diagram (optional)</strong><small>Attach a diagram to this question. For a diagram that belongs to a shared passage, attach it to the first question in that passage.</small></div>
         <QuestionImagePicker file={image} onChange={setImage} disabled={disabled || saving} uploading={saving && !!image} />
         {initial && <small>To replace or remove an existing image, use “Manage saved images and passages” below.</small>}
       </div>
