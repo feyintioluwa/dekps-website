@@ -46,7 +46,7 @@ function EmptyState({ title, description }: { title: string; description: string
   );
 }
 
-export default function QuestionBank({ sources, label, load, onAdd, disabled }: SourceProps & {
+export default function QuestionBank({ sources, label, load, onAdd, onCopy, disabled }: SourceProps & {
   load: (id: string) => Promise<Question[]>;
   onAdd: (text: string) => void;
   onCopy?: (sourceId: string, questionIds: string[]) => Promise<void>;
