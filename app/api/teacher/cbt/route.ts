@@ -637,7 +637,7 @@ export async function POST(request: Request) {
     }
 
     const cols =
-      "id, position, question, option_a, option_b, option_c, option_d, correct";
+      "id, position, question, option_a, option_b, option_c, option_d, correct, question_type, accepted_answers, marks, passage_text, image_path";
 
     const mine = await sb
       .from("questions")
@@ -750,66 +750,49 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  // Edit an existing question.
+  // Edit an existing mixed question before any student has answered it.
   if (b.action === "updateQuestion") {
-    const q = b.question as
-      | (QIn & { id: string })
-      | undefined;
-
-    if (!q || !validQuestion(q)) {
-      return fail(
-        "A question, options A and B, and an answer whose option is filled in are required",
-        400
-      );
-    }
-
+    const q = b.question as (QIn & { id: string }) | undefined;
+    if (!q || !validQuestion(q)) return fail("Check the question type, text, options, accepted answers and marks.", 400);
     const oq = await ownQuestion(q.id);
+    if (!oq) return fail("Question not found", 404);
 
-    if (!oq) {
-      return fail("Question not found", 404);
+    const existing = await sb.from("questions").select("assessment_id,passage_text").eq("id", oq.id).maybeSingle();
+    if (existing.error || !existing.data) return fail("Question not found", 404);
+    const assessment = await own(existing.data.assessment_id);
+    if (!assessment || assessment.is_published) return fail("Only questions in an unpublished assessment can be edited.", 409);
+
+    const [answers, attempts] = await Promise.all([
+      sb.from("answers").select("question_id", { count: "exact", head: true }).eq("question_id", oq.id),
+      sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", existing.data.assessment_id),
+    ]);
+    if (answers.error || attempts.error) return fail("Could not verify whether this question has been used.", 500);
+    if (answers.count || attempts.count) return fail("Students have already started or answered this assessment, so its questions cannot be changed.", 409);
+
+    const type = q.question_type ?? "obj";
+    const patch = {
+      question: String(q.question).trim().slice(0, 1500),
+      option_a: type === "obj" ? String(q.a ?? "").trim().slice(0, 300) : "",
+      option_b: type === "obj" ? String(q.b ?? "").trim().slice(0, 300) : "",
+      option_c: type === "obj" ? String(q.c ?? "").trim().slice(0, 300) : "",
+      option_d: type === "obj" ? String(q.d ?? "").trim().slice(0, 300) : "",
+      correct: type === "obj" ? String(q.correct ?? "") : "",
+      question_type: type,
+      accepted_answers: type === "fill_blank" || type === "short_answer" ? (q.accepted_answers ?? []).map(value => value.trim()).filter(Boolean) : [],
+      marks: Number(q.marks ?? 1),
+    };
+    const { error } = await sb.from("questions").update(patch).eq("id", oq.id);
+    if (error) return fail("Could not save the question.", 409);
+
+    const nextPassage = String(q.passage_text ?? "").trim().slice(0, 12000) || null;
+    const oldPassage = existing.data.passage_text;
+    if (oldPassage && oldPassage !== nextPassage) {
+      const groupUpdate = await sb.from("questions").update({ passage_text: nextPassage }).eq("assessment_id", existing.data.assessment_id).eq("passage_text", oldPassage);
+      if (groupUpdate.error) return fail("Question saved, but the shared passage could not be updated. Use the saved-content editor to finish the passage change.", 409);
+    } else if (!oldPassage && nextPassage) {
+      const passageUpdate = await sb.from("questions").update({ passage_text: nextPassage }).eq("id", oq.id);
+      if (passageUpdate.error) return fail("Question saved, but the passage could not be attached.", 409);
     }
-
-    const { count } = await sb
-      .from("answers")
-      .select("question_id", {
-        count: "exact",
-        head: true,
-      })
-      .eq("question_id", oq.id);
-
-    if (count) {
-      return fail(
-        "Students have already answered this question, so it cannot be changed.",
-        400
-      );
-    }
-
-    const { error } = await sb
-      .from("questions")
-      .update({
-        question: String(q.question)
-          .trim()
-          .slice(0, 1500),
-        option_a: String(q.a)
-          .trim()
-          .slice(0, 300),
-        option_b: String(q.b)
-          .trim()
-          .slice(0, 300),
-        option_c: String(q.c ?? "")
-          .trim()
-          .slice(0, 300),
-        option_d: String(q.d ?? "")
-          .trim()
-          .slice(0, 300),
-        correct: q.correct,
-      })
-      .eq("id", oq.id);
-
-    if (error) {
-      return fail("Could not save the question.");
-    }
-
     return NextResponse.json({ ok: true });
   }
 
