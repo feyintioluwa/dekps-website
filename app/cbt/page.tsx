@@ -118,7 +118,8 @@ function statusLabel(state: string, score: number | null) {
     case "expired": return "Expired";
     default: return "Closed";
   }
-}export default function CbtPage() {
+}
+export default function CbtPage() {
   return (
     <DialogProvider>
       <CbtPageInner />
@@ -792,7 +793,7 @@ function CbtPageInner() {
               <div className="cbt-ws-nav-head"><h2>Question navigator</h2><span>{q ? idx + 1 : 0} / {total}</span></div>
               <div className="cbt-question-grid cbt-ws-grid" ref={workspaceNavigator} role="group" aria-label="Jump to a question">
                 {active.questions.map((question, i) => {
-                  const done = !!active.answers[question.id];
+                  const done = !!String(active.answers[question.id] ?? "").trim();
                   const isCurrent = i === idx;
                   return <button type="button" key={question.id} className={"cbt-question-number" + (done ? " answered" : "") + (isCurrent ? " current" : "")} aria-label={"Question " + (i + 1) + (done ? ", answered" : ", unanswered") + (isCurrent ? ", current" : "")} aria-current={isCurrent ? "step" : undefined} disabled={busy} onClick={() => setIdx(i)}>{i + 1}</button>;
                 })}
