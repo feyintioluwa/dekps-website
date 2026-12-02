@@ -335,6 +335,7 @@ function TeacherCbt() {
     selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg(`Assessment and student work permanently deleted. ${d.removedScores} matching CBT/component score(s) removed from the broadsheet.`);
   });
   async function saveStructuredQuestion(draft: QuestionDraft, imageFile: File | null, id?: string) {
+    let saved = false;
     await guard(async () => {
       const imageFailures: string[] = [];
       if (id) {
@@ -367,12 +368,14 @@ function TeacherCbt() {
         }
         if (created.skipped) setMsg("Question saved to the main assessment. Some selected sibling drafts were skipped because they were unavailable or already started.");
       }
+      saved = true;
       setEditingQuestion(null);
       await Promise.all([loadQuestions(), loadResults(), previewContent(sel)]);
       setMsg(imageFailures.length
         ? "Question saved, but an image could not be uploaded. Use Manage saved images and passages to attach it."
         : id ? "Question updated." : "Question saved to the assessment.");
     });
+    if (!saved) throw new Error("Question was not saved. Review the error message above and try again.");
   }
   const deleteQuestion = (id: string) => guard(async () => {
     if (!(await ask({ title: "Delete this question?", message: "This cannot be undone.", confirmText: "Delete", danger: true }))) return;
