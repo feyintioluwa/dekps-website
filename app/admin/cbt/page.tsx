@@ -458,7 +458,7 @@ export default function AdminCbt() {
       {!loaded ? <section className="adm" aria-busy="true"><p>Loading assessments…</p></section> : view === "landing" ? (
         <>
           <>
-<ExamCompletionTracker assessments={asms} classes={classes} subjects={subjects} termId={termId} load={async id=>(await post({action:"completion",assessmentId:id})).rows} onOpen={openAssessment}/>
+<ExamCompletionTracker variant="admin" assessments={asms} classes={classes} subjects={subjects} termId={termId} load={async id=>(await post({action:"completion",assessmentId:id})).rows} onOpen={openAssessment}/>
 <AssessmentLanding role="admin" classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk} />
 </>
           {asms.some(a => !a.is_published) && <section className="adm cbt6-admin-tools"><h2>Admin tools</h2><p>Clear unpublished drafts across all terms and classes. Assessments with student attempts are kept.</p><button style={{ background: "#9e1824" }} disabled={busy || !!loadError} onClick={clearDrafts}>Clear all drafts</button></section>}
