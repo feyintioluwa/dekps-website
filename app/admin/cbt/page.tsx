@@ -96,6 +96,7 @@ export default function AdminCbt() {
   const [configuration,setConfiguration]=useState(false);
   const [questionSearch, setQuestionSearch] = useState("");
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [singleDirty,setSingleDirty]=useState(false);
   const [questionEntry, setQuestionEntry] = useState<"multiple" | "single">("multiple");
   const [showQs, setShowQs] = useState(false); // question list is hidden until you open it
 
@@ -165,7 +166,7 @@ export default function AdminCbt() {
     const picked = new Set(ids);
     const targets = Array.from(new Map(asms.filter(a => picked.has(a.id) && a.term_id === termId && eligibleFor(a, action)).map(a => [a.id, a])).values());
     if (!targets.length) return;
-    if (action === "publish" && qtext.trim()) {
+    if (action === "publish" && (qtext.trim()||singleDirty)) {
       toast("Save or clear your unsaved question draft before publishing.", "err"); return;
     }
     const verb = action[0].toUpperCase() + action.slice(1);
@@ -222,7 +223,7 @@ export default function AdminCbt() {
     const assessment = asms.find((a) => a.id === sel);
     if (busy || !assessment || assessment.is_published === v) return;
     const assessmentId = assessment.id;
-    if(v && qtext.trim()){toast("Save or clear the unsaved question draft before publishing.","err");return;}
+    if(v && (qtext.trim()||singleDirty)){toast("Save or clear the unsaved question draft before publishing.","err");return;}
     const label = `${name(subjects, assessment.subject_id)} · ${name(classes, assessment.class_id)} · ${assessmentLabel(assessment)}`;
     await guard(async () => {
       const savedQuestions=v?await post({action:"listQuestions",assessmentId}):null;
@@ -283,7 +284,7 @@ export default function AdminCbt() {
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setQuestionEntry("multiple"); setSrcSel(new Set());
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setSingleDirty(false); setWorkspaceOpen(true); setQuestionEntry("multiple"); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
@@ -408,7 +409,7 @@ export default function AdminCbt() {
   async function backToLanding() {
     if (busy || creating) return;
     const changed = view === "manage"
-      ? !!(qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
+      ? !!(singleDirty || qtext.trim() || editQ || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
       : !!(classIds.length || f.subjectId || f.instructions.trim() || f.duration !== "30" || f.kind !== "test1" || f.maxScore !== "40");
     if (changed && !(await ask({title:"Discard unsaved changes?",message:"Your unsaved changes will be lost if you return to the assessment centre.",confirmText:"Discard changes",danger:true}))) return;
     try{if(sel)sessionStorage.removeItem(draftKey(sel));}catch{/* optional storage */}
@@ -582,7 +583,7 @@ export default function AdminCbt() {
 
               <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}><summary>Question Workspace — add questions</summary>
 <div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
-<div hidden={questionEntry!=="single"&&!editQ}>{(()=>{const q=qlist.find(x=>x.id===editQ);return <QuestionWorkspace key={q?.id??sel} disabled={busy||!!cur?.is_published} initial={q?{id:q.id,question_type:q.question_type??"obj",question:q.question,a:q.option_a,b:q.option_b,c:q.option_c,d:q.option_d,correct:q.correct,accepted_answers:q.accepted_answers??[],marks:q.marks??1,passage_text:q.passage_text??null,marking_guide:q.marking_guide}:undefined} onSave={saveStructuredQuestion} onCancelEdit={()=>setEditQ(null)}/>;})()}</div>
+<div hidden={questionEntry!=="single"&&!editQ}>{(()=>{const q=qlist.find(x=>x.id===editQ);return <QuestionWorkspace key={q?.id??sel} disabled={busy||!!cur?.is_published} initial={q?{id:q.id,question_type:q.question_type??"obj",question:q.question,a:q.option_a,b:q.option_b,c:q.option_c,d:q.option_d,correct:q.correct,accepted_answers:q.accepted_answers??[],marks:q.marks??1,passage_text:q.passage_text??null,marking_guide:q.marking_guide}:undefined} onDirtyChange={setSingleDirty} onSave={saveStructuredQuestion} onCancelEdit={()=>setEditQ(null)}/>;})()}</div>
 <div hidden={questionEntry!=="multiple"||!!editQ}>
                   <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} onCopy={async(sourceId,questionIds)=>{let saved=false;await guard(async()=>{const result=await post({action:"copyQuestions",sourceAssessmentId:sourceId,assessmentId:sel,alsoIds:[...alsoSel],questionIds});saved=true;setWorkspaceOpen(false);setShowQs(true);await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]);setMsg(result.added+" questions copied."+(result.skipped?" Some sibling drafts skipped.":""));});if(!saved)throw Error("Questions were not copied.");}} />
                   <QuestionFileImport key={"file-" + sel} disabled={busy||!!cur?.is_published} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
@@ -661,7 +662,7 @@ export default function AdminCbt() {
                   )}
 
               {!resultsFirst && (resultsLoaded || resultsError) && resultsPanel}
-{cur&&!cur.is_published&&<div className="cbt6-draft-actions"><button type="button" disabled={busy||creating} onClick={()=>void backToLanding()}>Back</button><button type="button" disabled={busy||creating} onClick={()=>{if(qtext.trim()){void addQuestions();}else{setMsg("Your saved questions are already in this draft.");}}}>Save draft</button><button type="button" disabled={busy||creating} onClick={()=>void publish(true)}>Review & publish</button></div>}
+{cur&&!cur.is_published&&<div className="cbt6-draft-actions"><button type="button" disabled={busy||creating} onClick={()=>void backToLanding()}>Back</button><button type="button" disabled={busy||creating} onClick={()=>{if(singleDirty){setWorkspaceOpen(true);setQuestionEntry("single");requestAnimationFrame(()=>document.getElementById("dk-qw-save")?.click());}else if(qtext.trim()){void addQuestions();}else{setMsg("Your saved questions are already in this draft.");}}}>Save draft</button><button type="button" disabled={busy||creating} onClick={()=>void publish(true)}>Review & publish</button></div>}
             </> : <p>Select an assessment from the assessment centre.</p>}
         </section>}
     </div>
