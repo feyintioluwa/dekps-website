@@ -1,3 +1,4 @@
+import { validQuestion, type QIn } from "@/lib/cbt-question-validation";
 import { completionRows } from "@/lib/cbt-completion";
 import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
@@ -15,20 +16,6 @@ type Asm = {
   class_id: string;
   subject_id: string;
   is_published: boolean | null;
-};
-
-type QIn = {
-  id?: string;
-  question: string;
-  a?: string;
-  b?: string;
-  c?: string;
-  d?: string;
-  correct?: string;
-  question_type?: "obj" | "fill_blank" | "short_answer" | "essay";
-  accepted_answers?: string[];
-  marks?: number;
-  passage_text?: string | null;
 };
 
 type Named = {
@@ -88,28 +75,6 @@ async function allowedPairs(t: TeacherCtx): Promise<Pair[]> {
  * Checks that a question has options A and B,
  * a valid answer, and a non-empty correct option.
  */
-function validQuestion(q: QIn): boolean {
-  if (!q || !String(q.question ?? "").trim() || String(q.question).trim().length > 1500) return false;
-  const type = q.question_type ?? "obj";
-  const marks = Number(q.marks ?? 1);
-  if (!["obj", "fill_blank", "short_answer", "essay"].includes(type)) return false;
-  if (!Number.isInteger(marks) || marks < 1 || marks > 100) return false;
-  if (String(q.passage_text ?? "").length > 12000) return false;
-
-  if (type === "obj") {
-    if (!String(q.a ?? "").trim() || !String(q.b ?? "").trim()) return false;
-    if (!LETTERS.includes(String(q.correct ?? ""))) return false;
-    const options: Record<string, string> = { A: q.a ?? "", B: q.b ?? "", C: q.c ?? "", D: q.d ?? "" };
-    return !!String(options[String(q.correct)] ?? "").trim();
-  }
-  if (type === "fill_blank" || type === "short_answer") {
-    const accepted = Array.isArray(q.accepted_answers) ? q.accepted_answers : [];
-    return accepted.length > 0 && accepted.length <= 20
-      && accepted.every(value => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 250);
-  }
-  return true;
-}
-
 export async function GET() {
   const t = await getTeacher();
 
@@ -359,7 +324,7 @@ export async function POST(request: Request) {
   }
 
   const started = async (assessmentId: string) => {
-    const { count } = await sb
+    const { count, error } = await sb
       .from("attempts")
       .select("id", {
         count: "exact",
@@ -367,7 +332,7 @@ export async function POST(request: Request) {
       })
       .eq("assessment_id", assessmentId);
 
-    return !!count;
+    return !!error || !!count;
   };
 
   // A question may only be touched through an owned test.
