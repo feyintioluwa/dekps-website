@@ -21,6 +21,7 @@ type Props = {
   accessOnly?: boolean;
   initiallyOpen?: boolean;
   initiallySelected?: boolean;
+  showSubject?: boolean;
 };
 
 const actions: BulkAction[] = ["lock", "unlock", "publish", "unpublish"];
@@ -29,7 +30,7 @@ const labels: Record<BulkAction, string> = {
   publish: "Publish selected", unpublish: "Unpublish selected",
 };
 
-export default function BulkAssessmentControls({ title, label, items, classes, subjects, busy, onApply, accessOnly = false, initiallyOpen = false, initiallySelected = false }: Props) {
+export default function BulkAssessmentControls({ title, label, items, classes, subjects, busy, onApply, accessOnly = false, initiallyOpen = false, initiallySelected = false, showSubject = true }: Props) {
   const id = useId();
   const [open, setOpen] = useState(initiallyOpen);
   const [selected, setSelected] = useState(() => new Set(initiallySelected ? items.map(a => a.id) : []));
@@ -51,7 +52,7 @@ export default function BulkAssessmentControls({ title, label, items, classes, s
       <div className="dkps-bulk-list" aria-label="Choose assessments">
         {available.map(a => <label className="dkps-bulk-item" key={a.id}>
           <input type="checkbox" checked={selected.has(a.id)} disabled={busy} onChange={e => { const checked = e.target.checked; setSelected(old => { const next = new Set(old); if (checked) next.add(a.id); else next.delete(a.id); return next; }); }}/>
-          <span className="dkps-bulk-copy"><strong>{name(classes, a.class_id)} · {name(subjects, a.subject_id)}</strong><small>{label(a)} · {a.max_score} marks · {a.duration_minutes} min{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString()}` : ""}</small></span>
+          <span className="dkps-bulk-copy"><strong>{name(classes, a.class_id)}{showSubject ? ` · ${name(subjects, a.subject_id)}` : ""}</strong><small>{label(a)} · {a.max_score} marks · {a.duration_minutes} min{a.created_at ? ` · ${new Date(a.created_at).toLocaleDateString()}` : ""}</small></span>
           <span className={`dkps-bulk-state ${!a.is_published ? "draft" : a.is_start_locked ? "locked" : "published"}`}>{!a.is_published ? "Draft" : a.is_start_locked ? "Locked" : "Unlocked"}</span>
         </label>)}
       </div>
