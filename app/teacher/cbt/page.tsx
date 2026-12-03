@@ -111,6 +111,7 @@ function TeacherCbt() {
   const [busy, setBusy] = useState(false);
   const [questionSearch, setQuestionSearch] = useState("");
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [singleDirty,setSingleDirty]=useState(false);
   const [questionEntry, setQuestionEntry] = useState<"multiple" | "single">("multiple");
   const [showQs, setShowQs] = useState(false); // question list is hidden until you open it
   const [srcSel, setSrcSel] = useState<Set<string>>(new Set());
@@ -194,7 +195,7 @@ function TeacherCbt() {
     const picked = new Set(ids);
     const targets = Array.from(new Map(asms.filter(a => picked.has(a.id) && a.term_id === termId && eligibleFor(a, action)).map(a => [a.id, a])).values());
     if (!targets.length) return;
-    if (action === "publish" && qtext.trim()) {
+    if (action === "publish" && (qtext.trim()||singleDirty)) {
       toast("Save or clear your unsaved question draft before publishing.", "err"); return;
     }
     const verb = action[0].toUpperCase() + action.slice(1);
@@ -251,7 +252,7 @@ function TeacherCbt() {
     const assessment = asms.find((a) => a.id === sel);
     if (busy || !assessment || assessment.is_published === v) return;
     const assessmentId = assessment.id;
-    if(v && qtext.trim()){toast("Save or clear the unsaved question draft before publishing.","err");return;}
+    if(v && (qtext.trim()||singleDirty)){toast("Save or clear the unsaved question draft before publishing.","err");return;}
     const label = `${name(subjects, assessment.subject_id)} · ${name(classes, assessment.class_id)} · ${assessmentLabel(assessment)}`;
     await guard(async () => {
       const savedQuestions=v?await post({action:"listQuestions",assessmentId}):null;
@@ -312,7 +313,7 @@ function TeacherCbt() {
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditingQuestion(null); setMarkingData(null); setMarkValues({}); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setQuestionEntry("multiple"); setSrcSel(new Set());
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditingQuestion(null); setMarkingData(null); setMarkValues({}); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setSingleDirty(false); setWorkspaceOpen(true); setQuestionEntry("multiple"); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
@@ -444,7 +445,7 @@ function TeacherCbt() {
   async function backToLanding() {
     if (busy || creating) return;
     const changed = view === "manage"
-      ? !!(qtext.trim() || editingQuestion || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
+      ? !!(singleDirty || qtext.trim() || editingQuestion || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
       : !!(classIds.length || f.subjectId || f.instructions.trim() || f.duration !== "30" || f.kind !== "test1" || f.maxScore !== "40");
     if (changed && !(await ask({title:"Discard unsaved changes?",message:"Your unsaved changes will be lost if you return to the assessment centre.",confirmText:"Discard changes",danger:true}))) return;
     try{if(sel)sessionStorage.removeItem(draftKey(sel));}catch{/* optional storage */}
@@ -697,7 +698,7 @@ function TeacherCbt() {
                       passage_text: editingQuestion.passage_text,
                       marking_guide: editingQuestion.marking_guide,
                     } : undefined}
-                    onSave={saveStructuredQuestion}
+                    onDirtyChange={setSingleDirty} onSave={saveStructuredQuestion}
                     onCancelEdit={() => setEditingQuestion(null)}
                   />
 </div>
@@ -773,7 +774,7 @@ function TeacherCbt() {
                   )}
 
                   {!resultsFirst && resultsLoaded && resultsPanel}
-{cur&&!cur.is_published&&<div className="cbt6-draft-actions"><button type="button" disabled={busy||creating} onClick={()=>void backToLanding()}>Back</button><button type="button" disabled={busy||creating} onClick={()=>{if(qtext.trim()){void addQuestions();}else{setMsg("Your saved questions are already in this draft.");}}}>Save draft</button><button type="button" disabled={busy||creating} onClick={()=>void publish(true)}>Review & publish</button></div>}
+{cur&&!cur.is_published&&<div className="cbt6-draft-actions"><button type="button" disabled={busy||creating} onClick={()=>void backToLanding()}>Back</button><button type="button" disabled={busy||creating} onClick={()=>{if(singleDirty){setWorkspaceOpen(true);setQuestionEntry("single");requestAnimationFrame(()=>document.getElementById("dk-qw-save")?.click());}else if(qtext.trim()){void addQuestions();}else{setMsg("Your saved questions are already in this draft.");}}}>Save draft</button><button type="button" disabled={busy||creating} onClick={()=>void publish(true)}>Review & publish</button></div>}
                 </>
           ) : <p>Select an assessment from the assessment centre.</p>}
           </section>
