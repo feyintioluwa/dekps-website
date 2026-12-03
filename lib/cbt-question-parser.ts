@@ -1,5 +1,5 @@
 import { validQuestion } from "./cbt-question-validation";
-export type ParsedQuestion = { question: string; a: string; b: string; c: string; d: string; correct: string; question_type?: "obj"|"fill_blank"|"short_answer"|"essay"; accepted_answers?: string[]; marks?: number; passage_text?: string|null };
+export type ParsedQuestion = { question: string; a: string; b: string; c: string; d: string; correct: string; question_type?: "obj"|"fill_blank"|"short_answer"|"essay"; accepted_answers?: string[]; marks?: number; passage_text?: string|null; marking_guide?: string|null };
 function parseObjective(text: string): { qs: ParsedQuestion[]; errors: string[] } {
   const qs: ParsedQuestion[] = [], errors: string[] = [];
   const lines = text.replace(/\r\n?/g,"\n").replace(/^\uFEFF/,"").split("\n");
@@ -93,13 +93,13 @@ export function parseQuestions(text:string):{qs:ParsedQuestion[];errors:string[]
       const type=typed[1].toLowerCase() as NonNullable<ParsedQuestion["question_type"]>;
       const fields=new Map<string,string>();let invalid=false;
       for(const line of block.slice(typed[0].length).split("\n")){
-        const m=line.match(/^(Question|A|B|C|D|Answer|Marks|Passage)\s*:\s*(.*)$/i);
+        const m=line.match(/^(Question|A|B|C|D|Answer|Marks|Passage|Marking guide)\s*:\s*(.*)$/i);
         if(!m||fields.has(m[1].toLowerCase())){invalid=true;break;}
         fields.set(m[1].toLowerCase(),m[2].trim());
       }
       if(invalid){errors.push("Block "+n+": use one line per field; duplicate or unknown field");continue;}
       const question=fields.get("question")??"",answer=fields.get("answer")??"";
-      q={question,a:fields.get("a")??"",b:fields.get("b")??"",c:fields.get("c")??"",d:fields.get("d")??"",correct:type==="obj"?answer.toUpperCase():"",question_type:type,accepted_answers:type==="fill_blank"||type==="short_answer"?answer.split("|").map(a=>a.trim()).filter(Boolean):[],marks:Number(fields.get("marks")??1),passage_text:fields.get("passage")??null};
+      q={question,a:fields.get("a")??"",b:fields.get("b")??"",c:fields.get("c")??"",d:fields.get("d")??"",correct:type==="obj"?answer.toUpperCase():"",question_type:type,accepted_answers:type==="fill_blank"||type==="short_answer"?answer.split("|").map(a=>a.trim()).filter(Boolean):[],marks:Number(fields.get("marks")??1),passage_text:fields.get("passage")??null,marking_guide:type==="essay"?(fields.get("marking guide")??null):null};
       if(!validQuestion(q)){errors.push("Block "+n+": check question, answer and marks");continue;}
     }
     const signature=q.question.toLowerCase().replace(/\s+/g," ").trim();
@@ -119,7 +119,7 @@ export function appendQuestionDraft(existing:string,incoming:string):string {
     if(!raw)return "";
     const result=parseQuestions(raw);
     if(result.errors.length||!result.qs.length)return raw;
-    return result.qs.map(q=>q.question_type?[`Type: ${q.question_type}`,`Question: ${q.question.replace(/\n/g," ")}`,...(q.question_type==="obj"?[`A: ${q.a}`,`B: ${q.b}`,`C: ${q.c}`,`D: ${q.d}`,`Answer: ${q.correct}`]:q.question_type==="essay"?[]:[`Answer: ${(q.accepted_answers??[]).join(" | ")}`]),`Marks: ${q.marks??1}`,...(q.passage_text?[`Passage: ${q.passage_text.replace(/\n/g," ")}`]:[])].join("\n"):[
+    return result.qs.map(q=>q.question_type?[`Type: ${q.question_type}`,`Question: ${q.question.replace(/\n/g," ")}`,...(q.question_type==="obj"?[`A: ${q.a}`,`B: ${q.b}`,`C: ${q.c}`,`D: ${q.d}`,`Answer: ${q.correct}`]:q.question_type==="essay"?[]:[`Answer: ${(q.accepted_answers??[]).join(" | ")}`]),`Marks: ${q.marks??1}`,...(q.marking_guide?[`Marking guide: ${q.marking_guide.replace(/\n/g," ")}`]:[]),...(q.passage_text?[`Passage: ${q.passage_text.replace(/\n/g," ")}`]:[])].join("\n"):[
       q.question,"A) "+q.a,"B) "+q.b,
       ...(q.c?["C) "+q.c]:[]),...(q.d?["D) "+q.d]:[]),
       "Answer: "+q.correct
