@@ -462,7 +462,7 @@ export default function AdminCbt() {
 </>
           {asms.some(a => !a.is_published) && <section className="adm cbt6-admin-tools"><h2>Admin tools</h2><p>Clear unpublished drafts across all terms and classes. Assessments with student attempts are kept.</p><button style={{ background: "#9e1824" }} disabled={busy || !!loadError} onClick={clearDrafts}>Clear all drafts</button></section>}
         </>
-      ) : <section className="adm cbt6-admin-workspace cbt6-form-workspace">
+      ) : <section className={"adm cbt6-admin-workspace cbt6-form-workspace"+(view==="create"?" cbt6-setup-active":"")}>
         {view === "create" ? <>
           <div className="cbt6-create-intro">
             <div>
@@ -580,41 +580,6 @@ export default function AdminCbt() {
                 <p style={{ fontSize: ".8rem", color: "#687385" }}>To delete with student work, unpublish it first.</p>
               )}
 
-              <div className="dk-qm-toolbar">
-                <h3 id="dk-cbt-questions">Question Management ({qlist.length})</h3>
-                <button type="button" onClick={() => setShowQs((v) => !v)}>
-                  {showQs ? "Hide questions" : "Show questions"}
-                </button>
-              </div>
-              <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});if(!preview)void previewContent(sel);}}>{preview?"Close preview":"Preview assessment"}</button>
-              <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/admin/cbt/content" adminKey={key} disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(selectedRef.current===sel)setSupport({assessmentId:sel,items});}} />
-                  {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
-                    <h3>Student question preview</h3>
-                    <p>Preview only. Answers are not submitted or saved.</p>
-                    {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
-                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/> · {q.marks??1} mark(s)</legend>
-                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id)??q} showPassage={!q.passage_text||i===0||qlist[i-1]?.passage_text!==q.passage_text}/>
-                      {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;}):<div className="dk-qw-preview-answer">{q.question_type==="essay"?"Student writes a response · Teacher marking":"Student types an answer"}</div>}
-                    </fieldset>)}
-                  </section>}
-                  {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
-                  {showQs && qlist.length === 0 && <p>No questions yet.</p>}
-              {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => (
-                <details key={q.id} className="dk-qm-question">
-                  <summary className="dk-qm-question-head"><span className="dk-qm-number">{i+1}</span><span><QuestionMath text={q.question}/></span></summary>
-                  <p>{q.question_type??"obj"} · {q.marks??1} mark(s)</p>
-                  {q.pulled&&<span className="dk-qm-source">Question bank</span>}
-                  {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const value=q[`option_${L.toLowerCase()}` as "option_a"];return value?<div key={L} className={"dk-qm-option"+(q.correct===L?" is-correct":"")}><strong>{L}</strong> <QuestionMath text={value}/>{q.correct===L?" · Correct":""}</div>:null;}):q.question_type==="essay"?<p>Teacher marking required</p>:<p>Accepted answers: {(q.accepted_answers??[]).join(" · ")}</p>}
-                  {q.marking_guide&&<p>Marking guide: {q.marking_guide}</p>}{q.passage_text&&<p>Shared comprehension passage</p>}{q.image_path&&<p>Image attached</p>}
-                  <div className="adm-row dk-qm-actions">
-{!q.pulled&&!cur?.is_published&&<><button type="button" disabled={busy||!qlist.slice(0,i).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,-1)}>Move up</button><button type="button" disabled={busy||!qlist.slice(i+1).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,1)}>Move down</button></>}
-                    {!q.pulled&&<button disabled={busy||!!cur?.is_published} onClick={()=>{setEditQ(q.id);setQuestionEntry("single");setWorkspaceOpen(true);requestAnimationFrame(()=>document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}));}}>Edit</button>}
-                    <button disabled={busy||!!cur?.is_published} onClick={()=>q.pulled?removePulled(q.id):deleteQuestion(q.id)}>{q.pulled?"Remove from exam":"Delete"}</button>
-                  </div>
-                </details>
-              ))}
-
-              {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
               <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}><summary>Question Workspace — add questions</summary>
 <div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
 <div hidden={questionEntry!=="single"&&!editQ}>{(()=>{const q=qlist.find(x=>x.id===editQ);return <QuestionWorkspace key={q?.id??sel} disabled={busy||!!cur?.is_published} initial={q?{id:q.id,question_type:q.question_type??"obj",question:q.question,a:q.option_a,b:q.option_b,c:q.option_c,d:q.option_d,correct:q.correct,accepted_answers:q.accepted_answers??[],marks:q.marks??1,passage_text:q.passage_text??null,marking_guide:q.marking_guide}:undefined} onSave={saveStructuredQuestion} onCancelEdit={()=>setEditQ(null)}/>;})()}</div>
@@ -648,6 +613,45 @@ export default function AdminCbt() {
 
               </div>
               </details>
+
+              <div className="dk-qm-toolbar">
+                <h3 id="dk-cbt-questions">Question Management ({qlist.length})</h3>
+                <button type="button" onClick={() => setShowQs((v) => !v)}>
+                  {showQs ? "Hide questions" : "Show questions"}
+                </button>
+              </div>
+              <button type="button" disabled={!qlist.length || busy} onClick={()=>{setPreview(v=>!v);setPreviewAnswers({});if(!preview)void previewContent(sel);}}>{preview?"Close preview":"Preview assessment"}</button>
+              <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/admin/cbt/content" adminKey={key} disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items=>{if(selectedRef.current===sel)setSupport({assessmentId:sel,items});}} />
+                  {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
+                    <h3>Student question preview</h3>
+                    <p>Preview only. Answers are not submitted or saved.</p>
+                    {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
+                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/> · {q.marks??1} mark(s)</legend>
+                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id)??q} showPassage={!q.passage_text||i===0||qlist[i-1]?.passage_text!==q.passage_text}/>
+                      {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;}):<div className="dk-qw-preview-answer">{q.question_type==="essay"?"Student writes a response · Teacher marking":"Student types an answer"}</div>}
+                    </fieldset>)}
+                  </section>}
+<div className="dk-qm-management-scroll" hidden={!showQs}>
+                  {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
+                  {showQs && qlist.length === 0 && <p>No questions yet.</p>}
+              {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => (
+                <details key={q.id} className="dk-qm-question">
+                  <summary className="dk-qm-question-head"><span className="dk-qm-number">{i+1}</span><span><QuestionMath text={q.question}/></span></summary>
+                  <p>{q.question_type??"obj"} · {q.marks??1} mark(s)</p>
+                  {q.pulled&&<span className="dk-qm-source">Question bank</span>}
+                  {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const value=q[`option_${L.toLowerCase()}` as "option_a"];return value?<div key={L} className={"dk-qm-option"+(q.correct===L?" is-correct":"")}><strong>{L}</strong> <QuestionMath text={value}/>{q.correct===L?" · Correct":""}</div>:null;}):q.question_type==="essay"?<p>Teacher marking required</p>:<p>Accepted answers: {(q.accepted_answers??[]).join(" · ")}</p>}
+                  {q.marking_guide&&<p>Marking guide: {q.marking_guide}</p>}{q.passage_text&&<p>Shared comprehension passage</p>}{q.image_path&&<p>Image attached</p>}
+                  <div className="adm-row dk-qm-actions">
+{!q.pulled&&!cur?.is_published&&<><button type="button" disabled={busy||!qlist.slice(0,i).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,-1)}>Move up</button><button type="button" disabled={busy||!qlist.slice(i+1).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,1)}>Move down</button></>}
+                    {!q.pulled&&<button disabled={busy||!!cur?.is_published} onClick={()=>{setEditQ(q.id);setQuestionEntry("single");setWorkspaceOpen(true);requestAnimationFrame(()=>document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}));}}>Edit</button>}
+                    <button disabled={busy||!!cur?.is_published} onClick={()=>q.pulled?removePulled(q.id):deleteQuestion(q.id)}>{q.pulled?"Remove from exam":"Delete"}</button>
+                  </div>
+                </details>
+              ))}
+</div>
+
+
+              {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
               {cur?.kind === "exam" && (
                     <RandomQuestionPull key={"random-pull-"+sel}
                       sources={asms.filter(a=>a.kind==="test1"&&a.subject_id===cur.subject_id&&a.id!==sel)}
@@ -657,6 +661,7 @@ export default function AdminCbt() {
                   )}
 
               {!resultsFirst && (resultsLoaded || resultsError) && resultsPanel}
+{cur&&!cur.is_published&&<div className="cbt6-draft-actions"><button type="button" disabled={busy||creating} onClick={()=>void backToLanding()}>Back</button><button type="button" disabled={busy||creating} onClick={()=>{if(qtext.trim()){void addQuestions();}else{setMsg("Your saved questions are already in this draft.");}}}>Save draft</button><button type="button" disabled={busy||creating} onClick={()=>void publish(true)}>Review & publish</button></div>}
             </> : <p>Select an assessment from the assessment centre.</p>}
         </section>}
     </div>
