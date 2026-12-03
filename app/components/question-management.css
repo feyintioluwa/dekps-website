@@ -152,3 +152,41 @@
 .dk-bank-check-copy>small{color:#718096;font-size:.7rem;line-height:1.4}
 @media(min-width:680px){.dk-qw-type-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.dk-qw-fields{grid-template-columns:minmax(0,1fr) 150px}.dk-qw{padding:18px}.adm .dk-qw .dk-qw-type-grid > button.dk-qw-type{padding:10px 12px}}
 @media(max-width:480px){.dk-qw{padding:12px;gap:13px}.dk-qw-fields{grid-template-columns:minmax(0,1fr) 100px}.dk-qw-option-grid{grid-template-columns:minmax(0,1fr)}.dk-qw-footer{display:grid;grid-template-columns:1fr}.dk-qw-footer button{width:100%}}
+
+/* CBT 2.0 refinements: separate notes, controls and editable content. */
+.dk-qm-weight-note{display:block;color:#64748b;line-height:1.5;margin:8px 0 12px}
+.dk-qm-review-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0}
+.dk-qm-review-actions>button,.adm .dk-qm-review-actions>button{box-sizing:border-box;flex:1 1 190px;width:auto;min-width:0;min-height:44px;height:auto;margin:0!important;padding:10px 14px!important;border-radius:10px;line-height:1.4;font-size:.8rem;white-space:normal}
+.dk-qm-review-actions>button.is-secondary,.adm .dk-qm-review-actions>button.is-secondary{background:#fff!important;color:#071f3d!important;border:1px solid #cbd5e1!important}
+.dk-qm-dialog-list{display:grid;gap:10px;min-width:0}
+.dk-qm-dialog-list .dk-qm-question{margin:0;min-width:0}
+.dk-qm-dialog-list textarea{resize:vertical}
+.dk-qm-dialog-list .dk-qm-issues{padding:0;margin:4px 0}
+.dk-qm-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dk-qm-stats>div{padding:10px;gap:5px}
+.dk-qm-stats strong{font-size:1.25rem}
+.dk-content-question-list{display:grid;gap:7px;margin-bottom:14px}
+.dk-content-body label.dk-content-check{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px;border:1px solid #e1e7ef;border-radius:9px;background:#f8fafc;box-sizing:border-box;overflow-wrap:anywhere}
+.dk-content-check input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;margin:2px 0 0;accent-color:#071f3d}
+.dk-content-check span{min-width:0}
+.dk-file-import{display:grid;gap:12px;min-width:0;margin:12px 0!important;border:1px solid #dce4ed;border-radius:12px;padding:14px!important;box-sizing:border-box}
+.dk-file-import h3{margin:0!important;color:#071f3d;font-size:1rem}
+.dk-file-import p{margin:4px 0!important;color:#64748b;line-height:1.45;font-size:.8rem}
+.dk-file-templates{padding:12px;border:1px solid #dce4ed;border-radius:10px;background:#f8fafc;min-width:0}
+.dk-file-templates summary{font-weight:700;color:#071f3d;cursor:pointer;line-height:1.4}
+.dk-file-template-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.adm .dk-file-template-grid button,.dk-file-template-grid button{display:grid;gap:4px;justify-items:center;min-width:0;min-height:48px;height:auto;width:100%;margin:0!important;padding:8px 4px!important;background:#fff!important;color:#071f3d!important;border:1px solid #cbd5e1!important;border-radius:8px;font-size:.75rem;line-height:1.35}
+.dk-file-template-grid small{color:#64748b;font-size:.68rem}
+.dk-file-hidden{display:none!important}
+.dk-file-drop{display:grid;justify-items:center;gap:8px;padding:18px 12px;min-width:0;text-align:center;border:1px dashed #aabbd0;border-radius:12px;background:#f7f9fc;overflow-wrap:anywhere}
+.dk-file-symbol{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#f6edda;color:#8a6825;font-size:26px;font-weight:700}
+.dk-file-drop strong{font-size:.9rem;color:#071f3d}
+.dk-file-drop small{font-size:.7rem;color:#64748b}
+.adm .dk-file-drop button,.dk-file-drop button{width:auto;min-height:44px;padding:10px 16px!important;margin:0!important;border-radius:9px;font-size:.8rem}
+.cbt6-page .adm .dk-qm-actions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px!important}
+.cbt6-page .adm .dk-qm-actions>button{width:100%!important;min-height:44px!important;height:auto!important;margin:0!important;padding:8px 10px!important;white-space:normal;line-height:1.35}
+.cbt6-page .adm .dk-qm-actions>button.dk-qm-image-action{background:#fff!important;border:1px solid #c3a15b!important;color:#071f3d!important}
+.cbt6-page .adm .dk-qm-actions>button.dk-qm-delete{background:#9e1824!important;color:#fff!important}
+.cbt6-page .adm .dk-qm-actions>button:disabled{opacity:.5;cursor:not-allowed}
+.cbt6-page .adm .dk-qm-passage-action{display:inline-flex;align-items:center;justify-content:center;min-height:44px;width:auto;margin:10px 0!important;padding:9px 13px!important;background:#fff!important;border:1px solid #cbd5e1!important;color:#071f3d!important;border-radius:9px}
+@media(max-width:480px){.dk-file-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dk-qm-review-actions>button,.adm .dk-qm-review-actions>button{flex-basis:100%}.dk-qm-stats>div{padding:8px 6px}.dk-qm-stats span{font-size:.67rem}.cbt6-page .adm .dk-qm-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
