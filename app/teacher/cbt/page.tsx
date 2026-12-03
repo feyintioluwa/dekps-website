@@ -673,7 +673,7 @@ function TeacherCbt() {
                     <p style={{fontSize:".82rem",color:"#687385"}}>Paste traditional A–D blocks or explicit typed blocks using the formatting guide. Excel and CSV templates are for OBJ; attach images after saving.</p>
                     <QuestionFormatGuide />
                     <textarea rows={8} value={qtext} onChange={e=>setQtext(e.target.value)} placeholder={"One OBJ question per block:\nWhat is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B"} />
-                    {qtext.trim() && <QuestionImportPreview result={importResult}/>}
+                    {qtext.trim() && <QuestionImportPreview result={importResult} draft={qtext} onChange={setQtext}/>}
                     <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add validated questions"}</button>
                   </div>
 <div hidden={questionEntry!=="single" && !editingQuestion}>
