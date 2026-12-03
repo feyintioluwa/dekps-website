@@ -83,6 +83,8 @@ export default function AdminCbt() {
   const [busy, setBusy] = useState(false);
   const [finalDeleteReady, setFinalDeleteReady] = useState(false);
   const [configuration,setConfiguration]=useState(false);
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [workspaceOpen, setWorkspaceOpen] = useState(true);
   const [showQs, setShowQs] = useState(false); // question list is hidden until you open it
 
   const h = { "Content-Type": "application/json", "x-admin-key": key };
@@ -141,7 +143,7 @@ export default function AdminCbt() {
     try {
       const d = await post({ action: "questions", assessmentId: sel, alsoIds: [...alsoSel], questions: qs });
       setMsg(`${d.added} questions added to ${d.tests} test(s).` + (d.skipped ? ` ${d.skipped} skipped because students already started.` : ""));
-      setQtext(""); loadResults(); loadQuestions();
+      setQtext(""); setWorkspaceOpen(false); setShowQs(true); loadResults(); loadQuestions();
     } catch (e) { setMsg((e as Error).message); }
     finally { guardedActionInFlight.current = false; setBusy(false); }
   }
@@ -265,7 +267,7 @@ export default function AdminCbt() {
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setSrcSel(new Set());
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
@@ -541,7 +543,7 @@ export default function AdminCbt() {
               )}
 
               <div className="dk-qm-toolbar">
-                <h3 id="dk-cbt-questions">Questions ({qlist.length})</h3>
+                <h3 id="dk-cbt-questions">Question Management ({qlist.length})</h3>
                 <button type="button" onClick={() => setShowQs((v) => !v)}>
                   {showQs ? "Hide questions" : "Show questions"}
                 </button>
@@ -557,8 +559,9 @@ export default function AdminCbt() {
                       {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;})}
                     </fieldset>)}
                   </section>}
+                  {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
-              {showQs && qlist.map((q, i) => (
+              {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => (
                 <div key={q.id} className="dk-qm-question">
                   {editQ === q.id ? (
                     <>
@@ -587,7 +590,7 @@ export default function AdminCbt() {
               ))}
 
               {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
-              <details className="dk-qw-import"><summary>Question Workspace — add questions</summary>
+              <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}><summary>Question Workspace — add questions</summary>
                   <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
