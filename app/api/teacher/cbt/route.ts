@@ -647,6 +647,188 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, added: sourceRows.data.length, copied, skipped });
   }
 
+  // Build an exam from existing tests of the same subject.
+  if (b.action === "pull") {
+    const exam = await own(b.assessmentId);
+
+    if (!exam) {
+      return fail("Exam not found", 404);
+    }
+
+    if (exam.kind !== "exam") {
+      return fail(
+        "Only an exam can be built from tests",
+        400
+      );
+    }
+
+    if (exam.is_published) return fail("Unpublish the assessment before changing its questions.", 409);
+
+    if (await started(exam.id)) {
+      return fail(
+        "Students have already started this exam, so its questions cannot be changed.",
+        400
+      );
+    }
+
+    const asked = (
+      (b.sourceIds ?? []) as string[]
+    ).map(String);
+
+    const count = Math.max(
+      1,
+      Math.min(200, Number(b.count) || 10)
+    );
+
+    if (!asked.length) {
+      return fail("Choose source tests", 400);
+    }
+
+    const { data: src } = await sb
+      .from("assessments")
+      .select(
+        "id, kind, class_id, subject_id, is_published"
+      )
+      .in("id", asked);
+
+    const sources = (
+      (src ?? []) as Asm[]
+    ).filter(
+      (a) =>
+        a.kind === "test1" &&
+        a.subject_id === exam.subject_id &&
+        ok.has(pk(a.class_id, a.subject_id))
+    );
+
+    if (!sources.length) {
+      return fail(
+        "Choose tests of this subject that you teach",
+        400
+      );
+    }
+
+    const { data: pool } = await sb
+      .from("questions")
+      .select("id")
+      .in(
+        "assessment_id",
+        sources.map((s) => s.id)
+      );
+
+    const { data: have } = await sb
+      .from("exam_questions")
+      .select("question_id, position")
+      .eq("exam_id", exam.id);
+
+    const taken = new Set(
+      (have ?? []).map((r) => r.question_id)
+    );
+
+    const ids = (pool ?? [])
+      .map((r) => r.id as string)
+      .filter((id) => !taken.has(id));
+
+    // Preserve the existing random question selection.
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(
+        Math.random() * (i + 1)
+      );
+
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+
+    const pick = ids.slice(0, count);
+
+    let pos = Math.max(
+      0,
+      ...(have ?? []).map(
+        (r) => (r.position as number | null) ?? 0
+      )
+    );
+
+    const rows = pick.map((question_id) => ({
+      exam_id: exam.id,
+      question_id,
+      position: ++pos,
+    }));
+
+    if (rows.length) {
+      const { error } = await sb
+        .from("exam_questions")
+        .insert(rows);
+
+      if (error) {
+        console.error(
+          "teacher cbt pull failed:",
+          error.message
+        );
+
+        return fail("Could not pull the questions.");
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      added: rows.length,
+      available: ids.length,
+    });
+  }
+
+  // Publish or unpublish.
+  // Independent manual start lock. Does not change publication or attempts.
+  if (b.action === "assessmentLock") {
+    if (typeof b.value !== "boolean" || typeof b.assessmentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.assessmentId)) {
+      return fail("Invalid assessment lock request.", 400);
+    }
+    const a = await own(b.assessmentId);
+    if (!a) return fail("Assessment not found or not assigned to you.", 403);
+    const assessmentId = a.id;
+    const result = await sb.from("assessments")
+      .update({ is_start_locked: b.value })
+      .eq("id", assessmentId)
+      .eq("is_published", true)
+      .select("id, is_start_locked").maybeSingle();
+    if (result.error) return fail("Could not update assessment access.", 500);
+    if (!result.data) return fail("Publish this assessment before changing access.", 409);
+    return NextResponse.json({ ok: true, locked: result.data.is_start_locked });
+  }
+
+  if (b.action === "publish") {
+    if (typeof b.value !== "boolean") return fail("Invalid publication request.", 400);
+    const a = await own(b.assessmentId);
+
+    if (!a) {
+      return fail("Test not found", 404);
+    }
+
+
+    if(b.value){
+      const formatRow=await sb.from("assessments").select("kind,max_score").eq("id",b.assessmentId).maybeSingle();
+      if(formatRow.error||!formatRow.data)return fail("Could not verify assessment type",404);
+      const extended=formatRow.data.kind==="combined"||(formatRow.data.kind==="exam"&&Number(formatRow.data.max_score)===20);
+      if(formatRow.data.kind==="test2"&&!EXTENDED_CBT_MARKS_READY)return fail("Extended assessment scoring is not enabled yet",409);
+      if(extended&&!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);
+      if(componentConfigurationEnabled()||componentScoringEnabled()){
+        const binding=await sb.from("dkps_assessment_bindings").select("plan_id").eq("assessment_id",b.assessmentId).maybeSingle();
+        if(binding.error)return fail("Could not verify assessment binding.",500);
+        if(extended&&!binding.data)return fail("This assessment is not bound to its scoring configuration.",409);
+        if(binding.data){const plan=await sb.from("dkps_score_plans").select("enabled").eq("id",binding.data.plan_id).single();if(plan.error||!plan.data?.enabled||!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);}
+      }
+    }
+    const { error } = await sb
+      .from("assessments")
+      .update({
+        is_published: !!b.value,
+      })
+      .eq("id", a.id);
+
+    if (error) {
+      return fail("Could not update the test.");
+    }
+
+    return NextResponse.json({ ok: true });
+  }
+
   // Results follow the teacher's personal student arrangement.
   if (b.action === "results") {
     const a = await own(b.assessmentId);
