@@ -1,3 +1,4 @@
+import { validQuestion, questionFields, type QIn } from "@/lib/cbt-question-validation";
 import { completionRows } from "@/lib/cbt-completion";
 import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
@@ -158,27 +159,30 @@ export async function POST(request: Request) {
   }
 
   if (b.action === "questions") {
-    const qs = (b.questions ?? []) as { question: string; a: string; b: string; c: string; d: string; correct: string }[];
-    if (!b.assessmentId || !qs.length) return fail("Nothing to add", 400);
-    const targets = [...new Set([String(b.assessmentId), ...((b.alsoIds ?? []) as string[]).map(String)])];
-    let tests = 0;
-    const skipped: string[] = [];
-    for (const id of targets) {
-      if (id !== String(b.assessmentId)) {
-        const { count: tries } = await sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", id);
-        if (tries) { skipped.push(id); continue; }
+    const qs = Array.isArray(b.questions) ? b.questions as QIn[] : [];
+    if (!b.assessmentId || !qs.length || qs.length>200 || !qs.every(validQuestion)) return fail("Enter 1–200 valid questions with complete answers and marks.", 400);
+    const main=String(b.assessmentId);
+    const primary=await sb.from("assessments").select("id,subject_id,term_id,kind,max_score,is_published").eq("id",main).maybeSingle();
+    if(primary.error||!primary.data)return fail("Assessment not found",404);
+    const targets=[...new Set([main,...(Array.isArray(b.alsoIds)?b.alsoIds.map(String):[])])];
+    const questionIdsByAssessment:Record<string,string[]>={};
+    let tests=0,skipped=0;
+    for(const id of targets){
+      const target=id===main?primary:await sb.from("assessments").select("id,subject_id,term_id,kind,max_score,is_published").eq("id",id).maybeSingle();
+      const a=target.data;
+      const tries=await sb.from("attempts").select("id",{count:"exact",head:true}).eq("assessment_id",id);
+      if(target.error||!a||a.is_published||tries.error||tries.count||a.subject_id!==primary.data.subject_id||a.term_id!==primary.data.term_id||a.kind!==primary.data.kind||a.max_score!==primary.data.max_score){
+        if(id===main)return fail("Only unpublished assessments without attempts can be edited.",409);
+        skipped++;continue;
       }
-      const { data: last } = await sb.from("questions").select("position").eq("assessment_id", id).order("position", { ascending: false }).limit(1);
-      let pos = last?.[0]?.position ?? 0;
-      const rows = qs.map((q) => ({
-        assessment_id: id, position: ++pos, question: q.question,
-        option_a: q.a, option_b: q.b, option_c: q.c, option_d: q.d, correct: q.correct,
-      }));
-      const { error } = await sb.from("questions").insert(rows);
-      if (error) return fail(error.message);
-      tests++;
+      const last=await sb.from("questions").select("position").eq("assessment_id",id).order("position",{ascending:false}).limit(1);
+      if(last.error)return fail("Could not prepare question order.");
+      let pos=Number(last.data?.[0]?.position??0);
+      const result=await sb.from("questions").insert(qs.map(q=>({assessment_id:id,position:++pos,...questionFields(q)}))).select("id");
+      if(result.error||!result.data)return fail("Could not save questions. Review any saved sibling drafts before retrying.",409);
+      questionIdsByAssessment[id]=result.data.map(q=>q.id);tests++;
     }
-    return NextResponse.json({ ok: true, added: qs.length, tests, skipped: skipped.length });
+    return NextResponse.json({ok:true,added:qs.length,tests,skipped,questionIdsByAssessment});
   }
 
   if (b.action === "pull") {
@@ -272,7 +276,7 @@ export async function POST(request: Request) {
 
   // ---- Edit / delete (admin) ----
   if (b.action === "listQuestions") {
-    const cols = "id, position, question, option_a, option_b, option_c, option_d, correct";
+    const cols = "id, position, question, option_a, option_b, option_c, option_d, correct, question_type, accepted_answers, marks, passage_text, image_path";
     const own = await sb.from("questions").select(cols).eq("assessment_id", b.assessmentId).order("position");
     if (own.error) return fail(own.error.message);
     const { data: links } = await sb.from("exam_questions").select("question_id").eq("exam_id", b.assessmentId);
@@ -307,15 +311,20 @@ export async function POST(request: Request) {
   }
 
   if (b.action === "updateQuestion") {
-    const q = b.question;
-    if (!q?.id || !q.question || !q.a || !q.b || !["A", "B", "C", "D"].includes(q.correct)) return fail("A question, options A and B, and the answer are required", 400);
-    const { count } = await sb.from("answers").select("question_id", { count: "exact", head: true }).eq("question_id", q.id);
-    if (count) return fail("Students have already answered this question, so it cannot be changed.", 400);
-    const { error } = await sb.from("questions").update({
-      question: q.question, option_a: q.a, option_b: q.b, option_c: q.c ?? "", option_d: q.d ?? "", correct: q.correct,
-    }).eq("id", q.id);
-    if (error) return fail(error.message);
-    return NextResponse.json({ ok: true });
+    const q=b.question as QIn|undefined;
+    if(!q?.id||!validQuestion(q))return fail("Check the question text, options, accepted answers and marks.",400);
+    const existing=await sb.from("questions").select("assessment_id,passage_text").eq("id",q.id).maybeSingle();
+    if(existing.error||!existing.data)return fail("Question not found",404);
+    const [a,tries,answers,used]=await Promise.all([
+      sb.from("assessments").select("is_published").eq("id",existing.data.assessment_id).single(),
+      sb.from("attempts").select("id",{count:"exact",head:true}).eq("assessment_id",existing.data.assessment_id),
+      sb.from("answers").select("question_id",{count:"exact",head:true}).eq("question_id",q.id),
+      sb.from("exam_questions").select("question_id",{count:"exact",head:true}).eq("question_id",q.id)
+    ]);
+    if(a.error||tries.error||answers.error||used.error||a.data?.is_published||tries.count||answers.count||used.count)return fail("This question is published, used in another exam or has student attempts.",409);
+    const {error}=await sb.from("questions").update(questionFields(q)).eq("id",q.id);
+    if(error)return fail("Could not update question",409);
+    return NextResponse.json({ok:true});
   }
 
   if (b.action === "deleteQuestion") {
