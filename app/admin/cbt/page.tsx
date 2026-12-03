@@ -603,7 +603,8 @@ export default function AdminCbt() {
                 </div>
               )}
 
-              <textarea rows={12} value={qtext} onChange={(e) => setQtext(e.target.value)} />
+              <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,margin:"8px 0"}}><button type="button" style={{width:"auto",minHeight:36,padding:"6px 12px"}} onClick={async()=>{try{await navigator.clipboard.writeText("Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations.");setMsg("Question template copied.");}catch{setMsg("Unable to copy automatically. Select and copy the formatting guide text.");}}}>Copy template</button><details style={{flex:"1 1 160px"}}><summary>Formatting guide</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{"Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations."}</pre></details></div>
+                    <textarea rows={12} value={qtext} onChange={(e) => setQtext(e.target.value)} />
               {qtext.trim() && <QuestionImportPreview result={importResult} />}
                   <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
 
