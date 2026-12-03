@@ -592,9 +592,9 @@ export default function AdminCbt() {
                     <h3>Student question preview</h3>
                     <p>Preview only. Answers are not submitted or saved.</p>
                     {qlist.map((q,i)=><fieldset key={q.id} style={{border:"1px solid #dfe4ea",borderRadius:10,padding:12,marginBottom:12,minWidth:0}}>
-                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/></legend>
-                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id)}/>
-                      {(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;})}
+                      <legend style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxWidth:"100%"}}>{i+1}. <QuestionMath text={q.question}/> · {q.marks??1} mark(s)</legend>
+                      <QuestionSupportingContent content={supportItems.find(x=>x.id===q.id)??q} showPassage={!q.passage_text||i===0||qlist[i-1]?.passage_text!==q.passage_text}/>
+                      {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const option=q[`option_${L.toLowerCase()}` as "option_a"];return option?<label key={L} style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input style={{width:"auto",margin:0}} type="radio" name={`preview-${q.id}`} checked={previewAnswers[q.id]===L} onChange={()=>setPreviewAnswers(p=>({...p,[q.id]:L}))}/>{L}) <QuestionMath text={option}/></label>:null;}):<div className="dk-qw-preview-answer">{q.question_type==="essay"?"Student writes a response · Teacher marking":"Student types an answer"}</div>}
                     </fieldset>)}
                   </section>}
                   {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
