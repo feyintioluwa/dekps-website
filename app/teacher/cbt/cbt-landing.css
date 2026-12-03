@@ -366,3 +366,85 @@
   .dk-qm-management-scroll { max-height:55dvh; overflow:auto; overscroll-behavior:contain; padding:4px; }
   .dk-qm-management-scroll > input { position:sticky; top:0; background:#fff; z-index:2; }
 }
+
+/* Mobile bulk assessment rows: predictable checkbox, copy and status columns. */
+.cbt6-page .dkps-bulk-list { gap:8px; padding:3px; }
+.cbt6-page .dkps-bulk-list .dkps-bulk-item {
+  display:grid !important;
+  grid-template-columns:20px minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+  min-height:82px;
+  height:auto !important;
+  padding:13px 14px !important;
+  border:1px solid #dce4ed;
+  border-radius:11px;
+  background:#f8fafc;
+  line-height:1.35;
+  overflow:visible;
+}
+.cbt6-page .dkps-bulk-list .dkps-bulk-item input[type=checkbox] {
+  display:block;
+  width:20px !important;
+  height:20px !important;
+  min-height:20px !important;
+  margin:0 !important;
+  align-self:center;
+}
+.cbt6-page .dkps-bulk-list .dkps-bulk-copy {
+  display:grid;
+  align-content:center;
+  gap:4px;
+  min-width:0;
+  margin:0;
+  line-height:1.35;
+}
+.cbt6-page .dkps-bulk-list .dkps-bulk-copy strong {
+  display:block;
+  margin:0 !important;
+  color:#071f3d;
+  font-size:.88rem !important;
+  font-weight:800;
+  line-height:1.35 !important;
+  overflow-wrap:anywhere;
+}
+.cbt6-page .dkps-bulk-list .dkps-bulk-copy small {
+  display:block;
+  margin:0 !important;
+  color:#536579;
+  font-size:.73rem !important;
+  font-weight:450;
+  line-height:1.45 !important;
+  overflow-wrap:anywhere;
+}
+.cbt6-page .dkps-bulk-list .dkps-bulk-state {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  align-self:center;
+  min-height:30px;
+  padding:6px 9px;
+  border-radius:8px;
+  font-size:.7rem;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.cbt6-page .dkps-bulk-body > .dkps-bulk-actions {
+  position:sticky;
+  bottom:0;
+  z-index:3;
+  padding:10px 0 max(8px,env(safe-area-inset-bottom,0px));
+  border-top:1px solid #e5ebf2;
+  background:#fff;
+}
+@media(max-width:420px) {
+  .cbt6-page .dkps-bulk-list .dkps-bulk-item {
+    grid-template-columns:20px minmax(0,1fr) auto;
+    gap:8px;
+    min-height:78px;
+    padding:11px 10px !important;
+  }
+  .cbt6-page .dkps-bulk-list .dkps-bulk-copy strong { font-size:.82rem !important; }
+  .cbt6-page .dkps-bulk-list .dkps-bulk-copy small { font-size:.69rem !important; }
+  .cbt6-page .dkps-bulk-list .dkps-bulk-state { padding:5px 7px; font-size:.66rem; }
+}
