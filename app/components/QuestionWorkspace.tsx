@@ -54,7 +54,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
     if (!question.trim()) return setError("Enter the question first.");
     if (!Number.isInteger(markValue) || markValue < 1 || markValue > 100) return setError("Marks must be a whole number from 1 to 100.");
     if (type === "obj") {
-      if (!a.trim() || !b.trim()) return setError("Multiple-choice questions need at least options A and B.");
+      if (!a.trim() || !b.trim() || !c.trim() || !d.trim()) return setError("Enter all four options A–D.");
       const selected = ({ A: a, B: b, C: c, D: d } as Record<string, string>)[correct];
       if (!selected?.trim()) return setError("Choose a correct answer whose option has been filled in.");
     }
@@ -146,7 +146,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
               );
             })}
           </div>
-          <small>Select the radio button beside the correct option. Options C and D are optional.</small>
+          <small>Select the radio button beside the correct option. All four options are required.</small>
         </fieldset>
       ) : type === "fill_blank" || type === "short_answer" ? (
         <label className="dk-qw-field">
