@@ -16,13 +16,14 @@ import ContinueWorking from "./ContinueWorking";
 
 import TeacherAvatar from "./TeacherAvatar";
 
-import QuickActions from "./QuickActions";
+import ContentDialog from "@/lib/ContentDialog";
 
 import AcademicTermIndicator from "./AcademicTermIndicator";
 
 import "./teacher-academic-term.css";
 
 import "./teacher-quick-actions.css";
+import "./teacher-groups.css";
 
 import "./teacher-dashboard-overview.css";
 
@@ -790,6 +791,9 @@ export default function TeacherPage() {
 
             </div>
 
+              <details className="tch-home-group" open>
+              <summary><span className="tch-home-group-icon" aria-hidden="true">▤</span><span><strong>Academic Progress</strong><small>Score entry and examination completion</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
+              <div className="tch-home-group-body">
               <ClassCompletionTracker
                 classes={me.classes}
                 completion={dashboardStats?.completion ?? []}
@@ -800,307 +804,44 @@ export default function TeacherPage() {
 
               <TeacherHomeExamCompletionTracker />
 
+            </div></details>
             <ContinueWorking email={me.teacher.email} />
 
-            <QuickActions />
-
-            <a href="/teacher/score-history" className="tch-history-row">
-
-              <span className="tch-history-icon" aria-hidden="true">↺</span>
-
-              <span className="tch-history-copy">
-
-                <strong>Score Editing History</strong>
-
-                <small>Review score changes and who made them</small>
-
-              </span>
-
-              <span className="tch-history-arrow" aria-hidden="true">›</span>
-
-            </a>
-
-            {showAll && (
-
-              <div
-
-                role="dialog"
-
-                aria-modal="true"
-
-                aria-label="All notifications"
-
-                onMouseDown={(e) => { if (e.target === e.currentTarget) setShowAll(false); }}
-
-                style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "rgba(7,31,61,.55)" }}
-
-              >
-
-                <div style={{ width: "100%", maxWidth: 520, maxHeight: "85vh", display: "flex", flexDirection: "column", background: "#fff", borderRadius: 12, borderTop: "5px solid #071f3d", boxShadow: "0 20px 50px rgba(7,31,61,.35)" }}>
-
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "16px 18px 8px" }}>
-
-                    <h2 style={{ margin: 0, fontSize: "1.1rem" }}>🔔 Notifications ({notes.length})</h2>
-
-                    <button type="button" aria-label="Close" onClick={() => setShowAll(false)} style={{ border: 0, background: "transparent", fontSize: "1.6rem", lineHeight: 1, cursor: "pointer", color: "#55627a" }}>×</button>
-
-                  </div>
-
-                  {unread > 0 && (
-
-                    <div style={{ padding: "0 18px" }}>
-
-                      <button type="button" className="tch-link" onClick={readAllNotes}>Mark all as read</button>
-
-                    </div>
-
-                  )}
-
-                  <div style={{ padding: "8px 18px" }}>{notificationTabs}</div>
-
-                  <div style={{ overflowY: "auto", padding: "0 18px 18px" }}>
-
-                    {filteredNotes.length ? filteredNotes.map(noteRow) : <p className="tch-muted">{emptyNotificationMessage}</p>}
-
-                  </div>
-
-                </div>
-
+            {showAll && <ContentDialog title={`Notifications (${notes.length})`} onClose={()=>setShowAll(false)}>{unread>0&&<button type="button" className="dk-btn cancel" onClick={()=>void readAllNotes()}>Mark all as read</button>}{notificationTabs}<div>{filteredNotes.length?filteredNotes.map(noteRow):<p className="tch-muted">{emptyNotificationMessage}</p>}</div></ContentDialog>}
+            {me.classes.length===0&&<div className="tch-card tch-empty"><h2>No classes yet</h2><p className="tch-muted">The school has not given you any class or subject yet. Please see the admin.</p></div>}
+            <details className="tch-home-group" open>
+              <summary><span className="tch-home-group-icon" aria-hidden="true">✎</span><span><strong>Teaching &amp; Assessment</strong><small>Teaching tools and student scores</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
+              <div className="tch-home-group-grid">
+                <a href="/teacher/cbt"><span aria-hidden="true">✓</span><strong>Tests &amp; Exams</strong><small>Create and manage CBT</small></a>
+                <a href="/teacher/assignments"><span aria-hidden="true">☷</span><strong>Assignments</strong><small>Tasks and submissions</small></a>
+                <a href="/teacher/broadsheet"><span aria-hidden="true">▤</span><strong>Online Broadsheet</strong><small>Enter student scores</small></a>
+                <button type="button" onClick={()=>setShowScoreOptions(true)}><span aria-hidden="true">↗</span><strong>Score Management</strong><small>Online or Excel broadsheet</small></button>
               </div>
-
-            )}
-
-            <div className="tch-tools-heading">
-
-              <h2>Teacher Tools</h2>
-
-              <p className="tch-muted">Manage assignments, assessments, scores, and your classes.</p>
-
-            </div>
-
-            {me.classes.length === 0 ? (
-
-              <div className="tch-card tch-empty">
-
-                <h2>No classes yet</h2>
-
-                <p className="tch-muted">
-
-                  The school has not given you any class or subject yet. Please see the admin.
-
-                </p>
-
+            </details>
+            <details className="tch-home-group">
+              <summary><span className="tch-home-group-icon" aria-hidden="true">♙</span><span><strong>Class Management</strong><small>{me.classes.length} assigned classes</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
+              <div className="tch-home-group-grid">
+                <a href="/teacher/classes"><span aria-hidden="true">♙</span><strong>My Classes</strong><small>Classes, students and subjects</small></a>
+                <a href="/teacher/classes"><span aria-hidden="true">↕</span><strong>Names Arrangement</strong><small>Open class arrangement tools</small></a>
+                <a href="/teacher/subject-arrangement"><span aria-hidden="true">☷</span><strong>Subject Arrangement</strong><small>Organize assigned subjects</small></a>
               </div>
-
-            ) : (
-
-              <div className="tch-grid">
-
-                <a className="tch-card tch-assign-card" href="/teacher/assignments">
-
-                  <div className="tch-class-top">
-
-                    <h2>Assignments</h2>
-
-                  </div>
-
-                  <p className="tch-muted">Create assignments, mark submissions, and see who is missing.</p>
-
-                  <span className="tch-btn" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-
-                    Open assignments
-
-                  </span>
-
-                </a>
-
-                <a className="tch-card tch-assign-card" href="/teacher/cbt">
-
-                  <div className="tch-class-top">
-
-                    <h2>Tests &amp; Exams</h2>
-
-                  </div>
-
-                  <p className="tch-muted">Create tests and exams, add questions, publish them, and see the results.</p>
-
-                  <span className="tch-btn" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-
-                    Open tests &amp; exams
-
-                  </span>
-
-                </a>
-
-                <button
-
-                  type="button"
-
-                  className="tch-card tch-assign-card"
-
-                  onClick={() => setShowScoreOptions(true)}
-
-                  aria-haspopup="dialog"
-
-                  style={{textAlign:"left",width:"100%",font:"inherit",color:"inherit",cursor:"pointer"}}
-
-                >
-
-                  <div className="tch-class-top"><h2>Score Management</h2></div>
-
-                  <p className="tch-muted">Enter and manage student scores using the online or Excel broadsheet.</p>
-
-                  <span className="tch-btn" style={{display:"inline-flex",alignItems:"center",justifyContent:"center"}}>Manage scores</span>
-
-                </button>
-
-                <button
-
-                  type="button"
-
-                  className="tch-card tch-assign-card"
-
-                  onClick={() => setShowReviewOptions(true)}
-
-                  aria-haspopup="dialog"
-
-                  style={{textAlign:"left",width:"100%",font:"inherit",color:"inherit",cursor:"pointer"}}
-
-                >
-
-                  <div className="tch-class-top"><h2>Score Review &amp; Corrections</h2></div>
-
-                  <p className="tch-muted">Submit scores for Admin approval, track reviews, or request corrections to published results.</p>
-
-                  <span className="tch-btn" style={{display:"inline-flex",alignItems:"center",justifyContent:"center"}}>Manage score reviews</span>
-
-                </button>
-
-                <a className="tch-card tch-assign-card" href="/teacher/classes">
-
-                  <div className="tch-class-top"><h2>My Classes</h2><span className="tch-badge">{me.classes.length} assigned</span></div>
-
-                  <p className="tch-muted">View your assigned classes, subjects, and student lists in one place.</p>
-
-                  <span className="tch-btn" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>View my classes</span>
-
-                </a>
-
+            </details>
+            <details className="tch-home-group">
+              <summary><span className="tch-home-group-icon" aria-hidden="true">↺</span><span><strong>Records &amp; History</strong><small>Reviews, approval and corrections</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
+              <div className="tch-home-group-grid">
+                <a href="/teacher/score-history"><span aria-hidden="true">↺</span><strong>Score Editing History</strong><small>Review score changes</small></a>
+                <a href="/teacher/score-submissions"><span aria-hidden="true">✓</span><strong>Score Submissions</strong><small>Track admin approval</small></a>
+                <a href="/teacher/published-corrections"><span aria-hidden="true">✎</span><strong>Published Result Corrections</strong><small>Request corrections</small></a>
+                <button type="button" onClick={()=>setShowReviewOptions(true)}><span aria-hidden="true">▤</span><strong>Score Review</strong><small>Review and correction options</small></button>
               </div>
-
-            )}
+            </details>
 
           </section>
 
         )}
 
-        {showScoreOptions && !checking && me && !openClass && (
-
-          <div
-
-            role="presentation"
-
-            onMouseDown={(e) => { if (e.target === e.currentTarget) setShowScoreOptions(false); }}
-
-            style={{position:"fixed",inset:0,zIndex:1100,display:"flex",alignItems:"center",justifyContent:"center",padding:16,background:"rgba(7,31,61,.6)"}}
-
-          >
-
-            <section
-
-              role="dialog"
-
-              aria-modal="true"
-
-              aria-labelledby="score-options-title"
-
-              onKeyDown={(e) => { if (e.key === "Escape") setShowScoreOptions(false); }}
-
-              style={{width:"100%",maxWidth:420,background:"#fff",borderRadius:14,padding:24,boxShadow:"0 20px 55px rgba(7,31,61,.28)"}}
-
-            >
-
-              <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12}}>
-
-                <div>
-
-                  <h2 id="score-options-title" style={{margin:"0 0 8px",color:"#071f3d"}}>Choose Broadsheet</h2>
-
-                  <p className="tch-muted" style={{margin:"0 0 20px"}}>How would you like to manage scores?</p>
-
-                </div>
-
-                <button type="button" aria-label="Close score options" onClick={() => setShowScoreOptions(false)} style={{border:0,background:"transparent",fontSize:24,cursor:"pointer",color:"#55627a"}}>×</button>
-
-              </div>
-
-              <div style={{display:"grid",gap:12}}>
-
-                <a href="/teacher/broadsheet" className="tch-btn" style={{display:"flex",justifyContent:"center",alignItems:"center",textDecoration:"none",minHeight:48}}>Online Broadsheet</a>
-
-                <a href="/teacher/scores" className="tch-btn" style={{display:"flex",justifyContent:"center",alignItems:"center",textDecoration:"none",minHeight:48}}>Excel Broadsheet</a>
-
-              </div>
-
-            </section>
-
-          </div>
-
-        )}
-
-        {showReviewOptions && !checking && me && !openClass && (
-
-          <div
-
-            role="presentation"
-
-            onMouseDown={(e) => { if (e.target === e.currentTarget) setShowReviewOptions(false); }}
-
-            style={{position:"fixed",inset:0,zIndex:1100,display:"flex",alignItems:"center",justifyContent:"center",padding:16,background:"rgba(7,31,61,.6)"}}
-
-          >
-
-            <section
-
-              role="dialog"
-
-              aria-modal="true"
-
-              aria-labelledby="review-options-title"
-
-              onKeyDown={(e) => { if (e.key === "Escape") setShowReviewOptions(false); }}
-
-              style={{width:"100%",maxWidth:420,background:"#fff",borderRadius:14,padding:24,boxShadow:"0 20px 55px rgba(7,31,61,.28)"}}
-
-            >
-
-              <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12}}>
-
-                <div>
-
-                  <h2 id="review-options-title" style={{margin:"0 0 8px",color:"#071f3d"}}>Score Review &amp; Corrections</h2>
-
-                  <p className="tch-muted" style={{margin:"0 0 20px"}}>What would you like to do?</p>
-
-                </div>
-
-                <button type="button" aria-label="Close review options" onClick={() => setShowReviewOptions(false)} style={{border:0,background:"transparent",fontSize:24,cursor:"pointer",color:"#55627a"}}>×</button>
-
-              </div>
-
-              <div style={{display:"grid",gap:12}}>
-
-                <a href="/teacher/score-submissions" className="tch-btn" style={{display:"flex",justifyContent:"center",alignItems:"center",textDecoration:"none",minHeight:48,textAlign:"center"}}>Score Submissions &amp; Approval</a>
-
-                <a href="/teacher/published-corrections" className="tch-btn" style={{display:"flex",justifyContent:"center",alignItems:"center",textDecoration:"none",minHeight:48,textAlign:"center"}}>Published Result Corrections</a>
-
-              </div>
-
-            </section>
-
-          </div>
-
-        )}
+        {showScoreOptions && !checking && me && !openClass && <ContentDialog title="Choose Broadsheet" description="How would you like to manage scores?" onClose={()=>setShowScoreOptions(false)}><div className="tch-home-dialog-links"><a className="dk-btn go" href="/teacher/broadsheet">Online Broadsheet</a><a className="dk-btn cancel" href="/teacher/scores">Excel Broadsheet</a></div></ContentDialog>}
+        {showReviewOptions && !checking && me && !openClass && <ContentDialog title="Score Review & Corrections" description="Choose an action." onClose={()=>setShowReviewOptions(false)}><div className="tch-home-dialog-links"><a className="dk-btn go" href="/teacher/score-submissions">Score Submissions & Approval</a><a className="dk-btn cancel" href="/teacher/published-corrections">Published Result Corrections</a></div></ContentDialog>}
 
         {!checking && me && openClass && (
 
