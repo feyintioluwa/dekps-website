@@ -1,5 +1,6 @@
 "use client";
 
+import ContentDialog from "@/lib/ContentDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assessmentLabel, termLabel, type Assessment, type Option, type Term } from "./AssessmentLanding";
 
@@ -153,20 +154,6 @@ export default function ExamCompletionTracker({
     return () => window.clearTimeout(timer);
   }, [open, currentTermId, loading, contextLoading, contextError, refresh]);
 
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   const name = (list: Option[], id: string) => list.find((item) => item.id === id)?.name ?? "Unknown";
   const filtered = data.filter((row) => {
     const statusMatch =
@@ -241,24 +228,7 @@ export default function ExamCompletionTracker({
         </div>
       </section>
 
-      {open && (
-        <div
-          className="dk-exam-modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
-        >
-          <section className="dk-exam-modal" role="dialog" aria-modal="true" aria-labelledby="dk-exam-modal-title">
-            <header className="dk-exam-modal-header">
-              <div>
-                <span className="dk-exam-card-eyebrow">DKPS · CBT MONITORING</span>
-                <h2 id="dk-exam-modal-title">Exam Completion Tracker</h2>
-                <p>{currentTermName}</p>
-              </div>
-              <button type="button" className="dk-exam-close" aria-label="Close tracker" onClick={() => setOpen(false)}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m18 6-12 12M6 6l12 12" /></svg>
-              </button>
-            </header>
-
+      {open && <ContentDialog title="Exam Completion Tracker" description={currentTermName} wide onClose={()=>setOpen(false)} footer={<><span className="dk-exam-updated">{updated ? `Updated ${updated}` : "Refreshes every minute while open."}</span><button className="dk-btn cancel" type="button" onClick={()=>setOpen(false)}>Close</button><button className="dk-btn go" type="button" disabled={loading||contextLoading||!!contextError||!filtered.length} onClick={download}>Export CSV</button></>}>
             <div className="dk-exam-modal-body">
               {contextLoading ? (
                 <p className="dk-exam-state" role="status">Preparing your assigned examinations…</p>
@@ -355,7 +325,7 @@ export default function ExamCompletionTracker({
                                 </div>
                               ))}
                               {mode === "exam" && onOpen && (
-                                <button type="button" className="dk-exam-results" onClick={() => onOpen(id, true)}>View results</button>
+                                <button type="button" className="dk-exam-results" onClick={() => {setOpen(false);onOpen(id, true);}}>View results</button>
                               )}
                             </div>
                           </details>
@@ -367,16 +337,7 @@ export default function ExamCompletionTracker({
               )}
             </div>
 
-            <footer className="dk-exam-modal-footer">
-              <span>{updated ? `Updated ${updated}` : "Completion data refreshes every minute while open."}</span>
-              <div>
-                <button type="button" className="dk-exam-secondary" onClick={() => setOpen(false)}>Close</button>
-                <button type="button" className="dk-exam-primary" disabled={loading || contextLoading || !!contextError || !filtered.length} onClick={download}>Export CSV</button>
-              </div>
-            </footer>
-          </section>
-        </div>
-      )}
+      </ContentDialog>}
     </>
   );
 }
