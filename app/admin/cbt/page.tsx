@@ -562,7 +562,8 @@ export default function AdminCbt() {
                   {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
               {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => (
-                <div key={q.id} className="dk-qm-question">
+                <details key={q.id} className="dk-qm-question">
+                  <summary className="dk-qm-question-head"><span className="dk-qm-number">{i+1}</span><span><QuestionMath text={q.question}/></span></summary>
                   {editQ === q.id ? (
                     <>
                       <textarea rows={7} value={editQText} onChange={(e) => setEditQText(e.target.value)} />
@@ -573,7 +574,7 @@ export default function AdminCbt() {
                     </>
                   ) : (
                     <>
-                      <div className="dk-qm-question-head"><span className="dk-qm-number">{i + 1}</span><p><QuestionMath text={q.question}/></p>{q.pulled && <span className="dk-qm-source">Question bank</span>}</div>
+                      {q.pulled && <span className="dk-qm-source">Question bank</span>}
                       {(["A", "B", "C", "D"] as const).map((L) => {
                         const t = q[`option_${L.toLowerCase()}` as "option_a"];
                         return t ? <div key={L} className={"dk-qm-option" + (q.correct === L ? " is-correct" : "")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={t}/></span>{q.correct === L && <span className="dk-qm-correct">Correct</span>}</div> : null;
@@ -586,7 +587,7 @@ export default function AdminCbt() {
                       </div>
                     </>
                   )}
-                </div>
+                </details>
               ))}
 
               {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
