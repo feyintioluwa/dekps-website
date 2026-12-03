@@ -26,7 +26,7 @@ import { useConfirm, useToast } from "../Dialog";
 type Opt = { id: string; name: string };
 type Asm = Assessment;
 type Link = { class_id: string; subject_id: string };
-type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; question_type: QuestionDraft["question_type"]; accepted_answers: string[]; marks: number; passage_text: string|null; image_path: string|null; pulled: boolean };
+type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; question_type: QuestionDraft["question_type"]; accepted_answers: string[]; marks: number; passage_text: string|null; image_path: string|null; marking_guide?: string|null; pulled: boolean };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
 
 export default function AdminCbt() {
@@ -340,6 +340,9 @@ export default function AdminCbt() {
     await load();
     setMsg(`${d.deleted} draft(s) deleted` + (d.skipped ? `, ${d.skipped} kept (started by students or used in an exam).` : "."));
   });
+  async function moveQuestion(id:string,direction:-1|1){
+    await guard(async()=>{await post({action:"moveQuestion",assessmentId:sel,questionId:id,direction});await loadQuestions();setMsg("Question order updated.");});
+  }
   async function saveStructuredQuestion(draft:QuestionDraft,image:File|null,id?:string){
     let saved=false;
     await guard(async()=>{
@@ -602,8 +605,9 @@ export default function AdminCbt() {
                   <p>{q.question_type??"obj"} · {q.marks??1} mark(s)</p>
                   {q.pulled&&<span className="dk-qm-source">Question bank</span>}
                   {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const value=q[`option_${L.toLowerCase()}` as "option_a"];return value?<div key={L} className={"dk-qm-option"+(q.correct===L?" is-correct":"")}><strong>{L}</strong> <QuestionMath text={value}/>{q.correct===L?" · Correct":""}</div>:null;}):q.question_type==="essay"?<p>Teacher marking required</p>:<p>Accepted answers: {(q.accepted_answers??[]).join(" · ")}</p>}
-                  {q.passage_text&&<p>Shared comprehension passage</p>}{q.image_path&&<p>Image attached</p>}
+                  {q.marking_guide&&<p>Marking guide: {q.marking_guide}</p>}{q.passage_text&&<p>Shared comprehension passage</p>}{q.image_path&&<p>Image attached</p>}
                   <div className="adm-row dk-qm-actions">
+{!q.pulled&&!cur?.is_published&&<><button type="button" disabled={busy||!qlist.slice(0,i).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,-1)}>Move up</button><button type="button" disabled={busy||!qlist.slice(i+1).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,1)}>Move down</button></>}
                     {!q.pulled&&<button disabled={busy||!!cur?.is_published} onClick={()=>{setEditQ(q.id);setQuestionEntry("single");setWorkspaceOpen(true);requestAnimationFrame(()=>document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}));}}>Edit</button>}
                     <button disabled={busy||!!cur?.is_published} onClick={()=>q.pulled?removePulled(q.id):deleteQuestion(q.id)}>{q.pulled?"Remove from exam":"Delete"}</button>
                   </div>
@@ -613,7 +617,7 @@ export default function AdminCbt() {
               {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
               <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}><summary>Question Workspace — add questions</summary>
 <div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
-<div hidden={questionEntry!=="single"&&!editQ}>{(()=>{const q=qlist.find(x=>x.id===editQ);return <QuestionWorkspace key={q?.id??sel} disabled={busy||!!cur?.is_published} initial={q?{id:q.id,question_type:q.question_type??"obj",question:q.question,a:q.option_a,b:q.option_b,c:q.option_c,d:q.option_d,correct:q.correct,accepted_answers:q.accepted_answers??[],marks:q.marks??1,passage_text:q.passage_text??null}:undefined} onSave={saveStructuredQuestion} onCancelEdit={()=>setEditQ(null)}/>;})()}</div>
+<div hidden={questionEntry!=="single"&&!editQ}>{(()=>{const q=qlist.find(x=>x.id===editQ);return <QuestionWorkspace key={q?.id??sel} disabled={busy||!!cur?.is_published} initial={q?{id:q.id,question_type:q.question_type??"obj",question:q.question,a:q.option_a,b:q.option_b,c:q.option_c,d:q.option_d,correct:q.correct,accepted_answers:q.accepted_answers??[],marks:q.marks??1,passage_text:q.passage_text??null,marking_guide:q.marking_guide}:undefined} onSave={saveStructuredQuestion} onCancelEdit={()=>setEditQ(null)}/>;})()}</div>
 <div hidden={questionEntry!=="multiple"||!!editQ}>
                   <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={"file-" + sel} disabled={busy||!!cur?.is_published} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
