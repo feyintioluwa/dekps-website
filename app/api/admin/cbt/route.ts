@@ -185,6 +185,38 @@ export async function POST(request: Request) {
     return NextResponse.json({ok:true,added:qs.length,tests,skipped,questionIdsByAssessment});
   }
 
+  if(b.action==="copyQuestions"){
+    const ids:string[]=Array.isArray(b.questionIds)?[...new Set<string>(b.questionIds.map(String))]:[];
+    if(!ids.length||ids.length>200)return fail("Select 1–200 source questions.",400);
+    const cols="id,subject_id,term_id,kind,max_score,is_published";
+    const [source,target]=await Promise.all([sb.from("assessments").select(cols).eq("id",b.sourceAssessmentId).single(),sb.from("assessments").select(cols).eq("id",b.assessmentId).single()]);
+    if(source.error||target.error||!source.data||!target.data||source.data.id===target.data.id||source.data.subject_id!==target.data.subject_id)return fail("Choose source and target assessments in the same subject.",400);
+    const primary=target.data;
+    const [own,linked,questions]=await Promise.all([
+      sb.from("questions").select("id").eq("assessment_id",source.data.id).in("id",ids),
+      sb.from("exam_questions").select("question_id").eq("exam_id",source.data.id).in("question_id",ids),
+      sb.from("questions").select("id,question,option_a,option_b,option_c,option_d,correct,question_type,accepted_answers,marks,passage_text,image_path,marking_guide").in("id",ids)
+    ]);
+    if(own.error||linked.error||questions.error||questions.data?.length!==ids.length)return fail("Some source questions are unavailable.",409);
+    const allowed=new Set([...(own.data??[]).map(q=>q.id),...(linked.data??[]).map(q=>q.question_id)]);
+    if(ids.some(id=>!allowed.has(id)))return fail("A selected question does not belong to the source.",403);
+    const targets=[...new Set([primary.id,...(Array.isArray(b.alsoIds)?b.alsoIds.map(String):[])])];let copied=0,skipped=0;
+    for(const id of targets){
+      const a=id===primary.id?target:await sb.from("assessments").select(cols).eq("id",id).single();
+      const tries=await sb.from("attempts").select("id",{count:"exact",head:true}).eq("assessment_id",id);
+      if(a.error||!a.data||a.data.is_published||tries.error||tries.count||a.data.subject_id!==primary.subject_id||a.data.term_id!==primary.term_id||a.data.kind!==primary.kind||a.data.max_score!==primary.max_score){
+        if(id===primary.id)return fail("Only an unused draft can receive questions.",409);skipped++;continue;
+      }
+      const last=await sb.from("questions").select("position").eq("assessment_id",id).order("position",{ascending:false}).limit(1);
+      if(last.error)return fail("Could not prepare question order.");
+      let pos=Number(last.data?.[0]?.position??0);
+      const result=await sb.from("questions").insert(questions.data.map(({id:sourceId,...q})=>({...q,assessment_id:id,position:++pos})));
+      if(result.error)return fail("Could not copy questions. Review any saved sibling drafts before retrying.",409);
+      copied+=questions.data.length;
+    }
+    return NextResponse.json({ok:true,added:ids.length,copied,skipped});
+  }
+
   if (b.action === "pull") {
     const sources = (b.sourceIds ?? []) as string[];
     const count = Math.max(1, Number(b.count) || 10);
