@@ -106,7 +106,7 @@ export default function AssessmentLanding({ classes, subjects, links, terms, ass
         const selectedClass = subject.classes.find(c => c.key === desktopClasses[subject.id]) ?? subject.classes[0];
         return <article key={subject.id} className={`tch-card cbt6-group${isOpen ? " cbt6-group-expanded" : ""}`}>
           <button type="button" className="cbt6-group-toggle" aria-expanded={isOpen} onClick={() => toggleSubject(subject.id)}><span className="cbt6-book"><Icon name="book" /></span><span className="cbt6-group-copy"><strong>{subject.name}</strong><small>{subject.classes.length} {subject.classes.length === 1 ? "class" : "classes"} · {subject.total} {subject.total === 1 ? "assessment" : "assessments"}</small></span><span className={isOpen ? "cbt6-chevron open" : "cbt6-chevron"}><Icon name="chevron" /></span></button>
-          {isOpen && termId && <div className="dkps-bulk-subject"><BulkAssessmentControls key={termId+":"+subject.id} title={subject.name + " · bulk management"} label={assessmentLabel} items={termAssessments.filter(a=>a.subject_id===subject.id)} classes={classes} subjects={subjects} busy={bulkBusy} onApply={onBulkApply} /></div>}
+          {isOpen && termId && <div className="dkps-bulk-subject"><BulkAssessmentControls key={termId+":"+subject.id} title={subject.name + " · bulk management"} label={assessmentLabel} items={termAssessments.filter(a=>a.subject_id===subject.id)} classes={classes} subjects={subjects} busy={bulkBusy} onApply={onBulkApply} showSubject={false} /></div>}
           {isOpen && <div className="cbt6-class-list">{subject.classes.map(c => {
             const classOpen = openClass === c.key || !!needle;
             return <div className="cbt6-class" key={c.key}>
