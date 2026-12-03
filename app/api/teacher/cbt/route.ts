@@ -1,3 +1,4 @@
+import { completionRows } from "@/lib/cbt-completion";
 import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
@@ -830,6 +831,12 @@ export async function POST(request: Request) {
   }
 
   // Results follow the teacher's personal student arrangement.
+  if (b.action === "completion") {
+    const assessment = await own(b.assessmentId); if (!assessment) return fail("Assessment not found", 404);
+    try { return NextResponse.json({ rows: await completionRows(sb, String(b.assessmentId ?? "")) }); }
+    catch { return fail("Could not load assessment completion.", 500); }
+  }
+
   if (b.action === "results") {
     const a = await own(b.assessmentId);
     if (!a) return fail("Test not found", 404);
