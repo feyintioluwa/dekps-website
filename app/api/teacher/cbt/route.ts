@@ -544,6 +544,7 @@ export async function POST(request: Request) {
           question_type: type,
           accepted_answers: type === "fill_blank" || type === "short_answer" ? (q.accepted_answers ?? []).map(value => value.trim()).filter(Boolean) : [],
           marks: Number(q.marks ?? 1),
+          marking_guide: type === "essay" ? String(q.marking_guide ?? "").trim() || null : null,
           passage_text: String(q.passage_text ?? "").trim().slice(0, 12000) || null,
         };
       });
@@ -569,7 +570,7 @@ export async function POST(request: Request) {
     if (!ids.length || ids.length > 200) return fail("Select between 1 and 200 questions to copy.", 400);
 
     const sourceRows = await sb.from("questions")
-      .select("id,question,option_a,option_b,option_c,option_d,correct,question_type,accepted_answers,marks,passage_text,image_path")
+      .select("id,question,option_a,option_b,option_c,option_d,correct,question_type,accepted_answers,marks,passage_text,image_path,marking_guide")
       .in("id", ids);
     const [ownedQuestions, linkedQuestions] = await Promise.all([
       sb.from("questions").select("id").eq("assessment_id", source.id).in("id", ids),
@@ -605,6 +606,7 @@ export async function POST(request: Request) {
         marks: q.marks,
         passage_text: q.passage_text,
         image_path: q.image_path,
+        marking_guide: q.marking_guide,
       }));
       const inserted = await sb.from("questions").insert(rows);
       if (inserted.error) return fail("Could not copy the selected questions and their supporting content.", 409);
@@ -630,7 +632,7 @@ export async function POST(request: Request) {
 
     if (exam.is_published) return fail("Unpublish the assessment before changing its questions.", 409);
 
-    if (await started(exam.id)) {
+    if (exam.is_published || await started(exam.id)) {
       return fail(
         "Students have already started this exam, so its questions cannot be changed.",
         400
@@ -868,7 +870,7 @@ export async function POST(request: Request) {
     }
 
     const cols =
-      "id, position, question, option_a, option_b, option_c, option_d, correct, question_type, accepted_answers, marks, passage_text, image_path";
+      "id, position, question, option_a, option_b, option_c, option_d, correct, question_type, accepted_answers, marks, passage_text, image_path, marking_guide";
 
     const mine = await sb
       .from("questions")
@@ -993,12 +995,13 @@ export async function POST(request: Request) {
     const assessment = await own(existing.data.assessment_id);
     if (!assessment || assessment.is_published) return fail("Only questions in an unpublished assessment can be edited.", 409);
 
-    const [answers, attempts] = await Promise.all([
+    const [answers, attempts, used] = await Promise.all([
       sb.from("answers").select("question_id", { count: "exact", head: true }).eq("question_id", oq.id),
       sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", existing.data.assessment_id),
+      sb.from("exam_questions").select("question_id",{count:"exact",head:true}).eq("question_id",oq.id),
     ]);
-    if (answers.error || attempts.error) return fail("Could not verify whether this question has been used.", 500);
-    if (answers.count || attempts.count) return fail("Students have already started or answered this assessment, so its questions cannot be changed.", 409);
+    if (answers.error || attempts.error || used.error) return fail("Could not verify whether this question has been used.", 500);
+    if (answers.count || attempts.count || used.count) return fail("Students have already started or answered this assessment, so its questions cannot be changed.", 409);
 
     const type = q.question_type ?? "obj";
     const patch = {
@@ -1011,6 +1014,7 @@ export async function POST(request: Request) {
       question_type: type,
       accepted_answers: type === "fill_blank" || type === "short_answer" ? (q.accepted_answers ?? []).map(value => value.trim()).filter(Boolean) : [],
       marks: Number(q.marks ?? 1),
+      marking_guide: type === "essay" ? String(q.marking_guide ?? "").trim() || null : null,
     };
     const { error } = await sb.from("questions").update(patch).eq("id", oq.id);
     if (error) return fail("Could not save the question.", 409);
@@ -1042,7 +1046,7 @@ export async function POST(request: Request) {
     const ids = (answers.data ?? []).filter(row => String(row.chosen ?? "").trim()).map(row => row.question_id);
     if (!ids.length) return NextResponse.json({ attemptId, studentName: "", questions: [] });
 
-    const questions = await sb.from("questions").select("id,position,question,marks,passage_text,question_type").in("id", ids).eq("question_type", "essay").order("position");
+    const questions = await sb.from("questions").select("id,position,question,marks,passage_text,question_type,marking_guide").in("id", ids).eq("question_type", "essay").order("position");
     if (questions.error) return fail("Could not load written questions.", 500);
     const student = await sb.from("students").select("name").eq("id", attempt.data.student_id).maybeSingle();
     return NextResponse.json({
@@ -1080,6 +1084,14 @@ export async function POST(request: Request) {
   }
 
   // Delete an existing question safely.
+  if (b.action === "moveQuestion") {
+    const a=await own(b.assessmentId);
+    if(!a||a.is_published||![-1,1].includes(b.direction))return fail("Select an editable draft question.",409);
+    const result=await sb.rpc("dkps_move_draft_question",{p_assessment:a.id,p_question:String(b.questionId??""),p_direction:b.direction});
+    if(result.error)return fail(result.error.message||"Could not move question.",409);
+    return NextResponse.json({ok:true});
+  }
+
   if (b.action === "deleteQuestion") {
     const oq = await ownQuestion(b.questionId);
 
@@ -1087,7 +1099,9 @@ export async function POST(request: Request) {
       return fail("Question not found", 404);
     }
 
-    const { count: answered } = await sb
+    const a=await own(oq.assessment_id);
+    if(!a||a.is_published||await started(a.id))return fail("Only unused draft questions can be deleted.",409);
+    const { count: answered, error: answeredError } = await sb
       .from("answers")
       .select("question_id", {
         count: "exact",
@@ -1095,14 +1109,14 @@ export async function POST(request: Request) {
       })
       .eq("question_id", oq.id);
 
-    if (answered) {
+    if (answeredError || answered) {
       return fail(
         "Students have already answered this question, so it cannot be deleted.",
         400
       );
     }
 
-    const { count: used } = await sb
+    const { count: used, error: usedError } = await sb
       .from("exam_questions")
       .select("question_id", {
         count: "exact",
@@ -1110,7 +1124,7 @@ export async function POST(request: Request) {
       })
       .eq("question_id", oq.id);
 
-    if (used) {
+    if (usedError || used) {
       return fail(
         "This question is used in an exam. Remove it from that exam first.",
         400
