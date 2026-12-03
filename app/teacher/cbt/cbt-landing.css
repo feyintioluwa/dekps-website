@@ -321,3 +321,10 @@
   .cbt6-page .cbt6-class-grid,.cbt6-page .adm .cbt6-format-options { grid-template-columns:minmax(0,1fr); }
   .cbt6-page .cbt6-create-summary-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+/* CBT v2: comfortable touch targets for shared bulk selection. */
+@media (max-width: 767px) {
+  .cbt6-page .dkps-bulk-item { min-height: 72px; padding: 12px; gap: 12px; box-sizing: border-box; }
+  .cbt6-page .dkps-bulk-item input[type=checkbox] { width: 20px; height: 20px; flex: 0 0 20px; }
+  .cbt6-page .dkps-bulk-select > label { min-height: 44px; }
+}
