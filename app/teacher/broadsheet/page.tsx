@@ -42,6 +42,7 @@ type ClassData = {
   term?: Term;
   students: Student[];
   subjects: Option[];
+  assignedSubjects?: (Option & { component: boolean })[];
   studentSubjects: {
     student_id: string;
     subject_id: string;
@@ -149,6 +150,8 @@ function BroadsheetInner() {
   const [componentScoring, setComponentScoring] = useState(false);
   const [subjectId, setSubjectId] = useState("");
   const [data, setData] = useState<ClassData | null>(null);
+  const assignedSubjects = data?.assignedSubjects ?? data?.subjects.map(s => ({ ...s, component: false })) ?? [];
+  const componentSelected = assignedSubjects.some(s => s.id === subjectId && s.component);
   const [values, setValues] = useState<
     Record<string, Entry>
   >({});
@@ -181,7 +184,7 @@ function BroadsheetInner() {
     setConflict(false);
     try {
       const response = await fetch(
-        `${API}?classId=${encodeURIComponent(id)}`,
+        `${API}?classId=${encodeURIComponent(id)}&view=broadsheet`,
         { cache: "no-store" }
       );
       const body = await response.json();
@@ -252,7 +255,7 @@ function BroadsheetInner() {
     };
   }, []);
   const eligible = useMemo(() => {
-    if (!data || !subjectId) return [];
+    if (!data || !subjectId || componentSelected) return [];
     const subjectsByStudent = new Map<
       string,
       Set<string>
@@ -276,7 +279,7 @@ function BroadsheetInner() {
         subjects.has(subjectId)
       );
     });
-  }, [data, subjectId]);
+  }, [data, subjectId, componentSelected]);
   function persistCurrentDraft() {
     if (scope && dirty && !saveTeacherDraft(scope, { values, original })) {
       setDraftWarning("Could not back up your unsaved marks on this device.");
@@ -290,7 +293,7 @@ function BroadsheetInner() {
     setSubjectId(id);
     setMessage("");
     setConflict(false);
-    if (!data || !id) {
+    if (!data || !id || assignedSubjects.some(s => s.id === id && s.component)) {
       setValues({});
       setOriginal({});
       return;
@@ -300,10 +303,10 @@ function BroadsheetInner() {
     setOriginal(next);
   }
   const scope = useMemo<DraftScope | null>(() =>
-    teacherId && term?.id && classId && subjectId
+    teacherId && term?.id && classId && subjectId && !componentSelected
       ? { teacherId, termId: term.id, mode: "broadsheet", classId, subjectId }
       : null,
-    [teacherId, term?.id, classId, subjectId]
+    [teacherId, term?.id, classId, subjectId, componentSelected]
   );
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -496,6 +499,7 @@ function BroadsheetInner() {
     if (
       !data ||
       !subjectId ||
+      componentSelected ||
       !classId ||
       !term ||
       term.locked ||
@@ -608,7 +612,7 @@ function BroadsheetInner() {
         );
       }
       const freshResponse = await fetch(
-        `${API}?classId=${encodeURIComponent(classId)}`,
+        `${API}?classId=${encodeURIComponent(classId)}&view=broadsheet`,
         { cache: "no-store" }
       );
       const fresh = await freshResponse.json();
@@ -664,7 +668,7 @@ function BroadsheetInner() {
     }
   }
   async function refreshScores() {
-    if (!classId || !subjectId || refreshing || saving) {
+    if (!classId || !subjectId || componentSelected || refreshing || saving) {
       return;
     }
     if (
@@ -683,7 +687,7 @@ function BroadsheetInner() {
     setRefreshing(true);
     try {
       const response = await fetch(
-        `${API}?classId=${encodeURIComponent(classId)}`,
+        `${API}?classId=${encodeURIComponent(classId)}&view=broadsheet`,
         { cache: "no-store" }
       );
       const body = await response.json();
@@ -735,10 +739,10 @@ function BroadsheetInner() {
   const chosenClass = classes.find(
     (item) => item.id === classId
   )?.name;
-  const chosenSubject = data?.subjects.find(
+  const chosenSubject = assignedSubjects.find(
     (item) => item.id === subjectId
   )?.name;
-  const readOnly = !term || term.locked;
+  const readOnly = !term || term.locked || componentSelected;
   return (
     <main className="tch bs">
       <header className="bs-header">
@@ -865,11 +869,11 @@ function BroadsheetInner() {
               Class
               <select
                 value={classId}
-                disabled={saving || refreshing}
+                disabled={saving || refreshing || componentBusy}
                 onChange={async (event) => {
                   const id = event.target.value;
                   if (
-                    dirty &&
+                    (dirty || componentDirty) &&
                     !(await ask({
                       title: "Unsaved changes",
                       message:
@@ -910,11 +914,11 @@ function BroadsheetInner() {
               Subject
               <select
                 value={subjectId}
-                disabled={!data || saving || refreshing}
+                disabled={!data || loading || saving || refreshing || componentBusy}
                 onChange={async (event) => {
                   const id = event.target.value;
                   if (
-                    dirty &&
+                    (dirty || componentDirty) &&
                     !(await ask({
                       title: "Unsaved changes",
                       message:
@@ -931,7 +935,7 @@ function BroadsheetInner() {
                 <option value="">
                   Select a subject
                 </option>
-                {data?.subjects.map((item) => (
+                {assignedSubjects.map((item) => (
                   <option
                     key={item.id}
                     value={item.id}
@@ -962,7 +966,11 @@ function BroadsheetInner() {
             </p>
           </div>
         )}
-        {data && subjectId && (
+        {!loading && data && subjectId && componentSelected && (
+          <ComponentEntry key={classId + ":" + subjectId} classes={classes}
+            selection={{ classId, subjectId }} onDirtyChange={setComponentDirty} onBusyChange={setComponentBusy} />
+        )}
+        {data && subjectId && !componentSelected && (
           <>
             <div className="bs-stats">
               <div className="bs-stat">

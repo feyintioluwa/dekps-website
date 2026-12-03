@@ -229,6 +229,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const classId = url.searchParams.get("classId");
     const studentView = url.searchParams.get("view") === "student";
+    const unifiedView = url.searchParams.get("view") === "broadsheet";
 
 
 
@@ -298,13 +299,16 @@ export async function GET(request: Request) {
 
 
 
+    const assignedIds = [...new Set(subjectIds)];
+    const configuredIds = new Set<string>();
     if (componentScoringEnabled() && term) {
       const active = await db.from("dkps_score_plans").select("subject_id").eq("term_id",term.id).eq("class_id",classId).eq("enabled",true);
       if (active.error) return fail("Could not verify component scoring plans.");
-      const configured = new Set((active.data??[]).map(p=>p.subject_id));
-      subjectIds = subjectIds.filter(id=>!configured.has(id));
+      for (const p of active.data ?? []) configuredIds.add(p.subject_id);
+      subjectIds = subjectIds.filter(id=>!configuredIds.has(id));
     }
-    if (componentScoringEnabled() && !subjectIds.length) return NextResponse.json({term:termInfo,students:[],subjects:[],studentSubjects:[],scores:[],editableSubjectIds:[],frozenSubjectIds:[]});
+    if (!unifiedView && componentScoringEnabled() && !subjectIds.length) return NextResponse.json({term:termInfo,students:[],subjects:[],studentSubjects:[],scores:[],editableSubjectIds:[],frozenSubjectIds:[]});
+    const visibleSubjectIds = unifiedView ? assignedIds : subjectIds;
     const [students, cs, subs, studentOrder, subjectOrder, frozenResult] = await Promise.all([
 
       db
@@ -333,7 +337,7 @@ export async function GET(request: Request) {
 
         .eq("class_id", classId)
 
-        .in("subject_id", subjectIds)
+        .in("subject_id", visibleSubjectIds)
 
         .order("position"),
 
@@ -345,7 +349,7 @@ export async function GET(request: Request) {
 
         .select("id, name")
 
-        .in("id", subjectIds),
+        .in("id", visibleSubjectIds),
 
 
       db.from("teacher_student_order").select("student_id, position")
@@ -415,6 +419,12 @@ export async function GET(request: Request) {
     }
     const orderedStudents = [...(students.data ?? [])].sort((a, b) => comparePosition(a.id, b.id, studentPositions));
     subjects.sort((a, b) => comparePosition(a.id, b.id, subjectPositions));
+    const assignedSubjects = unifiedView
+      ? (cs.data ?? []).flatMap(row => {
+          const subject = availableSubjects.find(s => s.id === row.subject_id);
+          return subject ? [{ ...subject, component: configuredIds.has(subject.id) }] : [];
+        }).sort((a, b) => comparePosition(a.id, b.id, subjectPositions))
+      : undefined;
 
     const studentIds = (students.data ?? []).map((s) => s.id);
 
@@ -508,6 +518,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
 
       term: termInfo,
+      assignedSubjects,
       editableSubjectIds: studentView ? subjectIds : undefined,
       frozenSubjectIds: studentView ? (frozenResult?.data ?? []).map(x => x.subject_id) : undefined,
 

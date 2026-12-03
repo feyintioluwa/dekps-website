@@ -17,3 +17,16 @@
 .ce-workbook .ce-workbook-actions{grid-template-columns:minmax(0,1fr);align-items:end}
 .ce-workbook .ce-workbook-actions button{height:44px;min-height:44px;align-self:end}
 @media(min-width:650px){.ce-workbook .ce-workbook-actions{grid-template-columns:minmax(180px,220px) minmax(0,340px);justify-content:start}}
+
+/* Unified online subject entry */
+.ce-table-wrap{display:none;min-width:0;overflow-x:auto;border:1px solid #e1e7ee;border-radius:12px;background:#fff}
+.ce-table{width:100%;border-collapse:collapse;text-align:left;font-size:.82rem}
+.ce-table th,.ce-table td{padding:10px 12px;border-bottom:1px solid #e1e7ee;vertical-align:middle}
+.ce-table thead th{background:#071f3d;color:#fff;font-weight:700}
+.ce-table th small{display:block;margin-top:4px;font-weight:400;font-size:.7rem}
+.ce-table thead th small{color:#dce5ef}
+.ce-table tbody th{font-weight:650}
+.ce-table tbody tr:nth-child(even){background:#f8fafc}
+.ce-table td input{width:76px;max-width:100%;text-align:center}
+.ce-table td button{display:block;margin-top:5px;font-size:.72rem}
+@media(min-width:1024px) and (hover:hover) and (pointer:fine){.ce-table-wrap{display:block}.ce-list.ce-embedded-mobile{display:none}}
