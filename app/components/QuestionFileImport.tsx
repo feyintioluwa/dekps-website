@@ -1,4 +1,5 @@
 "use client";
+import { useToast, useConfirm } from "@/lib/dialog";
 import { useRef, useState } from "react";
 
 async function wordText(buffer:ArrayBuffer){
@@ -87,11 +88,13 @@ async function downloadTemplate(ext:"docx"|"xlsx"|"csv"|"txt"){
 
 export default function QuestionFileImport({disabled,onImport}:{disabled:boolean;onImport:(text:string)=>void}){
   const input=useRef<HTMLInputElement>(null);
+  const toast=useToast(),ask=useConfirm();
+  const [fileName,setFileName]=useState("");
   const [working,setWorking]=useState(false);
   const [message,setMessage]=useState("");
   const [draft,setDraft]=useState("");
   async function read(file:File){
-    setWorking(true);setMessage("");setDraft("");
+    setWorking(true);setMessage("");setDraft("");setFileName(file.name);
     try{
       if(file.size>5000000)throw Error("Maximum file size is 5 MB.");
       const ext=file.name.split(".").pop()?.toLowerCase();
@@ -99,15 +102,15 @@ export default function QuestionFileImport({disabled,onImport}:{disabled:boolean
       if(!text.trim())throw Error("No question text found or unsupported file.");
       if(text.length>500000)throw Error("Question text exceeds the import limit.");
       setDraft(text);setMessage("File read. Review the extracted text before adding it to your draft.");
-    }catch(e){setMessage(e instanceof Error?e.message:"Unable to read file.");}
+    }catch(e){const msg=e instanceof Error?e.message:"Unable to read file.";setMessage(msg);toast(msg,"err");}
     finally{setWorking(false);if(input.current)input.current.value="";}
   }
-  return <section className="dk-cbt-card" style={{marginBottom:12}}>
-    <h3>Import questions from a file</h3>
-    <details><summary>Download a sample template</summary><p>Replace the sample question with your own. Keep all four options and the answer letter.</p><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(["docx","xlsx","csv","txt"] as const).map(ext=><button key={ext} type="button" disabled={working} onClick={()=>void downloadTemplate(ext).catch(()=>setMessage("Could not download template."))}>{ext.toUpperCase()} template</button>)}</div></details>
-    <p>Word (.docx) and text (.txt): use the DKPS question format. Excel (.xlsx) and CSV: use columns Question, A, B, C, D, Answer.</p>
-    <input ref={input} type="file" accept=".docx,.txt,.xlsx,.csv" disabled={disabled||working} onChange={e=>{const file=e.target.files?.[0];if(file)void read(file);}}/>
+  return <section className="dk-cbt-card dk-file-import">
+    <div><h3>Import questions from a file</h3><p>Upload a question document or use a ready-made template.</p></div>
+    <details className="dk-file-templates"><summary>Download sample templates</summary><p>Keep the sample format, replacing the example with your own questions.</p><div className="dk-file-template-grid">{([["docx","Word"],["xlsx","Excel"],["csv","CSV"],["txt","Text"]] as const).map(([ext,label])=><button key={ext} type="button" disabled={working} onClick={()=>void downloadTemplate(ext).catch(()=>toast("Could not download template.","err"))}><strong>{label}</strong><small>.{ext}</small></button>)}</div></details>
+    <input ref={input} className="dk-file-hidden" type="file" accept=".docx,.txt,.xlsx,.csv" disabled={disabled||working} onChange={e=>{const file=e.target.files?.[0];if(file)void read(file);}}/>
+    <div className="dk-file-drop"><span className="dk-file-symbol" aria-hidden="true">↑</span><strong>{fileName||"Choose a question file"}</strong><small>DOCX · XLSX · CSV · TXT · maximum 5 MB</small><button type="button" disabled={disabled||working} onClick={()=>void(async()=>{if(draft&&!(await ask({title:"Replace extracted text?",message:"The current unsaved file text will be replaced."})))return;input.current?.click();})()}>{working?"Reading file…":"Browse files"}</button></div>
     <p role="status">{working?"Reading file…":message}</p>
-    {draft && <><textarea aria-label="Extracted question text" rows={6} value={draft} onChange={e=>setDraft(e.target.value)}/><button type="button" disabled={disabled||working||!draft.trim()} onClick={()=>{onImport(draft);setDraft("");setMessage("Added to editable draft. Review validation before saving.");}}>Append to question draft</button><button type="button" onClick={()=>{setDraft("");setMessage("");}}>Discard file text</button></>}
+    {draft&&<><textarea aria-label="Extracted question text" rows={6} value={draft} onChange={e=>setDraft(e.target.value)}/><div className="dk-qm-review-actions"><button type="button" className="is-secondary" onClick={()=>void(async()=>{if(await ask({title:"Discard extracted text?",message:"This only clears the imported text, not saved questions.",danger:true,confirmText:"Discard"})){setDraft("");setFileName("");setMessage("");}})()}>Discard file text</button><button type="button" disabled={disabled||working||!draft.trim()} onClick={()=>{onImport(draft);setDraft("");setFileName("");setMessage("Added to editable draft. Review validation before saving.");toast("Added to question draft.","ok");}}>Append to question draft</button></div></>}
   </section>;
 }
