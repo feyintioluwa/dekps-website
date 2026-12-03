@@ -146,3 +146,8 @@
   .dk-exam-modal-footer button { min-width:78px; }
 }
 @media(prefers-reduced-motion:reduce) { .dk-exam-progress-track span { transition:none; } }
+
+/* Tracker content uses DKPS shared modal shell. */
+.dk-content-body>.dk-exam-modal-body{padding:0;overflow:visible}
+.dk-exam-updated{font-size:.72rem;line-height:1.4;color:#64748b;margin-right:auto;min-width:0}
+@media(max-width:600px){.dk-content-footer:has(.dk-exam-updated){flex-wrap:wrap}.dk-exam-updated{flex-basis:100%}}
