@@ -12,5 +12,6 @@ export async function POST(request: Request) {
   if (body.action === "logout") return logoutResponse();
 
   const password = String(body.password ?? "");
-  return loginResponse(password === adminPassword());
+  const configured=adminPassword();
+  return loginResponse(!!configured && password === configured);
 }
