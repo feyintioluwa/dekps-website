@@ -2,12 +2,17 @@
 
 export type FormatValues = { kind: string; maxScore: string; duration: string; instructions: string };
 const formats = [
-  { id: "ca20", kind: "test1", maxScore: "20", label: "CA Test — 20 marks" },
-  { id: "ca40", kind: "test1", maxScore: "40", label: "Full CA — 40 marks" },
-  { id: "obj", kind: "obj", maxScore: "20", label: "Examination (OBJ) — 20 marks" },
-  { id: "exam", kind: "exam", maxScore: "60", label: "Full CBT Examination — 60 marks" },
-  { id: "combined", kind: "combined", maxScore: "100", label: "Combined CBT — 100 marks" },
+  { id: "ca20", kind: "test1", maxScore: "20", label: "CA Test", description: "20 CBT marks with a separate practical component when configured." },
+  { id: "ca40", kind: "test1", maxScore: "40", label: "Full CA", description: "A 40-mark continuous assessment." },
+  { id: "obj", kind: "obj", maxScore: "20", label: "OBJ Examination", description: "20 objective marks, with theory entered separately." },
+  { id: "exam", kind: "exam", maxScore: "60", label: "Full CBT Examination", description: "A 60-mark computer-based examination." },
+  { id: "combined", kind: "combined", maxScore: "100", label: "Combined CBT", description: "A combined 100-mark CA and examination." },
 ] as const;
+
+export function assessmentFormatLabel(value: Pick<FormatValues, "kind" | "maxScore">) {
+  const item = formats.find(f => f.kind === value.kind && f.maxScore === value.maxScore);
+  return item ? `${item.label} · ${item.maxScore} marks` : "Choose an assessment format";
+}
 
 export function canCreateFormat(value: FormatValues, configuration: boolean) {
   const format = formats.find(f => f.kind === value.kind && f.maxScore === value.maxScore);
@@ -22,19 +27,32 @@ export default function AssessmentFormatFields({ value, onChange, configuration 
   configuration: boolean;
 }) {
   const selected = formats.find(f => f.kind === value.kind && f.maxScore === value.maxScore);
-  const advancedReady = configuration;
-  const restricted = (kind: string) => (kind === "obj" || kind === "combined") && !advancedReady;
+  const restricted = (kind: string) => (kind === "obj" || kind === "combined") && !configuration;
   return (
     <div className="cbt6-format-fields">
-      <label className="cbt6-field-label">Assessment format
-        <select value={selected?.id ?? ""} onChange={e => {
-          const next = formats.find(f => f.id === e.target.value);
-          if (next && !restricted(next.kind)) onChange({ kind: next.kind, maxScore: next.maxScore });
-        }}>
-          {!selected && <option value="" disabled>Select assessment format</option>}
-          {formats.map(f => <option key={f.id} value={f.id} disabled={restricted(f.kind)}>{f.label}{restricted(f.kind) ? " (unavailable)" : ""}</option>)}
-        </select>
-      </label>
+      <div className="cbt6-format-label">Assessment format</div>
+      <div className="cbt6-format-options" role="group" aria-label="Assessment format">
+        {formats.map(item => {
+          const active = selected?.id === item.id;
+          const unavailable = restricted(item.kind);
+          return (
+            <button key={item.id} type="button"
+              className={`cbt6-format-card${active ? " is-selected" : ""}${unavailable ? " is-unavailable" : ""}`}
+              aria-pressed={active}
+              aria-label={`${item.label}, ${item.maxScore} marks${unavailable ? ", unavailable until component scoring is configured" : ""}`}
+              disabled={unavailable}
+              onClick={() => onChange({ kind: item.kind, maxScore: item.maxScore })}>
+              <span className="cbt6-format-card-top">
+                <strong>{item.label}</strong>
+                <span className="cbt6-format-card-marks">{item.maxScore}</span>
+              </span>
+              <small>{item.description}</small>
+              <span className="cbt6-format-card-state">{active ? "Selected" : unavailable ? "Unavailable" : "Choose format"}</span>
+            </button>
+          );
+        })}
+      </div>
+      {!configuration && <p className="cbt6-format-note">OBJ 20 and Combined CBT require component-scoring configuration. Formats that would change a subject's existing scoring setup may also need administrator review.</p>}
       {value.kind === "test1" && value.maxScore === "20" && configuration && <p className="cbt6-format-note">20 CBT marks and 20 practical marks for newly configured subjects.</p>}
       {value.kind === "obj" && <p className="cbt6-format-note">20 objective marks and 40 theory marks entered separately.</p>}
       {value.kind === "combined" && <p className="cbt6-format-note">The system allocates the CBT result to CA /40 and Exam /60.</p>}

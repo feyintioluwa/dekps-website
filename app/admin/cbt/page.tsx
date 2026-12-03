@@ -11,7 +11,7 @@ import QuestionImportPreview from "../../components/QuestionImportPreview";
 import "../../components/question-management.css";
 import QuestionFileImport from "../../components/QuestionFileImport";
 import QuestionBank, { RandomQuestionPull } from "../../components/QuestionBank";
-import AssessmentFormatFields, { canCreateFormat } from "../../teacher/cbt/AssessmentFormatFields";
+import AssessmentFormatFields, { assessmentFormatLabel, canCreateFormat } from "../../teacher/cbt/AssessmentFormatFields";
 import "../students/admin.css";
 import AssessmentLanding, { assessmentLabel, termLabel, type Assessment } from "../../teacher/cbt/AssessmentLanding";
 import BulkAssessmentControls, { eligibleFor, type BulkAction } from "../../teacher/cbt/BulkAssessmentControls";
@@ -357,6 +357,16 @@ export default function AdminCbt() {
   // Subjects taken by at least one ticked class (the server skips classes that don't take it)
   const classSubjects = subjects.filter((s) => links.some((l) => classIds.includes(l.class_id) && l.subject_id === s.id));
   const cur = asms.find((a) => a.id === sel);
+  const selectedCreateClasses = classes.filter(c => classIds.includes(c.id));
+  const createEligibleClassCount = f.subjectId ? classIds.filter(id => links.some(l => l.class_id === id && l.subject_id === f.subjectId)).length : classIds.length;
+  const hasCreateClassMismatch = !!f.subjectId && classIds.length > 0 && createEligibleClassCount !== classIds.length;
+  const selectedCreateTerm = terms?.find(t => String(t.id) === f.termId);
+  const selectedCreateTermLabel = selectedCreateTerm ? termLabel(selectedCreateTerm) : "Not selected";
+  const selectedCreateSubjectLabel = subjects.find(s => s.id === f.subjectId)?.name ?? "Not selected";
+  const selectedCreateFormatLabel = assessmentFormatLabel(f);
+  const selectedCreateClassLabel = selectedCreateClasses.length
+    ? selectedCreateClasses.slice(0, 3).map(c => c.name).join(", ") + (selectedCreateClasses.length > 3 ? ` + ${selectedCreateClasses.length - 3} more` : "")
+    : "No classes selected";
   // Other drafts of the same subject and kind: questions can be added to them in one go
   const siblings = cur ? asms.filter((a) => a.id !== sel && a.subject_id === cur.subject_id && a.kind === cur.kind && a.term_id === cur.term_id && a.max_score === cur.max_score && !a.is_published) : [];
   async function backToLanding() {
@@ -413,43 +423,73 @@ export default function AdminCbt() {
         </>
       ) : <section className="adm cbt6-admin-workspace cbt6-form-workspace">
         {view === "create" ? <>
-          <h1>New assessment</h1><p>Choose a term, class and subject.</p>
+          <div className="cbt6-create-intro">
+            <div>
+              <span className="cbt6-create-eyebrow">ASSESSMENT SETUP</span>
+              <h1>New assessment</h1>
+              <p>Choose the term, classes and subject. You can add your questions after creating the assessment.</p>
+            </div>
+            <span className="cbt6-create-step">STEP 1 OF 2</span>
+          </div>
+
           <label className="cbt6-field-label cbt6-context-field">Academic term{terms ? (
             <select aria-label="Academic term" value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })}>
               <option value="">Select term</option>
               {terms.map((t) => <option key={String(t.id)} value={String(t.id)}>{termLabel(t)}{t.is_active === true ? " (Current)" : ""}</option>)}
             </select>
           ) : (
-            <input placeholder="Term ID (uuid from your terms table)" value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })} />
+            <input placeholder="Term ID (uuid)" value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })} />
           )}</label>
 
-          <label style={labelStyle}>Classes (tick one or more)</label>
-          <div style={{ border: "1px solid #dfe4ea", borderRadius: 10, padding: 12, marginBottom: 10 }}>
-            <div className="adm-row" style={{ marginBottom: 8 }}>
-              <button type="button" onClick={() => { setClassIds(classes.map((c) => c.id)); setF({ ...f, subjectId: "" }); }}>Select all</button>
-              <button type="button" onClick={() => { setClassIds([]); setF({ ...f, subjectId: "" }); }}>Clear</button>
+          <div className="cbt6-class-picker" role="group" aria-labelledby="cbt6-classes-label">
+            <div className="cbt6-class-picker-head">
+              <div><strong id="cbt6-classes-label">Classes</strong><small>Select one or more classes for this assessment.</small></div>
+              <span className="cbt6-selected-count">{classIds.length} selected</span>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
+            <div className="cbt6-class-picker-actions">
+              <button type="button" className="cbt6-picker-action is-primary" disabled={classIds.length === classes.length} onClick={() => { setClassIds(classes.map((c) => c.id)); setF(p => ({ ...p, subjectId: "" })); }}>Select all</button>
+              <button type="button" className="cbt6-picker-action" disabled={!classIds.length} onClick={() => { setClassIds([]); setF(p => ({ ...p, subjectId: "" })); }}>Clear</button>
+            </div>
+            <div className="cbt6-class-grid">
               {classes.map((c) => (
-                <label key={c.id} style={{ display: "flex", alignItems: "center" }}>
-                  <input type="checkbox" style={chk} checked={classIds.includes(c.id)} onChange={() => toggleClass(c.id)} />
-                  {c.name}
+                <label key={c.id} className={`cbt6-class-option${classIds.includes(c.id) ? " is-selected" : ""}`}>
+                  <input type="checkbox" checked={classIds.includes(c.id)} onChange={() => toggleClass(c.id)} />
+                  <span>{c.name}</span>
                 </label>
               ))}
             </div>
           </div>
 
           <label className="cbt6-field-label cbt6-context-field">Subject<select aria-label="Subject" value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>
-            <option value="">{!classIds.length ? "Tick a class first" : classSubjects.length ? "Select subject" : "No subjects set for these classes"}</option>
+            <option value="">{!classIds.length ? "Select classes first" : classSubjects.length ? "Select subject" : "No subjects available for these classes"}</option>
             {classSubjects.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
-              <AssessmentFormatFields value={f} onChange={patch => setF(prev => ({ ...prev, ...patch }))} configuration={configuration} />
-              <div className="cbt6-create-actions">
-                <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration)} onClick={create}>
-                  {creating ? "Creating…" : classIds.length > 1 ? `Create for ${classIds.length} classes` : "Create assessment"}
-                </button>
-              </div>
+          {hasCreateClassMismatch && <p className={`cbt6-class-availability${configuration ? " is-blocked" : ""}`} role={configuration ? "alert" : "status"}>
+            {selectedCreateSubjectLabel} is offered in {createEligibleClassCount} of {classIds.length} selected classes. {configuration ? "Remove classes that do not offer this subject before creating." : "Classes that do not offer this subject will be skipped."}
+          </p>}
 
+          <AssessmentFormatFields value={f} onChange={patch => setF(prev => ({ ...prev, ...patch }))} configuration={configuration} />
+
+          <section className="cbt6-create-summary" aria-label="Assessment summary">
+            <div className="cbt6-create-summary-head">
+              <div><span>QUICK REVIEW</span><strong>Assessment summary</strong></div>
+              <small>Updates as you make selections</small>
+            </div>
+            <div className="cbt6-create-summary-grid">
+              <div><small>Academic term</small><strong>{selectedCreateTermLabel}</strong></div>
+              <div><small>Classes</small><strong>{classIds.length} selected</strong><span>{selectedCreateClassLabel}</span></div>
+              <div><small>Subject</small><strong>{selectedCreateSubjectLabel}</strong></div>
+              <div><small>Format</small><strong>{selectedCreateFormatLabel}</strong></div>
+              <div><small>Maximum marks</small><strong>{f.maxScore ? `${f.maxScore} marks` : "Not set"}</strong></div>
+              <div><small>Duration</small><strong>{f.duration ? `${f.duration} minutes` : "Not set"}</strong></div>
+            </div>
+          </section>
+
+          <div className="cbt6-create-actions">
+            <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration) || (configuration && hasCreateClassMismatch)} onClick={create}>
+              {creating ? "Creating…" : createEligibleClassCount > 1 ? `Create for ${createEligibleClassCount} classes` : "Create assessment"}
+            </button>
+          </div>
         </> : sel ? <>
               <h1>{cur ? name(subjects, cur.subject_id) : "Assessment"}</h1>
               {cur && <p>{name(classes, cur.class_id)} · {assessmentLabel(cur)} · {cur.max_score} marks · {cur.is_published ? (cur.is_start_locked ? "Published · Locked" : "Published · Unlocked") : "Draft"}</p>}

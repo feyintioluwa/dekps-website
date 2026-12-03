@@ -467,7 +467,7 @@ export async function POST(request: Request) {
         console.error("Automatic CBT creation failed:", result.error.message);
         const reason = result.error.message ?? "";
         if (/subject already has assessment records/i.test(reason)) {
-          return fail("This subject already has historical scores or assessment records. DKPS blocked an automatic scoring-format change to protect those results. No existing marks were changed. Use the subject's current assessment format, or ask the administrator to review a migration before using CA 20, OBJ 20 or Combined CBT.", 409);
+          return fail("This subject has existing results. To protect those marks, an administrator must review the selected format before creation. No marks were changed.", 409);
         }
         return fail(result.error.code === "P0001" ? reason : "Could not create the assessment. Check that it does not already exist, or contact the school administrator.", 409);
       }

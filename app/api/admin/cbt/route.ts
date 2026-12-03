@@ -101,6 +101,9 @@ export async function POST(request: Request) {
       });
       if (result.error) {
         console.error("Automatic CBT creation failed:", result.error.message);
+        if (/subject already has assessment records/i.test(result.error.message ?? "")) {
+          return fail("This subject has existing results. To protect those marks, an administrator must review the selected format before creation. No marks were changed.", 409);
+        }
         return fail(result.error.code === "P0001" ? result.error.message : "Could not create the assessment. Check that it does not already exist, or contact the school administrator.", 409);
       }
       return NextResponse.json({ ok: true, ids: result.data ?? [], skipped: [] });
