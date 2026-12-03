@@ -99,6 +99,7 @@ function TeacherCbt() {
   const [busy, setBusy] = useState(false);
   const [questionSearch, setQuestionSearch] = useState("");
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [questionEntry, setQuestionEntry] = useState<"multiple" | "single">("multiple");
   const [showQs, setShowQs] = useState(false); // question list is hidden until you open it
   const [srcSel, setSrcSel] = useState<Set<string>>(new Set());
   const [pullN, setPullN] = useState("20");
@@ -295,7 +296,7 @@ function TeacherCbt() {
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditingQuestion(null); setMarkingData(null); setMarkValues({}); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setSrcSel(new Set());
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditingQuestion(null); setMarkingData(null); setMarkValues({}); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setQuestionEntry("multiple"); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
@@ -659,6 +660,17 @@ function TeacherCbt() {
 
                   <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}>
                     <summary>Question Workspace — add or edit questions</summary>
+<div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
+<div hidden={questionEntry!=="multiple" || !!editingQuestion}>
+                    <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} onCopy={async (sourceId,questionIds) => { let completed=false; await guard(async () => { const copied=await post({action:"copyQuestions",sourceAssessmentId:sourceId,assessmentId:sel,alsoIds:[...alsoSel],questionIds}); await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]); setMsg(`${copied.added} question(s) copied with their associated passages and image references.`+(copied.skipped?` ${copied.skipped} sibling draft(s) skipped.`:"")); completed=true; }); if(!completed) throw new Error("The selected questions were not copied. Review the error message above and try again."); }} />
+                    <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                    <p style={{fontSize:".82rem",color:"#687385"}}>Bulk text/file import currently supports standard OBJ questions. Use Single Question for fill-gap, typed answers, essays, images and comprehension.</p>
+                    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,margin:"8px 0"}}><button type="button" style={{width:"auto",minHeight:36,padding:"6px 12px"}} onClick={async()=>{try{await navigator.clipboard.writeText("Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations.");setMsg("Question template copied.");}catch{setMsg("Unable to copy automatically. Select and copy the formatting guide text.");}}}>Copy template</button><details style={{flex:"1 1 160px"}}><summary>Formatting guide</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{"Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations."}</pre></details></div>
+                    <textarea rows={8} value={qtext} onChange={e=>setQtext(e.target.value)} placeholder={"One OBJ question per block:\nWhat is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B"} />
+                    {qtext.trim() && <QuestionImportPreview result={importResult}/>}
+                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add imported OBJ questions"}</button>
+                  </div>
+<div hidden={questionEntry!=="single" && !editingQuestion}>
                   <QuestionWorkspace
                     key={editingQuestion ? "edit-" + editingQuestion.id : "new-" + sel}
                     disabled={busy || !!cur?.is_published}
@@ -678,6 +690,7 @@ function TeacherCbt() {
                     onSave={saveStructuredQuestion}
                     onCancelEdit={() => setEditingQuestion(null)}
                   />
+</div>
 
                   </details>
                   <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items => { if (selectedRef.current === sel) setSupport({assessmentId:sel,items}); }} />
@@ -711,23 +724,14 @@ function TeacherCbt() {
                     {q.passage_text && <p className="dk-qw-meta">Shared comprehension passage attached</p>}
                     {q.image_path && <p className="dk-qw-meta">Diagram attached</p>}
                     <div className="adm-row dk-qm-actions">
-                      {!q.pulled && <button disabled={busy || !!cur?.is_published} onClick={() => { setWorkspaceOpen(true); setEditingQuestion(q); document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}); }}>Edit</button>}
+                      {!q.pulled && <button disabled={busy || !!cur?.is_published} onClick={() => { setWorkspaceOpen(true); setQuestionEntry("single"); setEditingQuestion(q); document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}); }}>Edit</button>}
                       {q.pulled
                         ? <button style={{background:"#9e1824"}} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
                         : <button style={{background:"#9e1824"}} disabled={busy} onClick={() => deleteQuestion(q.id)}>Delete</button>}
                     </div>
                   </details>)}
 
-                  <details className="dk-qw-import">
-                    <summary>Import or reuse existing questions</summary>
-                    <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} onCopy={async (sourceId,questionIds) => { let completed=false; await guard(async () => { const copied=await post({action:"copyQuestions",sourceAssessmentId:sourceId,assessmentId:sel,alsoIds:[...alsoSel],questionIds}); await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]); setMsg(`${copied.added} question(s) copied with their associated passages and image references.`+(copied.skipped?` ${copied.skipped} sibling draft(s) skipped.`:"")); completed=true; }); if(!completed) throw new Error("The selected questions were not copied. Review the error message above and try again."); }} />
-                    <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                    <p style={{fontSize:".82rem",color:"#687385"}}>Bulk text/file import currently supports standard OBJ questions. Use the question workspace above for fill-gap, typed answers, essays, images and comprehension.</p>
-                    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,margin:"8px 0"}}><button type="button" style={{width:"auto",minHeight:36,padding:"6px 12px"}} onClick={async()=>{try{await navigator.clipboard.writeText("Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations.");setMsg("Question template copied.");}catch{setMsg("Unable to copy automatically. Select and copy the formatting guide text.");}}}>Copy template</button><details style={{flex:"1 1 160px"}}><summary>Formatting guide</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{"Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations."}</pre></details></div>
-                    <textarea rows={8} value={qtext} onChange={e=>setQtext(e.target.value)} placeholder={"One OBJ question per block:\nWhat is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B"} />
-                    {qtext.trim() && <QuestionImportPreview result={importResult}/>}
-                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add imported OBJ questions"}</button>
-                  </details>
+
 
                   {cur?.kind === "exam" && (
                     <RandomQuestionPull key={"random-pull-"+sel}
