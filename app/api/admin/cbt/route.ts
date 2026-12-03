@@ -189,6 +189,10 @@ export async function POST(request: Request) {
     const sources = (b.sourceIds ?? []) as string[];
     const count = Math.max(1, Number(b.count) || 10);
     if (!b.assessmentId || !sources.length) return fail("Choose an exam and source tests", 400);
+    const [target,tries]=await Promise.all([sb.from("assessments").select("kind,subject_id,is_published").eq("id",b.assessmentId).single(),sb.from("attempts").select("id",{count:"exact",head:true}).eq("assessment_id",b.assessmentId)]);
+    if(target.error||tries.error||target.data?.kind!=="exam"||target.data.is_published||tries.count)return fail("Only unused draft exams can receive questions.",409);
+    const sourceRows=await sb.from("assessments").select("id").eq("kind","test1").eq("subject_id",target.data.subject_id).in("id",sources);
+    if(sourceRows.error||sourceRows.data?.length!==new Set(sources).size)return fail("Choose source tests in the same subject.",400);
     const { data: pool } = await sb.from("questions").select("id").in("assessment_id", sources);
     const { data: have } = await sb.from("exam_questions").select("question_id, position").eq("exam_id", b.assessmentId);
     const taken = new Set((have ?? []).map((r) => r.question_id));
@@ -276,7 +280,7 @@ export async function POST(request: Request) {
 
   // ---- Edit / delete (admin) ----
   if (b.action === "listQuestions") {
-    const cols = "id, position, question, option_a, option_b, option_c, option_d, correct, question_type, accepted_answers, marks, passage_text, image_path";
+    const cols = "id, position, question, option_a, option_b, option_c, option_d, correct, question_type, accepted_answers, marks, passage_text, image_path, marking_guide";
     const own = await sb.from("questions").select(cols).eq("assessment_id", b.assessmentId).order("position");
     if (own.error) return fail(own.error.message);
     const { data: links } = await sb.from("exam_questions").select("question_id").eq("exam_id", b.assessmentId);
@@ -327,12 +331,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ok:true});
   }
 
+  if (b.action === "moveQuestion") {
+    if(![-1,1].includes(b.direction))return fail("Invalid question direction.",400);
+    const result=await sb.rpc("dkps_move_draft_question",{p_assessment:String(b.assessmentId??""),p_question:String(b.questionId??""),p_direction:b.direction});
+    if(result.error)return fail(result.error.message||"Could not move question.",409);
+    return NextResponse.json({ok:true});
+  }
+
   if (b.action === "deleteQuestion") {
     if (!b.questionId) return fail("Missing question", 400);
-    const { count: answered } = await sb.from("answers").select("question_id", { count: "exact", head: true }).eq("question_id", b.questionId);
-    if (answered) return fail("Students have already answered this question, so it cannot be deleted.", 400);
-    const { count: used } = await sb.from("exam_questions").select("question_id", { count: "exact", head: true }).eq("question_id", b.questionId);
-    if (used) return fail("This question is used in an exam. Remove it from that exam first.", 400);
+    const existing=await sb.from("questions").select("assessment_id").eq("id",b.questionId).maybeSingle();
+    if(existing.error||!existing.data)return fail("Question not found",404);
+    const [a,tries]=await Promise.all([sb.from("assessments").select("is_published").eq("id",existing.data.assessment_id).single(),sb.from("attempts").select("id",{count:"exact",head:true}).eq("assessment_id",existing.data.assessment_id)]);
+    if(a.error||tries.error||a.data?.is_published||tries.count)return fail("Only unused draft questions can be deleted.",409);
+    const { count: answered, error: answeredError } = await sb.from("answers").select("question_id", { count: "exact", head: true }).eq("question_id", b.questionId);
+    if (answeredError || answered) return fail("Students have already answered this question, so it cannot be deleted.", 400);
+    const { count: used, error: usedError } = await sb.from("exam_questions").select("question_id", { count: "exact", head: true }).eq("question_id", b.questionId);
+    if (usedError || used) return fail("This question is used in an exam. Remove it from that exam first.", 400);
     const { error } = await sb.from("questions").delete().eq("id", b.questionId);
     if (error) return fail(error.message);
     return NextResponse.json({ ok: true });
@@ -340,8 +355,10 @@ export async function POST(request: Request) {
 
   if (b.action === "removeFromExam") {
     if (!b.examId || !b.questionId) return fail("Missing exam or question", 400);
-    const { count: tries } = await sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", b.examId);
-    if (tries) return fail("Students have already started this exam, so its questions cannot be changed.", 400);
+    const a=await sb.from("assessments").select("is_published").eq("id",b.examId).single();
+    if(a.error||a.data?.is_published)return fail("Only draft exams can be edited.",409);
+    const { count: tries, error: triesError } = await sb.from("attempts").select("id", { count: "exact", head: true }).eq("assessment_id", b.examId);
+    if (triesError || tries) return fail("Students have already started this exam, so its questions cannot be changed.", 400);
     const { error } = await sb.from("exam_questions").delete().eq("exam_id", b.examId).eq("question_id", b.questionId);
     if (error) return fail(error.message);
     return NextResponse.json({ ok: true });
