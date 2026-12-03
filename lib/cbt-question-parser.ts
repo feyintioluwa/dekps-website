@@ -1,5 +1,6 @@
-export type ParsedQuestion = { question: string; a: string; b: string; c: string; d: string; correct: string };
-export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: string[] } {
+import { validQuestion } from "./cbt-question-validation";
+export type ParsedQuestion = { question: string; a: string; b: string; c: string; d: string; correct: string; question_type?: "obj"|"fill_blank"|"short_answer"|"essay"; accepted_answers?: string[]; marks?: number; passage_text?: string|null };
+function parseObjective(text: string): { qs: ParsedQuestion[]; errors: string[] } {
   const qs: ParsedQuestion[] = [], errors: string[] = [];
   const lines = text.replace(/\r\n?/g,"\n").replace(/^\uFEFF/,"").split("\n");
   const key = new Map<number,string>();
@@ -72,6 +73,43 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
 }
 
 
+// Explicit typed blocks can be mixed with traditional A–D blocks. Never infer
+// a missing answer or change a teacher's answer key.
+export function parseQuestions(text:string):{qs:ParsedQuestion[];errors:string[]}{
+  const raw=text.replace(/\r\n?/g,"\n").trim();
+  if(!/^Type\s*:/im.test(raw))return parseObjective(raw);
+  const qs:ParsedQuestion[]=[],errors:string[]=[];
+  const blocks=raw.split(/\n\s*\n/).filter(x=>x.trim());
+  const seen=new Set<string>();
+  for(const [index,block] of blocks.entries()){
+    const n=index+1;
+    const typed=block.match(/^Type\s*:\s*(obj|fill_blank|short_answer|essay)\s*\n/i);
+    let q:ParsedQuestion|undefined;
+    if(!typed){
+      const result=parseObjective(block);
+      if(result.errors.length||result.qs.length!==1){errors.push("Block "+n+": "+(result.errors.join(", ")||"expected one question"));continue;}
+      q=result.qs[0];
+    }else{
+      const type=typed[1].toLowerCase() as NonNullable<ParsedQuestion["question_type"]>;
+      const fields=new Map<string,string>();let invalid=false;
+      for(const line of block.slice(typed[0].length).split("\n")){
+        const m=line.match(/^(Question|A|B|C|D|Answer|Marks|Passage)\s*:\s*(.*)$/i);
+        if(!m||fields.has(m[1].toLowerCase())){invalid=true;break;}
+        fields.set(m[1].toLowerCase(),m[2].trim());
+      }
+      if(invalid){errors.push("Block "+n+": use one line per field; duplicate or unknown field");continue;}
+      const question=fields.get("question")??"",answer=fields.get("answer")??"";
+      q={question,a:fields.get("a")??"",b:fields.get("b")??"",c:fields.get("c")??"",d:fields.get("d")??"",correct:type==="obj"?answer.toUpperCase():"",question_type:type,accepted_answers:type==="fill_blank"||type==="short_answer"?answer.split("|").map(a=>a.trim()).filter(Boolean):[],marks:Number(fields.get("marks")??1),passage_text:fields.get("passage")??null};
+      if(!validQuestion(q)){errors.push("Block "+n+": check question, answer and marks");continue;}
+    }
+    const signature=q.question.toLowerCase().replace(/\s+/g," ").trim();
+    if(seen.has(signature)){errors.push("Block "+n+": duplicate question text");continue;}
+    seen.add(signature);qs.push(q);
+  }
+  if(blocks.length>200)errors.push("Add no more than 200 questions per batch");
+  return {qs,errors};
+}
+
 // Convert independently valid drafts to unnumbered inline-answer blocks before
 // combining them. This prevents a trailing answer key from swallowing new
 // questions and prevents duplicate numbering from separate imported files.
@@ -81,7 +119,7 @@ export function appendQuestionDraft(existing:string,incoming:string):string {
     if(!raw)return "";
     const result=parseQuestions(raw);
     if(result.errors.length||!result.qs.length)return raw;
-    return result.qs.map(q=>[
+    return result.qs.map(q=>q.question_type?[`Type: ${q.question_type}`,`Question: ${q.question.replace(/\n/g," ")}`,...(q.question_type==="obj"?[`A: ${q.a}`,`B: ${q.b}`,`C: ${q.c}`,`D: ${q.d}`,`Answer: ${q.correct}`]:q.question_type==="essay"?[]:[`Answer: ${(q.accepted_answers??[]).join(" | ")}`]),`Marks: ${q.marks??1}`,...(q.passage_text?[`Passage: ${q.passage_text.replace(/\n/g," ")}`]:[])].join("\n"):[
       q.question,"A) "+q.a,"B) "+q.b,
       ...(q.c?["C) "+q.c]:[]),...(q.d?["D) "+q.d]:[]),
       "Answer: "+q.correct
