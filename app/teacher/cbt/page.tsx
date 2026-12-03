@@ -647,6 +647,8 @@ function TeacherCbt() {
 
                   {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
 
+                  <details className="dk-qw-import" open={editingQuestion ? true : undefined}>
+                    <summary>Question Workspace — add or edit questions</summary>
                   <QuestionWorkspace
                     key={editingQuestion ? "edit-" + editingQuestion.id : "new-" + sel}
                     disabled={busy || !!cur?.is_published}
@@ -667,6 +669,7 @@ function TeacherCbt() {
                     onCancelEdit={() => setEditingQuestion(null)}
                   />
 
+                  </details>
                   <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items => { if (selectedRef.current === sel) setSupport({assessmentId:sel,items}); }} />
 
                   {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
