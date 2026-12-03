@@ -42,7 +42,7 @@ async function spreadsheetText(buffer:ArrayBuffer){
   if(book.SheetNames.length!==1)throw Error("Use a workbook containing one question sheet.");
   const rows=XLSX.utils.sheet_to_json<unknown[]>(book.Sheets[book.SheetNames[0]],{header:1,defval:"",blankrows:false});
   if(rows.length>1001)throw Error("Maximum 1000 questions per file.");
-  const header=(rows.shift()??[]).map(x=>String(x).trim().toLowerCase());
+  const header=(rows.shift()??[]).map(x=>String(x).trim().toLowerCase().replace(/^(?:option|choice)\s*([a-d])$/,"$1").replace(/^(?:correct answer|correct option|ans\.?)$/,"answer").replace(/^(?:question text|questions)$/,"question"));
   const required=["question","a","b","c","d","answer"];
   const indices=required.map(x=>header.indexOf(x));
   if(indices.some(i=>i<0)||new Set(header).size!==header.length)throw Error("Required unique column headers: Question, A, B, C, D, Answer.");
@@ -51,6 +51,40 @@ async function spreadsheetText(buffer:ArrayBuffer){
     return [q,"A) "+a,"B) "+b,"C) "+c,"D) "+d,"Answer: "+answer].join("\n");
   }).join("\n\n");
 }
+
+const SAMPLE = ["What is 2+2?","A) 3","B) 4","C) 5","D) 6","Answer: B"].join("\n")+"\n\n";
+const SAMPLE_ROWS = [["Question","A","B","C","D","Answer"],["What is 2+2?","3","4","5","6","B"]];
+// Small standards-compliant stored ZIP for the plain-paragraph Word template.
+function wordTemplate():ArrayBuffer {
+  const encoder=new TextEncoder();
+  const files=[
+    ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ["word/document.xml",'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+SAMPLE.trimEnd().split("\n").map(line=>'<w:p><w:r><w:t>'+line.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</w:t></w:r></w:p>').join("")+'<w:p/><w:sectPr/></w:body></w:document>']
+  ].map(([name,content])=>({name:encoder.encode(name),data:encoder.encode(content)}));
+  const crc=(bytes:Uint8Array)=>{let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
+  const localSize=files.reduce((n,f)=>n+30+f.name.length+f.data.length,0),centralSize=files.reduce((n,f)=>n+46+f.name.length,0);
+  const buffer=new ArrayBuffer(localSize+centralSize+22),out=new Uint8Array(buffer),v=new DataView(buffer);
+  let p=0,q=localSize;
+  for(const f of files){
+    const checksum=crc(f.data);
+    v.setUint32(p,0x04034b50,true);v.setUint16(p+4,20,true);v.setUint16(p+12,33,true);v.setUint32(p+14,checksum,true);v.setUint32(p+18,f.data.length,true);v.setUint32(p+22,f.data.length,true);v.setUint16(p+26,f.name.length,true);
+    out.set(f.name,p+30);out.set(f.data,p+30+f.name.length);
+    v.setUint32(q,0x02014b50,true);v.setUint16(q+4,20,true);v.setUint16(q+6,20,true);v.setUint16(q+14,33,true);v.setUint32(q+16,checksum,true);v.setUint32(q+20,f.data.length,true);v.setUint32(q+24,f.data.length,true);v.setUint16(q+28,f.name.length,true);v.setUint32(q+42,p,true);out.set(f.name,q+46);
+    p+=30+f.name.length+f.data.length;q+=46+f.name.length;
+  }
+  v.setUint32(q,0x06054b50,true);v.setUint16(q+8,files.length,true);v.setUint16(q+10,files.length,true);v.setUint32(q+12,centralSize,true);v.setUint32(q+16,localSize,true);
+  return buffer;
+}
+async function downloadTemplate(ext:"docx"|"xlsx"|"csv"|"txt"){
+  let blob:Blob;
+  if(ext==="docx")blob=new Blob([wordTemplate()],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+  else if(ext==="txt")blob=new Blob([SAMPLE],{type:"text/plain;charset=utf-8"});
+  else if(ext==="csv")blob=new Blob([SAMPLE_ROWS.map(row=>row.join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  else {const XLSX=await import("xlsx");const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(SAMPLE_ROWS),"Questions");blob=new Blob([XLSX.write(book,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="DKPS-question-template."+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 export default function QuestionFileImport({disabled,onImport}:{disabled:boolean;onImport:(text:string)=>void}){
   const input=useRef<HTMLInputElement>(null);
   const [working,setWorking]=useState(false);
@@ -70,6 +104,7 @@ export default function QuestionFileImport({disabled,onImport}:{disabled:boolean
   }
   return <section className="dk-cbt-card" style={{marginBottom:12}}>
     <h3>Import questions from a file</h3>
+    <details><summary>Download a sample template</summary><p>Replace the sample question with your own. Keep all four options and the answer letter.</p><div style={{display:"flex",flexWrap:"wrap",gap:8}}>{(["docx","xlsx","csv","txt"] as const).map(ext=><button key={ext} type="button" disabled={working} onClick={()=>void downloadTemplate(ext).catch(()=>setMessage("Could not download template."))}>{ext.toUpperCase()} template</button>)}</div></details>
     <p>Word (.docx) and text (.txt): use the DKPS question format. Excel (.xlsx) and CSV: use columns Question, A, B, C, D, Answer.</p>
     <input ref={input} type="file" accept=".docx,.txt,.xlsx,.csv" disabled={disabled||working} onChange={e=>{const file=e.target.files?.[0];if(file)void read(file);}}/>
     <p role="status">{working?"Reading file…":message}</p>
