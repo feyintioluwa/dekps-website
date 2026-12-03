@@ -1,3 +1,4 @@
+import { completionRows } from "@/lib/cbt-completion";
 import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
@@ -232,6 +233,12 @@ export async function POST(request: Request) {
     const { error } = await sb.from("assessments").update({ is_published: !!b.value }).eq("id", b.assessmentId);
     if (error) return fail(error.message);
     return NextResponse.json({ ok: true });
+  }
+
+  if (b.action === "completion") {
+    
+    try { return NextResponse.json({ rows: await completionRows(sb, String(b.assessmentId ?? "")) }); }
+    catch { return fail("Could not load assessment completion.", 500); }
   }
 
   if (b.action === "results") {
