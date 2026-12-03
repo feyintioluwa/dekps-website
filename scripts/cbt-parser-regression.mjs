@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import ts from "typescript";
+const cache=new Map();
+function load(name){
+  const full=path.resolve("lib",name+".ts");
+  if(cache.has(full))return cache.get(full).exports;
+  const mod={exports:{}};cache.set(full,mod);
+  const result=ts.transpileModule(fs.readFileSync(full,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+  const run=vm.runInThisContext("(function(require,module,exports){"+result+"\n})",{filename:full});
+  run(id=>{if(!id.startsWith("./"))throw Error("Unexpected test dependency: "+id);return load(id.slice(2));},mod,mod.exports);
+  return mod.exports;
+}
+const {parseQuestions,appendQuestionDraft}=load("cbt-question-parser");
+const {validQuestion}=load("cbt-question-validation");
+const obj=(n=1)=>"Question "+n+"?\nA) One\nB) Two\nC) Three\nD) Four\nAnswer: B";
+const batch=Array.from({length:30},(_,i)=>obj(i+1)).join("\n\n");
+let result=parseQuestions(batch);
+assert.equal(result.qs.length,30);assert.equal(result.errors.length,0);
+result=parseQuestions(obj(1)+"\n"+obj(2));assert.equal(result.qs.length,2);assert.equal(result.errors.length,0);
+result=parseQuestions("1. What is two plus two?\n(a) Three\nB. Four\nC: Five\nD) Six\nAns: B");assert.equal(result.errors.length,0);assert.equal(result.qs[0].correct,"B");
+result=parseQuestions(obj().replace("D) Four\n",""));assert.ok(result.errors.length>0);
+result=parseQuestions(obj().replace("Answer: B","Answer: Z"));assert.ok(result.errors.length>0);
+result=parseQuestions(obj()+"\n\n"+obj());assert.ok(result.errors.some(e=>e.includes("duplicate")));
+result=parseQuestions("1. First question\nA) One\nB) Two\nC) Three\nD) Four\n2. Second question\nA) One\nB) Two\nC) Three\nD) Four\nAnswer key:\n1: B\n2: C");assert.equal(result.errors.length,0);assert.equal(result.qs.length,2);assert.equal(result.qs[1].correct,"C");
+const typed="Type: fill_blank\nQuestion: Capital of Nigeria?\nAnswer: Abuja | FCT Abuja\nMarks: 2";
+const essay="Type: essay\nQuestion: Explain a nursery.\nMarks: 5\nMarking guide: Award marks for relevant points.";
+result=parseQuestions([obj(),typed,essay].join("\n\n"));assert.equal(result.errors.length,0);assert.equal(result.qs.length,3);assert.equal(result.qs[1].accepted_answers.length,2);assert.equal(result.qs[2].marking_guide,"Award marks for relevant points.");
+assert.equal(parseQuestions(appendQuestionDraft(obj(),typed)).qs.length,2);
+assert.ok(parseQuestions(typed.replace("Marks: 2","Marks: 0")).errors.length);
+assert.ok(parseQuestions(typed.replace("Answer: Abuja | FCT Abuja\n","")).errors.length);
+assert.equal(validQuestion({question:"",question_type:"essay",marks:5}),false);
+assert.equal(validQuestion({question:"Essay",question_type:"essay",marks:5}),true);
+assert.equal(validQuestion({question:123,question_type:"essay",marks:5}),false);
+console.log("CBT parser regression checks passed (30-question import, aliases, validation, keys, mixed questions and marking guides).");
