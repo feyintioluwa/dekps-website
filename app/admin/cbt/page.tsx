@@ -8,7 +8,7 @@ import QuestionSupportingContent, {type SupportingContent} from "../../component
 import QuestionContentEditor from "../../components/QuestionContentEditor";
 import { parseQuestions as parse, appendQuestionDraft } from "@/lib/cbt-question-parser";
 import DuplicateAssessment from "../../components/DuplicateAssessment";
-import ManualQuestionBuilder from "../../components/ManualQuestionBuilder";
+import QuestionWorkspace, { type QuestionDraft } from "../../components/QuestionWorkspace";
 import QuestionImportPreview from "../../components/QuestionImportPreview";
 import "../../components/question-management.css";
 import QuestionFileImport from "../../components/QuestionFileImport";
@@ -25,7 +25,7 @@ import { useConfirm, useToast } from "../Dialog";
 type Opt = { id: string; name: string };
 type Asm = Assessment;
 type Link = { class_id: string; subject_id: string };
-type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; pulled: boolean };
+type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; question_type: QuestionDraft["question_type"]; accepted_answers: string[]; marks: number; passage_text: string|null; image_path: string|null; pulled: boolean };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
 
 export default function AdminCbt() {
@@ -79,7 +79,6 @@ export default function AdminCbt() {
   const [qcount, setQcount] = useState(0);
   const [qlist, setQlist] = useState<QRow[]>([]);
   const [editQ, setEditQ] = useState<string | null>(null);
-  const [editQText, setEditQText] = useState("");
   const [editDur, setEditDur] = useState("");
   const [editInstr, setEditInstr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -327,14 +326,28 @@ export default function AdminCbt() {
     await load();
     setMsg(`${d.deleted} draft(s) deleted` + (d.skipped ? `, ${d.skipped} kept (started by students or used in an exam).` : "."));
   });
-  const toText = (q: QRow) =>
-    `${q.question}\nA) ${q.option_a}\nB) ${q.option_b}${q.option_c ? `\nC) ${q.option_c}` : ""}${q.option_d ? `\nD) ${q.option_d}` : ""}\nAnswer: ${q.correct}`;
-  const saveQuestion = (id: string) => guard(async () => {
-    const { qs, errors } = parse(editQText);
-    if (errors.length || qs.length !== 1) { setMsg("Keep one question: the question, A) to D) lines, then Answer: B"); return; }
-    await post({ action: "updateQuestion", question: { id, ...qs[0] } });
-    setEditQ(null); await loadQuestions(); setMsg("Question saved.");
-  });
+  async function saveStructuredQuestion(draft:QuestionDraft,image:File|null,id?:string){
+    let saved=false;
+    await guard(async()=>{
+      let mapping:Record<string,string[]>={};
+      if(id){await post({action:"updateQuestion",question:{...draft,id}});mapping[sel]=[id];}
+      else {const result=await post({action:"questions",assessmentId:sel,alsoIds:[...alsoSel],questions:[draft]});mapping=result.questionIdsByAssessment??{};}
+      saved=true;
+      let failed=0;
+      if(image)for(const [assessmentId,ids] of Object.entries(mapping)){
+        if(!ids.length)continue;
+        try{
+          const form=new FormData();form.set("assessmentId",assessmentId);form.set("action","save");form.set("questionIds",JSON.stringify(ids));form.set("image",image);
+          const response=await fetch("/api/admin/cbt/content",{method:"POST",headers:{"x-admin-key":key},body:form});
+          if(!response.ok)failed++;
+        }catch{failed++;}
+      }
+      setEditQ(null);setWorkspaceOpen(false);setShowQs(true);
+      await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]);
+      setMsg(failed?"Question saved; attach the image again in saved content.":"Question saved.");
+    });
+    if(!saved)throw Error("Question was not saved. Review the error and try again.");
+  }
   const deleteQuestion = (id: string) => guard(async () => {
     if (!(await ask({ title: "Delete this question?", message: "This cannot be undone.", confirmText: "Delete", danger: true }))) return;
     await post({ action: "deleteQuestion", questionId: id });
@@ -570,37 +583,22 @@ export default function AdminCbt() {
               {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => (
                 <details key={q.id} className="dk-qm-question">
                   <summary className="dk-qm-question-head"><span className="dk-qm-number">{i+1}</span><span><QuestionMath text={q.question}/></span></summary>
-                  {editQ === q.id ? (
-                    <>
-                      <textarea rows={7} value={editQText} onChange={(e) => setEditQText(e.target.value)} />
-                      <div className="adm-row">
-                        <button disabled={busy} onClick={() => saveQuestion(q.id)}>Save question</button>
-                        <button disabled={busy} onClick={() => setEditQ(null)}>Cancel</button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {q.pulled && <span className="dk-qm-source">Question bank</span>}
-                      {(["A", "B", "C", "D"] as const).map((L) => {
-                        const t = q[`option_${L.toLowerCase()}` as "option_a"];
-                        return t ? <div key={L} className={"dk-qm-option" + (q.correct === L ? " is-correct" : "")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={t}/></span>{q.correct === L && <span className="dk-qm-correct">Correct</span>}</div> : null;
-                      })}
-                      <div className="adm-row dk-qm-actions">
-                        {!q.pulled && <button disabled={busy} onClick={() => { setEditQ(q.id); setEditQText(toText(q)); }}>Edit</button>}
-                        {q.pulled
-                          ? <button style={{ background: "#9e1824" }} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
-                          : <button style={{ background: "#9e1824" }} disabled={busy} onClick={() => deleteQuestion(q.id)}>Delete</button>}
-                      </div>
-                    </>
-                  )}
+                  <p>{q.question_type??"obj"} · {q.marks??1} mark(s)</p>
+                  {q.pulled&&<span className="dk-qm-source">Question bank</span>}
+                  {(!q.question_type||q.question_type==="obj")?(["A","B","C","D"] as const).map(L=>{const value=q[`option_${L.toLowerCase()}` as "option_a"];return value?<div key={L} className={"dk-qm-option"+(q.correct===L?" is-correct":"")}><strong>{L}</strong> <QuestionMath text={value}/>{q.correct===L?" · Correct":""}</div>:null;}):q.question_type==="essay"?<p>Teacher marking required</p>:<p>Accepted answers: {(q.accepted_answers??[]).join(" · ")}</p>}
+                  {q.passage_text&&<p>Shared comprehension passage</p>}{q.image_path&&<p>Image attached</p>}
+                  <div className="adm-row dk-qm-actions">
+                    {!q.pulled&&<button disabled={busy||!!cur?.is_published} onClick={()=>{setEditQ(q.id);setQuestionEntry("single");setWorkspaceOpen(true);requestAnimationFrame(()=>document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}));}}>Edit</button>}
+                    <button disabled={busy||!!cur?.is_published} onClick={()=>q.pulled?removePulled(q.id):deleteQuestion(q.id)}>{q.pulled?"Remove from exam":"Delete"}</button>
+                  </div>
                 </details>
               ))}
 
               {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
               <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}><summary>Question Workspace — add questions</summary>
 <div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
-<div hidden={questionEntry!=="single"}><ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={block=>{setQtext(prev=>appendQuestionDraft(prev,block));setQuestionEntry("multiple");}} /></div>
-<div hidden={questionEntry!=="multiple"}>
+<div hidden={questionEntry!=="single"&&!editQ}>{(()=>{const q=qlist.find(x=>x.id===editQ);return <QuestionWorkspace key={q?.id??sel} disabled={busy||!!cur?.is_published} initial={q?{id:q.id,question_type:q.question_type??"obj",question:q.question,a:q.option_a,b:q.option_b,c:q.option_c,d:q.option_d,correct:q.correct,accepted_answers:q.accepted_answers??[],marks:q.marks??1,passage_text:q.passage_text??null}:undefined} onSave={saveStructuredQuestion} onCancelEdit={()=>setEditQ(null)}/>;})()}</div>
+<div hidden={questionEntry!=="multiple"||!!editQ}>
                   <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
 
