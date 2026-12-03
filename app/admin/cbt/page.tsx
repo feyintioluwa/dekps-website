@@ -3,6 +3,8 @@
 import ExamCompletionTracker from "../../teacher/cbt/ExamCompletionTracker";
 
 import { useEffect, useState, useRef, useMemo } from "react";
+
+import "../../teacher/cbt/exam-completion.css";
 import QuestionFormatGuide from "../../components/QuestionFormatGuide";
 import QuestionMath from "../../components/QuestionMath";
 import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
