@@ -1,10 +1,10 @@
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 
 export const ADMIN_COOKIE = "cbt_admin";
 
 export function adminPassword(): string {
-  return process.env.CBT_ADMIN_PASSWORD || "admin1234";
+  return process.env.CBT_ADMIN_PASSWORD || "";
 }
 
 export function adminToken(): string {
@@ -14,12 +14,16 @@ export function adminToken(): string {
 }
 
 export function isAdmin(request: Request): boolean {
+  if (!adminPassword()) return false;
   const cookie = request.headers.get("cookie") || "";
   const match = cookie
     .split(";")
     .map((c) => c.trim())
     .find((c) => c.startsWith(`${ADMIN_COOKIE}=`));
-  return !!match && match.slice(ADMIN_COOKIE.length + 1) === adminToken();
+  if (!match) return false;
+  const supplied=Buffer.from(match.slice(ADMIN_COOKIE.length+1));
+  const expected=Buffer.from(adminToken());
+  return supplied.length===expected.length && timingSafeEqual(supplied,expected);
 }
 
 export function unauthorized() {
@@ -31,9 +35,10 @@ export function unauthorized() {
 
 export function loginResponse(success: boolean) {
   const res = NextResponse.json({ status: success ? "ok" : "invalid" });
-  if (success) {
+  if (success && adminPassword()) {
     res.cookies.set(ADMIN_COOKIE, adminToken(), {
       httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 8,
