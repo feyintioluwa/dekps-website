@@ -85,6 +85,7 @@ export default function AdminCbt() {
   const [configuration,setConfiguration]=useState(false);
   const [questionSearch, setQuestionSearch] = useState("");
   const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [questionEntry, setQuestionEntry] = useState<"multiple" | "single">("multiple");
   const [showQs, setShowQs] = useState(false); // question list is hidden until you open it
 
   const h = { "Content-Type": "application/json", "x-admin-key": key };
@@ -267,7 +268,7 @@ export default function AdminCbt() {
     const a = asms.find((x) => x.id === id);
     selectedRef.current = id; questionSeq.current++; resultsSeq.current++;
     setPreview(false); setPreviewAnswers({});
-    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setSrcSel(new Set());
+    setSel(id); setRows([]); setQcount(0); setResultsFirst(false); setResultsLoaded(false); setResultsError(""); setQlist([]); setEditQ(null); setAlsoSel(new Set()); setShowQs(false); setQuestionSearch(""); setWorkspaceOpen(true); setQuestionEntry("multiple"); setSrcSel(new Set());
     setEditDur(dur ?? String(a?.duration_minutes ?? ""));
     setEditInstr(instr ?? a?.instructions ?? "");
     if (id) loadQuestions(id);
@@ -592,9 +593,12 @@ export default function AdminCbt() {
 
               {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
               <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}><summary>Question Workspace — add questions</summary>
+<div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
+<div hidden={questionEntry!=="single"}><ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={block=>{setQtext(prev=>appendQuestionDraft(prev,block));setQuestionEntry("multiple");}} /></div>
+<div hidden={questionEntry!=="multiple"}>
                   <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                   <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                  <ManualQuestionBuilder key={"builder-" + sel} disabled={busy} onAdd={(block)=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+
               <p style={{ fontSize: ".85rem", color: "#687385" }}>One block per question, blank line between blocks:<br />What is 2+2?<br />A) 3<br />B) 4<br />C) 5<br />D) 6<br />Answer: B</p>
 
               {siblings.length > 0 && (
@@ -619,6 +623,7 @@ export default function AdminCbt() {
               {qtext.trim() && <QuestionImportPreview result={importResult} />}
                   <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
 
+              </div>
               </details>
               {cur?.kind === "exam" && (
                     <RandomQuestionPull key={"random-pull-"+sel}
