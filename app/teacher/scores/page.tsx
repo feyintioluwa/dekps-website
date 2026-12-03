@@ -5,6 +5,9 @@ import { ChangeEvent, useEffect, useState, useMemo } from "react";
 import { saveTeacherDraft, readTeacherDraft, clearTeacherDraft, type DraftScope } from "@/lib/teacher-offline-drafts";
 
 import * as XLSX from "xlsx";
+import { groupForPlan, META_SHEET, type Layout, type Plan, type Change, type SubjectGroup } from "@/lib/dkps-broadsheet-model";
+import { downloadBroadsheet, readSnapshots, readChanges } from "@/lib/dkps-broadsheet-excel";
+import { isPublishedSubject } from "@/lib/publication-locks";
 
 import "../../admin/students/admin.css";
 
@@ -32,7 +35,10 @@ type Data = {
 
 type Row = { loginId: string; scores: { subjectId: string; kind: string; score: number; expected?: number | null }[] };
 
-type Group = { classId: string; className: string; rows: Row[] };
+type ComponentRow = { student_id: string; component: string; score: number; expected: number | null };
+type Group = { classId: string; className: string; rows: Row[]; componentPlanId?: string; componentRows?: ComponentRow[] };
+type ExcelData = Data & { assignedSubjects: (Opt & { component: boolean })[]; frozenSubjectIds: string[]; published: string[]; publishedSubjects?: Record<string,string[]> };
+type ComponentData = { term: { id: string }; plans: (Plan & { locked: boolean })[]; marks: {plan_id:string;student_id:string;component:string;score:number}[]; published:string[]; publishedSubjects?: Record<string,string[]> };
 
 const API = "/api/teacher/scores";
 
@@ -112,6 +118,7 @@ function TeacherScores() {
 
     if (!Array.isArray(groups) || !groups.every(g => typeof g.classId === "string" && Array.isArray(g.rows) &&
 
+      (g.componentPlanId === undefined ? g.componentRows === undefined : typeof g.componentPlanId === "string" && g.rows.length === 0 && Array.isArray(g.componentRows) && g.componentRows.every(r => typeof r.student_id === "string" && typeof r.component === "string" && Number.isInteger(r.score) && (r.expected === null || Number.isInteger(r.expected)))) &&
       g.rows.every(r => typeof r.loginId === "string" && Array.isArray(r.scores) && r.scores.every(s =>
 
         typeof s.subjectId === "string" && (s.kind === "ca" || s.kind === "exam") &&
@@ -202,71 +209,91 @@ function TeacherScores() {
 
   };
 
-  // ---------- Template: CA (out of 40) and Exam (out of 60) for YOUR subjects ----------
-
-  async function template() {
-    setBusy(true); setMsg("Preparing template…");
-    try {
-      const { Workbook } = await import("exceljs");
-      const wb = new Workbook();
-      for (const c of targets()) {
-        const d = await fetchClass(c.id);
-        if (!d) return;
-        if (!d.students.length || !d.subjects.length) continue;
-        const ws = wb.addWorksheet(c.name.slice(0, 31), {
-          views: [{ state: "frozen", xSplit: 1, ySplit: 2, showGridLines: false }],
-        });
-        const navy = "FF0B203B", gold = "FFD4AD58", pale = "FFF3E7C9";
-        const count = 1 + d.subjects.length * 2;
-        ws.getColumn(1).width = 32;
-        for (let col = 2; col <= count; col++) ws.getColumn(col).width = 12;
-        ws.getCell(1, 1).value = "Subject";
-        ws.getCell(2, 1).value = "Name/Score";
-        d.subjects.forEach((subject, i) => {
-          const col = 2 + i * 2;
-          ws.mergeCells(1, col, 1, col + 1);
-          ws.getCell(1, col).value = subject.name;
-          ws.getCell(2, col).value = 40;
-          ws.getCell(2, col + 1).value = 60;
-          ws.getCell(2, col).numFmt = '0 "marks"';
-          ws.getCell(2, col + 1).numFmt = '0 "marks"';
-        });
-        const marks = new Map(d.scores.map(x => [`${x.student_id}|${x.subject_id}|${x.kind}`, x.score]));
-        d.students.forEach((st, i) => {
-          const row = i + 3;
-          ws.getCell(row, 1).value = st.name;
-          d.subjects.forEach((subject, j) => {
-            if (!allowed(d, st, subject.id)) return;
-            const col = 2 + j * 2;
-            ws.getCell(row, col).value = marks.get(`${st.id}|${subject.id}|ca`) ?? null;
-            ws.getCell(row, col + 1).value = marks.get(`${st.id}|${subject.id}|exam`) ?? null;
-          });
-        });
-        for (let r = 1; r <= d.students.length + 2; r++) {
-          ws.getRow(r).height = r === 1 ? 36 : r === 2 ? 32 : 30;
-          for (let col = 1; col <= count; col++) {
-            const cell = ws.getCell(r, col);
-            const bg = r === 1 ? navy : r === 2 ? (col === 1 ? gold : pale) : r % 2 === 1 ? "FFEFF4FA" : "FFFFFFFF";
-            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bg } };
-            cell.font = { name: "Arial", size: r === 2 ? 11 : 12, bold: true, color: { argb: r === 1 ? "FFFFFFFF" : navy } };
-            cell.alignment = { vertical: "middle", horizontal: col === 1 ? "left" : "center", wrapText: r === 1, indent: col === 1 ? 1 : 0 };
-            cell.border = { bottom: { style: r <= 2 ? "thin" : "dotted", color: { argb: r <= 2 ? gold : "FFD9E2EE" } }, right: { style: "thin", color: { argb: r <= 2 ? bg : "FFE4EAF2" } } };
-          }
-        }
+  // The new workbook uses the same assigned subject list and component
+  // permissions as the online broadsheet. The old CA/Exam upload remains below.
+  async function fetchLayout(cls: Opt): Promise<Layout> {
+    if (!term) throw Error("No active academic term.");
+    const r=await fetch(`${API}?classId=${encodeURIComponent(cls.id)}&view=excel`,{cache:"no-store"});
+    const d=await r.json();
+    if(r.status===401)setSignedOut(true);
+    if(!r.ok)throw Error(d.error || "Could not load Excel scores.");
+    const data=d as ExcelData;
+    if(data.term?.id!==term.id || !Array.isArray(data.assignedSubjects) || !Array.isArray(data.frozenSubjectIds) || !Array.isArray(data.published))throw Error("Term or score configuration changed. Refresh the page.");
+    let comp: ComponentData | null=null;
+    if(data.assignedSubjects.some(s=>s.component)){
+      const res=await fetch(`/api/teacher/components?classId=${encodeURIComponent(cls.id)}`,{cache:"no-store"});
+      const body=await res.json();
+      if(res.status===401)setSignedOut(true);
+      if(!res.ok)throw Error(body.error || "Could not load assessment components.");
+      comp=body as ComponentData;
+      if(comp.term.id!==term.id || !Array.isArray(comp.plans) || !Array.isArray(comp.marks) || !Array.isArray(comp.published))throw Error("Component configuration changed. Refresh the page.");
+    }
+    const plans=new Map((comp?.plans??[]).map(plan=>[plan.subject_id,plan]));
+    const groups=data.assignedSubjects.map((s):SubjectGroup=>{
+      if(s.component){
+        const plan=plans.get(s.id);
+        if(!plan)throw Error(`Scoring plan for ${s.name} changed. Refresh the page.`);
+        return groupForPlan(plan,s.name);
       }
-      if (!wb.worksheets.length) { setMsg("No students or subjects found to put in the template."); return; }
-      const label = classId === "all" ? "My-Classes" : targets()[0]?.name ?? "Class";
-      const buffer = await wb.xlsx.writeBuffer();
-      const bytes = new Uint8Array(buffer);
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      const link = document.createElement("a");
-      link.href = url; link.download = `${label}-scores.xlsx`;
-      document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMsg(`Template downloaded (${wb.worksheets.length} sheets). Fill CA (out of 40) and Exam (out of 60). Leave a box empty for no score. Do not change student names, subject headings or tab names.`);
-    } catch (error) {
-      setMsg(error instanceof Error ? error.message : "Could not prepare the Excel template.");
-    } finally { setBusy(false); }
+      if(plans.has(s.id))throw Error("Scoring configuration changed. Refresh the page.");
+      return {id:s.id,name:s.name,planId:null,fields:[{id:"ca",label:"CA",max:40,source:"manual"},{id:"exam",label:"Exam",max:60,source:"manual"}]};
+    });
+    const legacy=new Map(data.scores.map(s=>[`${s.student_id}|${s.subject_id}|${s.kind}`,s.score]));
+    const marks=new Map((comp?.marks??[]).map(s=>[`${s.student_id}|${s.plan_id}|${s.component}`,s.score]));
+    const cells=data.students.map(st=>groups.flatMap(g=>g.fields.map(f=>{
+      const eligible=allowed(data,st,g.id);
+      const value=eligible?(g.planId?marks.get(`${st.id}|${g.planId}|${f.id}`):legacy.get(`${st.id}|${g.id}|${f.id}`))??null:null;
+      if(value!==null&&(!Number.isInteger(value)||value<0||value>f.max))throw Error(`Invalid saved mark for ${g.name}.`);
+      const locked=!!data.term?.locked||data.frozenSubjectIds.includes(g.id)||isPublishedSubject(data,st.login_id,g.id)||!!plans.get(g.id)?.locked||isPublishedSubject(comp,st.login_id,g.id);
+      return {value,eligible,editable:eligible&&!locked&&(f.source==="manual"||!!g.planId&&value!==null)};
+    })));
+    return {allowRecordedCbt:true,classId:cls.id,className:cls.name,students:data.students,groups,cells};
+  }
+  async function template() {
+    if(!term)return;
+    setBusy(true);setMsg("Preparing template…");
+    try{
+      const layouts:Layout[]=[];
+      for(const cls of targets())layouts.push(await fetchLayout(cls));
+      await downloadBroadsheet(layouts,term.id,`${classId==="all"?"My-Classes":targets()[0]?.name??"Class"}-scores.xlsx`);
+      setMsg("Template downloaded. Edit manual or recorded CBT marks in unlocked cells. Grey cells are protected. Keep student names and headings unchanged.");
+    }catch(error){setMsg(error instanceof Error?error.message:"Could not prepare the Excel template.");}
+    finally{setBusy(false);}
+  }
+
+  function groupChanges(cls:Opt, changes:Change[]):Group[]{
+    const legacy:Group={classId:cls.id,className:cls.name,rows:[]};
+    const plans=new Map<string,Group>();
+    for(const row of changes){
+      if(row.planId){
+        let group=plans.get(row.planId);
+        if(!group){group={classId:cls.id,className:cls.name,rows:[],componentPlanId:row.planId,componentRows:[]};plans.set(row.planId,group);}
+        group.componentRows!.push({student_id:row.studentId,component:row.component,score:row.score,expected:row.expected});
+      }else{
+        if(row.component!=="ca"&&row.component!=="exam")throw Error("Invalid CA/Exam field.");
+        legacy.rows.push({loginId:row.loginId,scores:[{subjectId:row.subjectId,kind:row.component,score:row.score,expected:row.expected}]});
+      }
+    }
+    return [...(legacy.rows.length?[legacy]:[]),...plans.values()];
+  }
+
+  async function importModern(wb:XLSX.WorkBook){
+    if(!term)throw Error("No active term.");
+    const snapshots=await readSnapshots(wb,term.id);
+    if(!snapshots)throw Error("Workbook metadata is missing.");
+    const groups:Group[]=[];
+    let count=0;
+    for(const snapshot of snapshots){
+      const cls=targets().find(c=>c.id===snapshot.layout.classId);
+      if(!cls)throw Error("The workbook includes a class outside your selection.");
+      const layout=await fetchLayout(cls);
+      const changes=await readChanges(wb,snapshot,layout);
+      count+=changes.length;
+      groups.push(...groupChanges(cls,changes));
+    }
+    setPending(groups);setUncertain(false);
+    if(groups.length)persist(groups);else if(draftScope)clearTeacherDraft(draftScope);
+    setMsg(count?`${count} changed marks ready for review. Press Save scores. Nothing has been saved yet.`:"No changed marks found in the workbook.");
   }
 
   // ---------- Upload: reads CA/Exam pairs under each subject heading ----------
@@ -281,7 +308,10 @@ function TeacherScores() {
 
     setBusy(true); setMsg("Reading file…");
 
+    try {
+    if(file.size>15*1024*1024)throw Error("Choose a workbook under 15 MB.");
     const wb = XLSX.read(await file.arrayBuffer());
+    if(wb.Sheets[META_SHEET]){await importModern(wb);return;}
 
     const groups: Group[] = [];
 
@@ -436,7 +466,8 @@ function TeacherScores() {
       " Press Save scores."
 
     );
-
+    }catch(error){setPending([]);setMsg(error instanceof Error?error.message:"Could not read workbook.");}
+    finally{setBusy(false);}
   }
 
   async function save() {
@@ -454,7 +485,11 @@ function TeacherScores() {
     const batches: Group[] = [];
 
     for (const g of pending) {
-
+      if(g.componentPlanId){
+        const componentRows=g.componentRows??[];
+        for(let i=0;i<componentRows.length;i+=400)batches.push({...g,rows:[],componentRows:componentRows.slice(i,i+400)});
+        continue;
+      }
       let rows: Row[] = [];
 
       let count = 0;
@@ -491,11 +526,11 @@ function TeacherScores() {
 
         try {
 
-          response = await fetch(API, {
+          response = await fetch(batch.componentPlanId ? "/api/teacher/components" : API, {
 
             method: "POST", headers: { "Content-Type": "application/json" },
 
-            body: JSON.stringify({ action: "save-protected", classId: batch.classId, rows: batch.rows }),
+            body: JSON.stringify(batch.componentPlanId ? {planId:batch.componentPlanId,rows:batch.componentRows,expectedTermId:term?.id} : { action: "save-protected", classId: batch.classId, rows: batch.rows, expectedTermId:term?.id }),
 
           });
 
@@ -599,7 +634,7 @@ function TeacherScores() {
 
         <div className="adm">
 
-          <h1>Scores — upload CA & Exam</h1>
+          <h1>Excel Broadsheet — scores</h1>
 
           {msg && <p className="adm-msg">{msg}</p>}
 
@@ -633,7 +668,7 @@ function TeacherScores() {
 
               <p style={{ fontSize: ".85rem", color: "#687385", marginTop: 10 }}>
 
-                The sheet has only your subjects. A class teacher gets every subject of their class. Scores already saved are filled in.
+                The sheet includes all your assigned subjects and their configured assessment fields. Recorded CBT marks and manual fields are editable before submission; protected cells are grey. Download a new workbook before editing.
 
               </p>
 
@@ -645,7 +680,7 @@ function TeacherScores() {
 
               <p style={{ fontSize: ".85rem", color: "#687385", marginTop: 10 }}>
 
-                CA is out of 40 and Exam is out of 60, regardless of the maximum marks of an individual CBT. Enter the complete CA total, including practical or other manual marks (for example, 16 CBT + 20 practical = 36 CA). Saving replaces the current score; it does not add to it. Refresh the scores after CBT submissions before preparing an upload. Results are published by the school admin.
+                Enter whole marks within each column’s limit. Use the new workbook for CBT, Practical and Theory; blank CBT cells stay protected until a completed attempt exists. Leave blanks unchanged. Changes are checked against the downloaded marks and saved through the existing score rules. Multiple classes or subjects save in separate batches. Results are published by the school admin.
 
               </p>
 

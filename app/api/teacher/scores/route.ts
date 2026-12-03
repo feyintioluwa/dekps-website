@@ -1,4 +1,6 @@
 import { componentScoringEnabled } from "@/lib/component-scoring-server";
+import { publicationLockColumns, type PublicationResultRow } from "@/lib/publication-staging-server";
+import { buildPublicationLocks } from "@/lib/publication-locks";
 
 
 import { NextResponse } from "next/server";
@@ -229,7 +231,8 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const classId = url.searchParams.get("classId");
     const studentView = url.searchParams.get("view") === "student";
-    const unifiedView = url.searchParams.get("view") === "broadsheet";
+    const excelView = url.searchParams.get("view") === "excel";
+    const unifiedView = excelView || url.searchParams.get("view") === "broadsheet";
 
 
 
@@ -357,7 +360,7 @@ export async function GET(request: Request) {
       db.from("teacher_global_subject_order").select("subject_id, position")
         .eq("teacher_id", t.teacher.id),
     
-      studentView && term
+      (studentView || excelView) && term
       ? db.from("score_submissions").select("subject_id").eq("term_id", term.id).eq("class_id", classId).in("status", ["pending", "approved"])
       : null,
     ]);
@@ -515,12 +518,28 @@ export async function GET(request: Request) {
 
 
     if (frozenResult?.error) return fail("Could not verify submission locks.");
+    let excelLocks;
+    if (excelView) {
+      // Fail closed rather than generate an incomplete workbook if legacy REST
+      // result limits are reached. Component marks have their own paginated API.
+      if ((studentSubjectsResult.data??[]).length >= 1000 || (scoresResult.data??[]).length >= 1000 || orderedStudents.length >= 1000)
+        return fail("Class data exceeds the safe Excel export limit. Contact Admin.",409);
+      const publishedRows: PublicationResultRow[] = [];
+      for (let offset=0;term && orderedStudents.length;offset+=1000) {
+        const result=await db.from("student_results").select(publicationLockColumns()).eq("term_id",term.id)
+          .in("login_id",orderedStudents.map(s=>s.login_id)).order("login_id").range(offset,offset+999).returns<PublicationResultRow[]>();
+        if(result.error)return fail("Could not verify published result locks.");
+        publishedRows.push(...(result.data??[]));if((result.data??[]).length<1000)break;
+      }
+      excelLocks=buildPublicationLocks(publishedRows);
+    }
     return NextResponse.json({
 
       term: termInfo,
       assignedSubjects,
       editableSubjectIds: studentView ? subjectIds : undefined,
-      frozenSubjectIds: studentView ? (frozenResult?.data ?? []).map(x => x.subject_id) : undefined,
+      frozenSubjectIds: studentView || excelView ? (frozenResult?.data ?? []).map(x => x.subject_id) : undefined,
+      ...(excelLocks ?? {}),
 
       students: orderedStudents,
 
@@ -610,6 +629,7 @@ export async function POST(request: Request) {
 
 
 
+    if (body.expectedTermId !== undefined && body.expectedTermId !== term.id) return fail("Academic term changed. Download a fresh workbook.",409);
     if (term.is_locked) {
 
       return fail(

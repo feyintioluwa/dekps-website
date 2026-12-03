@@ -69,6 +69,7 @@ export type Cell = {
     eligible: boolean;
 };
 export type Layout = {
+    allowRecordedCbt?: boolean;
     classId: string;
     className: string;
     students: Student[];
@@ -124,13 +125,14 @@ export function buildAdminLayout(data: ClassData, classId: string, className: st
 export function headers(layout: Layout): unknown[][] {
     const top: unknown[] = ['Subject'], bottom: unknown[] = ['Name/Score'];
     for (const g of layout.groups)
-        g.fields.forEach((f, i) => { top.push(i === 0 ? g.name : ''); bottom.push(g.planId ? `${f.label} /${f.max}${f.source === 'cbt' ? ' (locked)' : ''}` : f.max); });
+        g.fields.forEach((f, i) => { top.push(i === 0 ? g.name : ''); bottom.push(g.planId ? `${f.label} /${f.max}${f.source === 'cbt' ? (layout.allowRecordedCbt ? ' (CBT)' : ' (locked)') : ''}` : f.max); });
     return [top, bottom];
 }
 export function gridFor(layout: Layout): unknown[][] {
     return [...headers(layout), ...layout.students.map((s, i) => [s.name, ...layout.cells[i].map(c => c.value ?? '')])];
 }
 export function parseLayout(grid: unknown[][], snapshot: Layout, current: Layout): Change[] {
+    if (!!snapshot.allowRecordedCbt !== !!current.allowRecordedCbt) throw Error('Score editing permissions changed. Download a fresh workbook.');
     if (snapshot.classId !== current.classId || snapshot.className !== current.className || JSON.stringify(snapshot.students) !== JSON.stringify(current.students) || JSON.stringify(snapshot.groups) !== JSON.stringify(current.groups))
         throw Error('Class roster or assessment configuration changed. Download a fresh workbook.');
     const head = headers(current);
@@ -160,7 +162,9 @@ export function parseLayout(grid: unknown[][], snapshot: Layout, current: Layout
             const value = blank(raw) ? null : raw;
             if (value === old.value)
                 return;
-            if (!old.editable || !now.editable || !old.eligible || !now.eligible || f.source === 'cbt')
+            // CBT permission is opt-in by the live teacher layout, never by metadata alone.
+            const recordedCbt = !!current.allowRecordedCbt && !!snapshot.allowRecordedCbt && !!g.planId && old.value !== null && now.value !== null;
+            if (!old.editable || !now.editable || !old.eligible || !now.eligible || (f.source === 'cbt' && !recordedCbt))
                 throw Error(`${st.name}: ${g.name} ${f.label} is protected.`);
             if (value === null)
                 return; // Blank never deletes an existing score.

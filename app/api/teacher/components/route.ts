@@ -73,6 +73,7 @@ export async function POST(request: Request) {
   const plan=await t.db.from("dkps_score_plans").select("id,class_id,subject_id,term_id,enabled").eq("id",body.planId).maybeSingle();
   if(plan.error)return fail("Could not verify scoring plan.",500);
   const p=plan.data;
+  if(body.expectedTermId!==undefined && p?.term_id!==body.expectedTermId)return fail("Academic term changed. Download a fresh workbook.",409);
   if(!p?.enabled||!(t.classTeacherIds.includes(p.class_id)||t.subjectLinks.some(l=>l.class_id===p.class_id&&l.subject_id===p.subject_id)))return fail("Scoring plan access denied.",403);
   // Keep ordinary manual saves on the existing transaction. Use the audited
   // CBT-edit transaction only when a configured CBT field is being changed.
