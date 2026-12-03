@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import QuestionImagePicker from "./QuestionImagePicker";
 
 export type QuestionDraft = {
@@ -23,6 +23,7 @@ type Props = {
   initial?: ExistingQuestionDraft;
   onSave: (question: QuestionDraft, image: File | null, id?: string) => Promise<void>;
   onCancelEdit?: () => void;
+  onDirtyChange?: (dirty:boolean)=>void;
 };
 
 const TYPES: Array<{ id: QuestionDraft["question_type"]; title: string; description: string }> = [
@@ -32,7 +33,7 @@ const TYPES: Array<{ id: QuestionDraft["question_type"]; title: string; descript
   { id: "essay", title: "Essay", description: "Teacher-marked answer" },
 ];
 
-export default function QuestionWorkspace({ disabled, initial, onSave, onCancelEdit }: Props) {
+export default function QuestionWorkspace({ disabled, initial, onSave, onCancelEdit, onDirtyChange }: Props) {
   const [type, setType] = useState<QuestionDraft["question_type"]>(initial?.question_type ?? "obj");
   const [question, setQuestion] = useState(initial?.question ?? "");
   const [a, setA] = useState(initial?.a ?? "");
@@ -48,6 +49,10 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
   const [image, setImage] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const dirty=!!initial||!!(question.trim()||a.trim()||b.trim()||c.trim()||d.trim()||acceptedText.trim()||guide.trim()||image);
+  useEffect(()=>{onDirtyChange?.(dirty);},[dirty,onDirtyChange]);
+  useEffect(()=>()=>onDirtyChange?.(false),[onDirtyChange]);
 
   async function save() {
     if (disabled || saving) return;
@@ -188,7 +193,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
       {error && <p className="dk-qw-error" role="alert">{error}</p>}
       <div className="dk-qw-footer">
         {initial && <button type="button" className="dk-qw-secondary" disabled={disabled || saving} onClick={onCancelEdit}>Cancel edit</button>}
-        <button type="button" className="dk-qw-primary" disabled={disabled || saving} onClick={() => void save()}>{saving ? "Saving question…" : initial ? "Update question" : "Save question"}</button>
+        <button id="dk-qw-save" type="button" className="dk-qw-primary" disabled={disabled || saving} onClick={() => void save()}>{saving ? "Saving question…" : initial ? "Update question" : "Save question"}</button>
       </div>
     </section>
   );
