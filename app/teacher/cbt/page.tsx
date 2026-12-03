@@ -3,6 +3,7 @@
 import ExamCompletionTracker from "./ExamCompletionTracker";
 
 import { useEffect, useState, useRef, useMemo } from "react";
+import QuestionFormatGuide from "../../components/QuestionFormatGuide";
 import QuestionMath from "../../components/QuestionMath";
 import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
 import QuestionContentEditor from "../../components/QuestionContentEditor";
@@ -669,11 +670,11 @@ function TeacherCbt() {
 <div hidden={questionEntry!=="multiple" || !!editingQuestion}>
                     <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} onCopy={async (sourceId,questionIds) => { let completed=false; await guard(async () => { const copied=await post({action:"copyQuestions",sourceAssessmentId:sourceId,assessmentId:sel,alsoIds:[...alsoSel],questionIds}); await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]); setMsg(`${copied.added} question(s) copied with their associated passages and image references.`+(copied.skipped?` ${copied.skipped} sibling draft(s) skipped.`:"")); completed=true; }); if(!completed) throw new Error("The selected questions were not copied. Review the error message above and try again."); }} />
                     <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
-                    <p style={{fontSize:".82rem",color:"#687385"}}>Bulk text/file import currently supports standard OBJ questions. Use Single Question for fill-gap, typed answers, essays, images and comprehension.</p>
-                    <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,margin:"8px 0"}}><button type="button" style={{width:"auto",minHeight:36,padding:"6px 12px"}} onClick={async()=>{try{await navigator.clipboard.writeText("Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations.");setMsg("Question template copied.");}catch{setMsg("Unable to copy automatically. Select and copy the formatting guide text.");}}}>Copy template</button><details style={{flex:"1 1 160px"}}><summary>Formatting guide</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{"Generate questions in exactly this format:\n\nQuestion text\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B\n\nSeparate questions with a blank line. Include exactly four options and one correct answer per question. Do not include headings or explanations."}</pre></details></div>
+                    <p style={{fontSize:".82rem",color:"#687385"}}>Paste traditional A–D blocks or explicit typed blocks using the formatting guide. Excel and CSV templates are for OBJ; attach images after saving.</p>
+                    <QuestionFormatGuide />
                     <textarea rows={8} value={qtext} onChange={e=>setQtext(e.target.value)} placeholder={"One OBJ question per block:\nWhat is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B"} />
                     {qtext.trim() && <QuestionImportPreview result={importResult}/>}
-                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add imported OBJ questions"}</button>
+                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add validated questions"}</button>
                   </div>
 <div hidden={questionEntry!=="single" && !editingQuestion}>
                   <QuestionWorkspace
