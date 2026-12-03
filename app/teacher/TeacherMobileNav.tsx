@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNotice } from "@/lib/dialog";
+import { fetchTeacherMe } from "./teacher-client";
 
 export const RECENT_TOOLS: Record<string, string> = {
   "/teacher/assignments": "Assignments",
@@ -32,38 +33,38 @@ export default function TeacherMobileNav() {
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    fetch("/api/teacher/me", {
-      credentials: "same-origin",
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) return null;
-
-        const data: {
-          teacher?: { email?: string };
-        } = await response.json();
-
-        return data.teacher?.email?.trim().toLowerCase() || null;
-      })
-      .then((email) => {
-        if (!controller.signal.aborted) {
-          setAccount(email);
-          setAuthenticated(!!email);
-          setCheckedPath(pathname);
-        }
+    let active = true;
+    fetchTeacherMe()
+      .then(({ ok, data }) => {
+        if (!active) return;
+        const email = ok ? data.teacher?.email?.trim().toLowerCase() || null : null;
+        setAccount(email);
+        setAuthenticated(!!email);
+        setCheckedPath(pathname);
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (active) {
           setAuthenticated(false);
+          setAccount(null);
           setCheckedPath(pathname);
         }
       });
-
-    return () => controller.abort();
+    return () => { active = false; };
   }, [pathname]);
+
+  // The homepage receives the verified profile directly from sign-in.
+  // Listen for that result so the mobile navigation does not need another request.
+  useEffect(() => {
+    const syncAuth = (event: Event) => {
+      const detail = (event as CustomEvent<{ email?: string | null }>).detail;
+      const email = detail?.email?.trim().toLowerCase() || null;
+      setAccount(email);
+      setAuthenticated(!!email);
+      setCheckedPath(window.location.pathname);
+    };
+    window.addEventListener("dkps:teacher-auth", syncAuth);
+    return () => window.removeEventListener("dkps:teacher-auth", syncAuth);
+  }, []);
 
   useEffect(() => {
     if (!authenticated || !account) return;
