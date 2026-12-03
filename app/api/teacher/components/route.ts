@@ -74,7 +74,13 @@ export async function POST(request: Request) {
   if(plan.error)return fail("Could not verify scoring plan.",500);
   const p=plan.data;
   if(!p?.enabled||!(t.classTeacherIds.includes(p.class_id)||t.subjectLinks.some(l=>l.class_id===p.class_id&&l.subject_id===p.subject_id)))return fail("Scoring plan access denied.",403);
-  const {data,error}=await t.db.rpc("dkps_save_manual_and_sync",{p_plan:p.id,p_teacher:t.teacher.id,p_rows:body.rows});
+  // Keep ordinary manual saves on the existing transaction. Use the audited
+  // CBT-edit transaction only when a configured CBT field is being changed.
+  const fields=await t.db.from("dkps_score_plan_components").select("component,source").eq("plan_id",p.id);
+  if(fields.error)return fail("Could not verify scoring fields.",500);
+  const cbtFields=new Set((fields.data??[]).filter(f=>f.source==="cbt").map(f=>f.component));
+  const editsCbt=body.rows.some((row: {component?: string} | null)=>!!row?.component&&cbtFields.has(row.component));
+  const {data,error}=await t.db.rpc(editsCbt?"dkps_save_teacher_scores_and_sync":"dkps_save_manual_and_sync",{p_plan:p.id,p_teacher:t.teacher.id,p_rows:body.rows});
   if(error)return fail(error.message,409);
   return NextResponse.json({saved:Number(data??0)});
 }
