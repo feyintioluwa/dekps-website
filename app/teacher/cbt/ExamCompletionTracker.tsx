@@ -40,6 +40,7 @@ export default function ExamCompletionTracker({assessments,classes,subjects,term
   const groups=new Map<string,Entry[]>();
   for(const row of filtered){const key=mode==="student"?row.studentId:row.assessmentId;const list=groups.get(key)??[];list.push(row);groups.set(key,list);}
   const done=data.filter(completed).length, pending=data.length-done;
+  const pendingStudents=new Set(data.filter(r=>!completed(r)).map(r=>r.studentId)).size;
   function download(){
     const lines=[["Student","Class","Subject","Assessment","Status"],...filtered.map(r=>[r.student,name(classes,r.classId),name(subjects,r.subjectId),r.exam,r.status])];
     const url=URL.createObjectURL(new Blob(["\uFEFF"+lines.map(line=>line.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
@@ -56,7 +57,8 @@ export default function ExamCompletionTracker({assessments,classes,subjects,term
         <label>Subject<select value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">All subjects</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       </div>
       {loading?<p role="status">Loading completion records…</p>:error?<p role="alert">{error} <button onClick={()=>setRefresh(v=>v+1)}>Retry</button></p>:<>
-      <div className="dk-completion-stats"><div>Expected<strong>{data.length}</strong></div><div>Submitted<strong>{done}</strong></div><div>Pending<strong>{pending}</strong></div></div>
+      <div className="dk-completion-stats"><div>Expected exams<strong>{data.length}</strong></div><div>Submitted<strong>{done}</strong></div><div>Pending exams<strong>{pending}</strong></div></div>
+      <p><strong>{pendingStudents}</strong> students with outstanding exams in this selection.</p>
       <progress aria-label="Exam completion" max={data.length||1} value={done}/><small>{data.length?Math.round(done/data.length*100):0}% complete · {targets.length} published assessments {updated&&"· Updated "+updated}</small>
       <div className="dk-completion-filters"><button type="button" aria-pressed={mode==="student"} onClick={()=>setMode("student")}>By student</button><button type="button" aria-pressed={mode==="exam"} onClick={()=>setMode("exam")}>By examination</button><label>Status<select value={status} onChange={e=>setStatus(e.target.value)}>{["pending","all","submitted","Not started","In progress","Overdue","Locked","Closed","Upcoming","Awaiting marking","Completed"].map(s=><option key={s} value={s}>{s}</option>)}</select></label><label>Search<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Student, subject or class"/></label></div>
       <div className="dk-completion-filters"><button type="button" onClick={()=>setRefresh(v=>v+1)}>Refresh</button><button type="button" disabled={!filtered.length} onClick={download}>Export filtered CSV</button></div>
