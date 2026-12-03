@@ -85,6 +85,15 @@ function TeacherCbt() {
   }
   const [previewAnswers, setPreviewAnswers] = useState<Record<string,string>>({});
   const [qtext, setQtext] = useState("");
+  const draftKey = (id:string) => "dkps.cbt.teacher.question-draft."+id;
+  // Keep unsaved bulk text in this browser tab only, never on the server.
+  useEffect(()=>{
+    if(!sel)return;
+    try{if(qtext.trim())sessionStorage.setItem(draftKey(sel),qtext);else sessionStorage.removeItem(draftKey(sel));}catch{/* private mode or quota */}
+  },[sel,qtext]);
+  function restoreQuestionDraft(id:string){
+    try{return sessionStorage.getItem(draftKey(id))??"";}catch{return "";}
+  }
   const importResult = useMemo(()=>qtext.trim()?parse(qtext):{qs:[],errors:[]},[qtext]);
   const [rows, setRows] = useState<Row[]>([]);
   const [qcount, setQcount] = useState(0);
@@ -242,12 +251,16 @@ function TeacherCbt() {
     const assessment = asms.find((a) => a.id === sel);
     if (busy || !assessment || assessment.is_published === v) return;
     const assessmentId = assessment.id;
+    if(v && qtext.trim()){toast("Save or clear the unsaved question draft before publishing.","err");return;}
     const label = `${name(subjects, assessment.subject_id)} · ${name(classes, assessment.class_id)} · ${assessmentLabel(assessment)}`;
     await guard(async () => {
+      const savedQuestions=v?await post({action:"listQuestions",assessmentId}):null;
+      if(v&&(!Array.isArray(savedQuestions?.questions)||!savedQuestions.questions.length))throw Error("Add at least one valid question before publishing.");
+      const summary=v?`${savedQuestions.questions.length} saved questions · ${assessment.max_score} maximum marks · ${assessment.duration_minutes} minutes. `:"";
       if (!(await ask({
-        title: v ? "Publish assessment?" : "Unpublish assessment?",
+        title: v ? "Review & publish assessment" : "Unpublish assessment?",
         message: v
-          ? `${label} will be available to eligible students, subject to its access settings. Are you sure?`
+          ? `${label}. ${summary}Students will be able to access this assessment subject to its access settings. Confirm you reviewed the questions.`
           : `${label} will no longer be available for students to start. This may affect students with ongoing attempts. Are you sure?`,
         confirmText: v ? "Publish" : "Unpublish",
         cancelText: "Cancel",
@@ -431,12 +444,13 @@ function TeacherCbt() {
       ? !!(qtext.trim() || editingQuestion || (cur && (editDur !== String(cur.duration_minutes) || editInstr !== (cur.instructions ?? ""))))
       : !!(classIds.length || f.subjectId || f.instructions.trim() || f.duration !== "30" || f.kind !== "test1" || f.maxScore !== "40");
     if (changed && !(await ask({title:"Discard unsaved changes?",message:"Your unsaved changes will be lost if you return to the assessment centre.",confirmText:"Discard changes",danger:true}))) return;
+    try{if(sel)sessionStorage.removeItem(draftKey(sel));}catch{/* optional storage */}
     selectAsm(""); setQtext(""); setView("landing"); setMsg(""); window.scrollTo({top:0});
   }
   function openAssessment(id: string, showResults = false) {
     if (busy || creating || guardedActionInFlight.current) return;
     if (!asms.some(a => a.id === id)) return;
-    selectAsm(id); setQtext(""); setMsg("");
+    selectAsm(id); const recovered=asms.find(a=>a.id===id)?.is_published?"":restoreQuestionDraft(id); setQtext(recovered); setMsg(recovered?"Recovered your unsaved question draft.":"");
     if (!asms.find(a => a.id === id)?.is_published) setLastDraft(id);
     setView("manage"); window.scrollTo({top:0});
     if (showResults) { setResultsFirst(true); void loadResults(id); }
@@ -533,7 +547,7 @@ function TeacherCbt() {
               <h1>New assessment</h1>
               <p>Choose the term, classes and subject. You can add your questions after creating the assessment.</p>
             </div>
-            <span className="cbt6-create-step">STEP {setupStep} OF 3</span>
+            <span className="cbt6-create-step">STEP {setupStep > 2 ? 2 : setupStep} OF 4</span>
           </div>
 
           <div hidden={setupStep !== 1}>
@@ -578,7 +592,7 @@ function TeacherCbt() {
           <AssessmentFormatFields value={f} onChange={patch => setF(prev => ({ ...prev, ...patch }))} configuration={configuration} />
           </div>
 
-          <section hidden={setupStep !== 3} className="cbt6-create-summary" aria-label="Assessment summary">
+          <section hidden={setupStep === 1} className="cbt6-create-summary" aria-label="Assessment summary">
             <div className="cbt6-create-summary-head">
               <div><span>QUICK REVIEW</span><strong>Assessment summary</strong></div>
               <small>Updates as you make selections</small>
@@ -595,17 +609,18 @@ function TeacherCbt() {
 
           <div className="cbt6-create-actions">
             {setupStep > 1 && <button type="button" disabled={creating || busy} onClick={()=>setSetupStep(n=>n-1)}>Back</button>}
-            {setupStep < 3 ? <button type="button" disabled={busy || !f.termId || !classIds.length || !f.subjectId || (configuration && hasCreateClassMismatch) || (setupStep===2 && !canCreateFormat(f, configuration))} onClick={()=>setSetupStep(n=>n+1)}>Continue</button> : <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration) || (configuration && hasCreateClassMismatch)} onClick={create}>
-              {creating ? "Creating…" : createEligibleClassCount > 1 ? `Create for ${createEligibleClassCount} classes` : "Create assessment"}
+            {setupStep < 2 ? <button type="button" disabled={busy || !f.termId || !classIds.length || !f.subjectId || (configuration && hasCreateClassMismatch) || (setupStep===2 && !canCreateFormat(f, configuration))} onClick={()=>setSetupStep(n=>n+1)}>Continue</button> : <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration) || (configuration && hasCreateClassMismatch)} onClick={create}>
+              {creating ? "Creating…" : createEligibleClassCount > 1 ? `Create for ${createEligibleClassCount} classes` : "Create draft & add questions"}
             </button>}
           </div>
             </>
           ) : sel ? (
                 <>
-                  <h1>{cur ? name(subjects, cur.subject_id) : "Assessment"}</h1>
+                  {cur&&!cur.is_published&&<span className="cbt6-create-step">STEP 3 OF 4 · QUESTIONS</span>}
+<h1>{cur ? name(subjects, cur.subject_id) : "Assessment"}</h1>
                   {cur && <p>{name(classes, cur.class_id)} · {assessmentLabel(cur)} · {cur.max_score} marks · {cur.is_published ? (cur.is_start_locked ? "Published · Locked" : "Published · Unlocked") : "Draft"}</p>}
                   <div className="adm-row" style={{ margin: "8px 0" }}>
-                    <button disabled={busy || !cur} onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Publish"}</button>
+                    <button disabled={busy || !cur} onClick={() => publish(!cur?.is_published)}>{cur?.is_published ? "Unpublish" : "Review & publish"}</button>
                 {cur?.is_published && <button type="button" className="dkps-assessment-lock-button" style={{ background: cur.is_start_locked ? "#176448" : "#8a5218", color: "#fff" }} disabled={busy} onClick={() => void changeAssessmentLock(!cur.is_start_locked)}>{cur.is_start_locked ? "Unlock assessment" : "Lock assessment"}</button>}
                     <button disabled={busy} onClick={() => void loadResults()}>View results</button>
                     <button disabled={busy || !cur} onClick={finalize}>Finalize overdue</button>
@@ -669,12 +684,12 @@ function TeacherCbt() {
 <div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
 <div hidden={questionEntry!=="multiple" || !!editingQuestion}>
                     <QuestionBank key={"bank-" + sel} disabled={busy} sources={asms.filter(a=>a.id!==sel&&a.subject_id===cur?.subject_id)} label={a=>{const source=asms.find(x=>x.id===a.id);const term=terms?.find(t=>String(t.id)===source?.term_id);return [name(classes,a.class_id),source?assessmentLabel(source):"Assessment",source?`${source.max_score} marks`:"",term?termLabel(term):"Term unavailable",a.is_published?"Published":"Draft"].filter(Boolean).join(" · ");}} load={async id=>(await post({action:"listQuestions",assessmentId:id})).questions} onAdd={block=>setQtext(prev=>appendQuestionDraft(prev,block))} onCopy={async (sourceId,questionIds) => { let completed=false; await guard(async () => { const copied=await post({action:"copyQuestions",sourceAssessmentId:sourceId,assessmentId:sel,alsoIds:[...alsoSel],questionIds}); await Promise.all([loadQuestions(),loadResults(),previewContent(sel)]); setMsg(`${copied.added} question(s) copied with their associated passages and image references.`+(copied.skipped?` ${copied.skipped} sibling draft(s) skipped.`:"")); completed=true; }); if(!completed) throw new Error("The selected questions were not copied. Review the error message above and try again."); }} />
-                    <QuestionFileImport key={"file-" + sel} disabled={busy} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
+                    <QuestionFileImport key={"file-" + sel} disabled={busy||!!cur?.is_published} onImport={block=>setQtext(prev=>appendQuestionDraft(prev,block))} />
                     <p style={{fontSize:".82rem",color:"#687385"}}>Paste traditional A–D blocks or explicit typed blocks using the formatting guide. Excel and CSV templates are for OBJ; attach images after saving.</p>
                     <QuestionFormatGuide />
                     <textarea rows={8} value={qtext} onChange={e=>setQtext(e.target.value)} placeholder={"One OBJ question per block:\nWhat is 2+2?\nA) 3\nB) 4\nC) 5\nD) 6\nAnswer: B"} />
                     {qtext.trim() && <QuestionImportPreview result={importResult} draft={qtext} onChange={setQtext}/>}
-                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy?"Adding…":"Add validated questions"}</button>
+                    <button disabled={!importResult.qs.length || !!importResult.errors.length || busy || !!cur?.is_published} onClick={addQuestions}>{busy?"Adding…":"Add validated questions"}</button>
                   </div>
 <div hidden={questionEntry!=="single" && !editingQuestion}>
                   <QuestionWorkspace
