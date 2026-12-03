@@ -1,5 +1,7 @@
 "use client";
 
+import ExamCompletionTracker from "./ExamCompletionTracker";
+
 import { useEffect, useState, useRef, useMemo } from "react";
 import QuestionMath from "../../components/QuestionMath";
 import QuestionSupportingContent, {type SupportingContent} from "../../components/QuestionSupportingContent";
@@ -514,7 +516,10 @@ function TeacherCbt() {
       {msg && <div className="cbt6-feedback" role="status">{msg}</div>}
       {loadError && classes.length > 0 && !signedOut && <div className="cbt6-notice" role="alert">{loadError} <button type="button" className="tch-link tch-back cbt6-back" onClick={() => void load()}>Retry loading</button></div>}
       {signedOut ? <section className="adm tch-card"><h1>Session ended</h1><p><a href="/teacher">Sign in again</a>.</p></section> : !loaded ? <section className="adm tch-card" aria-busy="true"><p>Loading your assessments…</p></section> : loadError && !classes.length ? <section className="adm tch-card"><p role="alert">{loadError}</p><button type="button" onClick={() => void load()}>Try again</button></section> : !classes.length ? <section className="adm tch-card"><h1>Tests &amp; Exams</h1><p>You have no assigned classes or subjects yet. Please see the school admin.</p><a href="/teacher">Back to dashboard</a></section> : view === "landing" ? (
-        <AssessmentLanding classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk}/>
+        <>
+<ExamCompletionTracker assessments={asms} classes={classes} subjects={subjects} termId={termId} load={async id=>(await post({action:"completion",assessmentId:id})).rows} onOpen={openAssessment}/>
+<AssessmentLanding classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk}/>
+</>
       ) : (
         <>
           <button className="tch-link tch-back cbt6-back" type="button" disabled={busy || creating} onClick={() => void backToLanding()}>← Assessment centre</button>
