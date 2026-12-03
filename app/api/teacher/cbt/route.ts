@@ -1057,6 +1057,7 @@ export async function POST(request: Request) {
         question: q.question,
         marks: q.marks,
         passage_text: q.passage_text,
+        marking_guide: q.marking_guide,
         answer: answerMap.get(q.id)?.chosen ?? "",
       })),
     });
