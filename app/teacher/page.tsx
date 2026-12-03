@@ -37,6 +37,8 @@ import ClassCompletionTracker, {
 
 import "./teacher-completion.css";
 
+import "./cbt/exam-completion.css";
+
 type Subject = { id: string; name: string };
 
 type ClassCard = {
