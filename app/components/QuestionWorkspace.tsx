@@ -25,10 +25,10 @@ type Props = {
 };
 
 const TYPES: Array<{ id: QuestionDraft["question_type"]; title: string; description: string }> = [
-  { id: "obj", title: "Multiple choice", description: "Select one correct option" },
-  { id: "fill_blank", title: "Fill in the gap", description: "Type the missing word or phrase" },
-  { id: "short_answer", title: "Short answer", description: "Students type a brief response" },
-  { id: "essay", title: "Long answer / essay", description: "Teacher marks the written response" },
+  { id: "obj", title: "Multiple choice", description: "Select an option" },
+  { id: "fill_blank", title: "Fill in the gap", description: "Complete the sentence" },
+  { id: "short_answer", title: "Short answer", description: "Type a brief answer" },
+  { id: "essay", title: "Essay", description: "Teacher-marked answer" },
 ];
 
 export default function QuestionWorkspace({ disabled, initial, onSave, onCancelEdit }: Props) {
@@ -105,10 +105,13 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
 
       <div className="dk-qw-section">
         <strong className="dk-qw-label">Choose question type</strong>
-        <div className="dk-qw-type-grid">
+        <div className="dk-qw-type-grid" role="group" aria-label="Choose question type">
           {TYPES.map(item => (
             <button key={item.id} type="button" className={"dk-qw-type" + (type === item.id ? " is-active" : "")} aria-pressed={type === item.id} disabled={disabled || saving} onClick={() => { setType(item.id); setError(""); }}>
-              <span className="dk-qw-type-icon" aria-hidden="true">{item.id === "obj" ? "A–D" : item.id === "fill_blank" ? "___" : item.id === "short_answer" ? "Aa" : "¶"}</span>
+              <span className="dk-qw-type-top" aria-hidden="true">
+                <span className="dk-qw-type-icon">{item.id === "obj" ? "A–D" : item.id === "fill_blank" ? "___" : item.id === "short_answer" ? "Aa" : "¶"}</span>
+                <span className="dk-qw-type-indicator">{type === item.id ? "✓" : ""}</span>
+              </span>
               <strong>{item.title}</strong>
               <small>{item.description}</small>
             </button>
