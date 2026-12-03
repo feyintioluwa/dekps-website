@@ -14,6 +14,7 @@ export type QuestionDraft = {
   accepted_answers: string[];
   marks: number;
   passage_text: string | null;
+  marking_guide?: string | null;
 };
 export type ExistingQuestionDraft = QuestionDraft & { id: string };
 
@@ -40,6 +41,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
   const [d, setD] = useState(initial?.d ?? "");
   const [correct, setCorrect] = useState(initial?.correct ?? "A");
   const [acceptedText, setAcceptedText] = useState(initial?.accepted_answers?.join("\n") ?? "");
+  const [guide,setGuide]=useState(initial?.marking_guide??"");
   const [marks, setMarks] = useState(String(initial?.marks ?? 1));
   const [passageEnabled, setPassageEnabled] = useState(!!initial?.passage_text);
   const [passage, setPassage] = useState(initial?.passage_text ?? "");
@@ -74,6 +76,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
       accepted_answers: type === "fill_blank" || type === "short_answer" ? accepted : [],
       marks: markValue,
       passage_text: passageEnabled ? passage.trim() : null,
+      marking_guide: type==="essay"?guide.trim()||null:null,
     };
 
     setSaving(true);
@@ -83,7 +86,7 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
       if (initial) onCancelEdit?.();
       else {
         setQuestion(""); setA(""); setB(""); setC(""); setD("");
-        setCorrect("A"); setAcceptedText(""); setMarks("1"); setImage(null);
+        setCorrect("A"); setAcceptedText(""); setGuide(""); setMarks("1"); setImage(null);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save this question.");
@@ -157,7 +160,8 @@ export default function QuestionWorkspace({ disabled, initial, onSave, onCancelE
       ) : (
         <div className="dk-qw-manual-note" role="note">
           <strong>Teacher marking required</strong>
-          <span>Students will type a longer response. Their attempt is submitted, but the final score stays pending until you award marks in Results.</span>
+          <span>Students will type a response. Their final score stays pending until an assigned teacher awards marks in Results.</span>
+          <label className="dk-qw-field">Marking guide (teachers only, optional)<textarea rows={4} maxLength={4000} value={guide} disabled={disabled||saving} onChange={e=>setGuide(e.target.value)} placeholder="Expected points and partial marks"/></label>
         </div>
       )}
 
