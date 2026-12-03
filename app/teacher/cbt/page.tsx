@@ -541,7 +541,7 @@ function TeacherCbt() {
       ) : (
         <>
           <button className="tch-link tch-back cbt6-back" type="button" disabled={busy || creating} onClick={() => void backToLanding()}>← Assessment centre</button>
-          <section className="adm tch-card cbt6-form-workspace">
+          <section className={"adm tch-card cbt6-form-workspace"+(view==="create"?" cbt6-setup-active":"")}>
           {view === "create" ? (
             <>
               <div className="cbt6-create-intro">
@@ -667,21 +667,6 @@ function TeacherCbt() {
                     {!finalDeleteReady ? <p>Final Delete requires database verification before teacher access is enabled.</p> : cur?.is_published ? <p>Unpublish the assessment first.</p> : null}
                   </div>
 
-                  <div className="dk-qm-toolbar">
-                    <h3 id="dk-cbt-questions">Question Management ({qlist.length})</h3>
-                    <button type="button" onClick={() => setShowQs(v => !v)}>{showQs ? "Hide questions" : "Show questions"}</button>
-                  </div>
-                  <button type="button" disabled={!qlist.length || busy} onClick={() => { setPreview(v => !v); setPreviewAnswers({}); if (!preview) void previewContent(sel); }}>{preview ? "Close preview" : "Preview assessment"}</button>
-
-                  {siblings.length > 0 && (
-                    <div className="dk-qw-siblings">
-                      <strong>Also add new questions to selected sibling drafts</strong>
-                      <div>{siblings.map(a => <label key={a.id}><input type="checkbox" checked={alsoSel.has(a.id)} disabled={busy} onChange={() => { const next = new Set(alsoSel); if (next.has(a.id)) next.delete(a.id); else next.add(a.id); setAlsoSel(next); }} />{name(classes,a.class_id)}</label>)}</div>
-                    </div>
-                  )}
-
-                  {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
-
                   <details className="dk-qw-import" open={workspaceOpen} onToggle={e=>setWorkspaceOpen(e.currentTarget.open)}>
                     <summary>Question Workspace — add or edit questions</summary>
 <div role="group" aria-label="Question entry mode" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,margin:"12px 0"}}>{(["multiple","single"] as const).map(mode=><button type="button" key={mode} aria-pressed={questionEntry===mode} style={{minHeight:44,background:questionEntry===mode?"#071f3d":"#e8edf4",color:questionEntry===mode?"#fff":"#071f3d"}} onClick={()=>setQuestionEntry(mode)}>{mode==="multiple"?"Multiple Questions":"Single Question"}</button>)}</div>
@@ -718,6 +703,22 @@ function TeacherCbt() {
 </div>
 
                   </details>
+
+                  <div className="dk-qm-toolbar">
+                    <h3 id="dk-cbt-questions">Question Management ({qlist.length})</h3>
+                    <button type="button" onClick={() => setShowQs(v => !v)}>{showQs ? "Hide questions" : "Show questions"}</button>
+                  </div>
+                  <button type="button" disabled={!qlist.length || busy} onClick={() => { setPreview(v => !v); setPreviewAnswers({}); if (!preview) void previewContent(sel); }}>{preview ? "Close preview" : "Preview assessment"}</button>
+
+                  {siblings.length > 0 && (
+                    <div className="dk-qw-siblings">
+                      <strong>Also add new questions to selected sibling drafts</strong>
+                      <div>{siblings.map(a => <label key={a.id}><input type="checkbox" checked={alsoSel.has(a.id)} disabled={busy} onChange={() => { const next = new Set(alsoSel); if (next.has(a.id)) next.delete(a.id); else next.add(a.id); setAlsoSel(next); }} />{name(classes,a.class_id)}</label>)}</div>
+                    </div>
+                  )}
+
+                  {cur&&(cur.kind==="test1"||(cur.kind==="exam"&&cur.max_score===60))&&<DuplicateAssessment key={"duplicate-"+sel} source={cur} classes={classes.filter(c=>links.some(l=>l.class_id===c.id&&l.subject_id===cur.subject_id))} terms={(terms??[]).map(t=>({id:String(t.id),name:termLabel(t)}))} disabled={busy||creating||configuration} onDuplicate={duplicateAssessment}/>}
+
                   <QuestionContentEditor key={"content-" + sel} assessmentId={sel} questions={qlist} endpoint="/api/teacher/cbt/content" disabled={busy} published={!!cur?.is_published} items={supportItems} onContent={items => { if (selectedRef.current === sel) setSupport({assessmentId:sel,items}); }} />
 
                   {preview && <section className="dk-cbt-card dk-qm-preview" aria-label="Read-only assessment preview">
@@ -733,6 +734,7 @@ function TeacherCbt() {
                     </fieldset>)}
                   </section>}
 
+<div className="dk-qm-management-scroll" hidden={!showQs}>
                   {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
                   {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => <details key={q.id} className="dk-qm-question">
@@ -757,6 +759,8 @@ function TeacherCbt() {
                         : <button style={{background:"#9e1824"}} disabled={busy||!!cur?.is_published} onClick={() => deleteQuestion(q.id)}>Delete</button>}
                     </div>
                   </details>)}
+</div>
+
 
 
 
@@ -769,6 +773,7 @@ function TeacherCbt() {
                   )}
 
                   {!resultsFirst && resultsLoaded && resultsPanel}
+{cur&&!cur.is_published&&<div className="cbt6-draft-actions"><button type="button" disabled={busy||creating} onClick={()=>void backToLanding()}>Back</button><button type="button" disabled={busy||creating} onClick={()=>{if(qtext.trim()){void addQuestions();}else{setMsg("Your saved questions are already in this draft.");}}}>Save draft</button><button type="button" disabled={busy||creating} onClick={()=>void publish(true)}>Review & publish</button></div>}
                 </>
           ) : <p>Select an assessment from the assessment centre.</p>}
           </section>
