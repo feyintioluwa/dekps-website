@@ -257,7 +257,11 @@ export async function POST(request: Request) {
   }
 
   if (b.action === "publish") {
+    if(typeof b.value!=="boolean")return fail("Invalid publication request.",400);
     if(b.value){
+      const [direct,pulled]=await Promise.all([sb.from("questions").select("id",{count:"exact",head:true}).eq("assessment_id",b.assessmentId),sb.from("exam_questions").select("question_id",{count:"exact",head:true}).eq("exam_id",b.assessmentId)]);
+      if(direct.error||pulled.error)return fail("Could not verify saved questions.",500);
+      if(!(Number(direct.count??0)+Number(pulled.count??0)))return fail("Add questions before publishing.",409);
       const formatRow=await sb.from("assessments").select("kind,max_score").eq("id",b.assessmentId).maybeSingle();
       if(formatRow.error||!formatRow.data)return fail("Could not verify assessment type",404);
       const extended=formatRow.data.kind==="combined"||(formatRow.data.kind==="exam"&&Number(formatRow.data.max_score)===20);
@@ -269,6 +273,11 @@ export async function POST(request: Request) {
         if(extended&&!binding.data)return fail("This assessment is not bound to its scoring configuration.",409);
         if(binding.data){const plan=await sb.from("dkps_score_plans").select("enabled").eq("id",binding.data.plan_id).single();if(plan.error||!plan.data?.enabled||!componentScoringEnabled())return fail("This assessment is not ready for publication yet. Contact the school administrator.",409);}
       }
+    }
+    if(!b.value){
+      const active=await sb.from("attempts").select("id",{count:"exact",head:true}).eq("assessment_id",b.assessmentId).is("submitted_at",null).gt("deadline",new Date().toISOString());
+      if(active.error)return fail("Could not check active attempts.",500);
+      if(active.count)return fail("Students still have active attempts. Lock new starts and let active attempts finish first.",409);
     }
     const { error } = await sb.from("assessments").update({ is_published: !!b.value }).eq("id", b.assessmentId);
     if (error) return fail(error.message);
