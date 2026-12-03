@@ -624,7 +624,7 @@ export default function AdminCbt() {
 
                     <QuestionFormatGuide />
                     <textarea rows={12} value={qtext} onChange={(e) => setQtext(e.target.value)} />
-              {qtext.trim() && <QuestionImportPreview result={importResult} />}
+              {qtext.trim() && <QuestionImportPreview result={importResult} draft={qtext} onChange={setQtext}/>}
                   <button disabled={!importResult.qs.length || !!importResult.errors.length || busy} onClick={addQuestions}>{busy ? "Adding..." : "Add questions"}</button>
 
               </div>
