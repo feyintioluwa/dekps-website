@@ -38,6 +38,7 @@ export default function AdminCbt() {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [setupStep, setSetupStep] = useState(1);
   const createInFlight = useRef(false);
   const selectedRef = useRef("");
   const questionSeq = useRef(0);
@@ -386,6 +387,7 @@ export default function AdminCbt() {
     if (showResults) { setResultsFirst(true); void loadResults(id); }
   }
   function startCreate(classId?: string, subjectId?: string) {
+    setSetupStep(1);
     if (busy || creating || guardedActionInFlight.current) return;
     if (busy || guardedActionInFlight.current || loadError) return;
     const active = terms?.filter(t => t.is_active === true);
@@ -429,9 +431,10 @@ export default function AdminCbt() {
               <h1>New assessment</h1>
               <p>Choose the term, classes and subject. You can add your questions after creating the assessment.</p>
             </div>
-            <span className="cbt6-create-step">STEP 1 OF 2</span>
+            <span className="cbt6-create-step">STEP {setupStep} OF 3</span>
           </div>
 
+          <div hidden={setupStep !== 1}>
           <label className="cbt6-field-label cbt6-context-field">Academic term{terms ? (
             <select aria-label="Academic term" value={f.termId} onChange={(e) => setF({ ...f, termId: e.target.value })}>
               <option value="">Select term</option>
@@ -468,9 +471,12 @@ export default function AdminCbt() {
             {selectedCreateSubjectLabel} is offered in {createEligibleClassCount} of {classIds.length} selected classes. {configuration ? "Remove classes that do not offer this subject before creating." : "Classes that do not offer this subject will be skipped."}
           </p>}
 
+          </div>
+          <div hidden={setupStep !== 2}>
           <AssessmentFormatFields value={f} onChange={patch => setF(prev => ({ ...prev, ...patch }))} configuration={configuration} />
+          </div>
 
-          <section className="cbt6-create-summary" aria-label="Assessment summary">
+          <section hidden={setupStep !== 3} className="cbt6-create-summary" aria-label="Assessment summary">
             <div className="cbt6-create-summary-head">
               <div><span>QUICK REVIEW</span><strong>Assessment summary</strong></div>
               <small>Updates as you make selections</small>
@@ -486,9 +492,10 @@ export default function AdminCbt() {
           </section>
 
           <div className="cbt6-create-actions">
-            <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration) || (configuration && hasCreateClassMismatch)} onClick={create}>
+            {setupStep > 1 && <button type="button" disabled={creating || busy} onClick={()=>setSetupStep(n=>n-1)}>Back</button>}
+            {setupStep < 3 ? <button type="button" disabled={busy || !f.termId || !classIds.length || !f.subjectId || (configuration && hasCreateClassMismatch) || (setupStep===2 && !canCreateFormat(f, configuration))} onClick={()=>setSetupStep(n=>n+1)}>Continue</button> : <button type="button" disabled={creating || busy || !f.termId || !classIds.length || !f.subjectId || !canCreateFormat(f, configuration) || (configuration && hasCreateClassMismatch)} onClick={create}>
               {creating ? "Creating…" : createEligibleClassCount > 1 ? `Create for ${createEligibleClassCount} classes` : "Create assessment"}
-            </button>
+            </button>}
           </div>
         </> : sel ? <>
               <h1>{cur ? name(subjects, cur.subject_id) : "Assessment"}</h1>
