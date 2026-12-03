@@ -328,3 +328,24 @@
   .cbt6-page .dkps-bulk-item input[type=checkbox] { width: 20px; height: 20px; flex: 0 0 20px; }
   .cbt6-page .dkps-bulk-select > label { min-height: 44px; }
 }
+
+/* Shared CBT 2.0 tracker and compact question management */
+.dk-completion { margin: 12px 0; min-width:0; }
+.dk-completion-body { display:grid; gap:12px; padding-top:12px; }
+.dk-completion-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:end; }
+.dk-completion-filters label { min-width:0; display:grid; gap:4px; }
+.dk-completion-filters :is(button,select,input) { min-height:44px; width:100%; min-width:0; box-sizing:border-box; }
+.dk-completion-filters button[aria-pressed=true] { background:#071f3d; color:#fff; }
+.dk-completion-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.dk-completion-stats > div { background:#f1f5fa; color:#071f3d; border-radius:10px; padding:10px; font-size:.8rem; }
+.dk-completion-stats strong { display:block; font-size:1.3rem; }
+.dk-completion progress { width:100%; accent-color:#b9964d; }
+.dk-completion-list { max-height:55dvh; overflow:auto; overscroll-behavior:contain; }
+.dk-completion-list summary { cursor:pointer; padding:8px; }
+.dk-completion-list summary small { display:block; margin:4px 0 0 16px; }
+.dk-completion-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 4px; border-top:1px solid #e1e7ee; font-size:.85rem; overflow-wrap:anywhere; }
+.dk-completion-row strong { text-align:right; }
+.dk-qm-question > summary { cursor:pointer; min-height:44px; overflow-wrap:anywhere; }
+.dk-qm-question:not([open]) > summary p { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.dk-qw-import [hidden] { display:none !important; }
+@media(min-width:768px){.dk-completion-filters{grid-template-columns:repeat(4,minmax(0,1fr));}}
