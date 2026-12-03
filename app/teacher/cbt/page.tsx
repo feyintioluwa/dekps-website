@@ -26,8 +26,8 @@ import { DialogProvider, useConfirm, useToast } from "@/lib/dialog";
 type Opt = { id: string; name: string };
 type Asm = Assessment;
 type Link = { class_id: string; subject_id: string };
-type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; question_type: "obj" | "fill_blank" | "short_answer" | "essay"; accepted_answers: string[]; marks: number; passage_text: string | null; image_path: string | null; pulled: boolean };
-type MarkingQuestion = { id: string; question: string; marks: number; passage_text: string | null; answer: string };
+type QRow = { id: string; position: number | null; question: string; option_a: string; option_b: string; option_c: string; option_d: string; correct: string; question_type: "obj" | "fill_blank" | "short_answer" | "essay"; accepted_answers: string[]; marks: number; passage_text: string | null; image_path: string | null; marking_guide?: string|null; pulled: boolean };
+type MarkingQuestion = { id: string; question: string; marks: number; passage_text: string | null; marking_guide?: string|null; answer: string };
 type MarkingData = { attemptId: string; studentName: string; questions: MarkingQuestion[] };
 type Row = { id: string; name: string; loginId: string; submitted_at: string | null; score: number | null };
 
@@ -354,6 +354,9 @@ function TeacherCbt() {
     const d = await post({ action: "deleteAll", assessmentId: a.id, confirm: "DELETE" });
     selectAsm(""); setQtext(""); setView("landing"); await load(); setMsg(`Assessment and student work permanently deleted. ${d.removedScores} matching CBT/component score(s) removed from the broadsheet.`);
   });
+  async function moveQuestion(id:string,direction:-1|1){
+    await guard(async()=>{await post({action:"moveQuestion",assessmentId:sel,questionId:id,direction});await loadQuestions();setMsg("Question order updated.");});
+  }
   async function saveStructuredQuestion(draft: QuestionDraft, imageFile: File | null, id?: string) {
     let saved = false;
     await guard(async () => {
@@ -503,7 +506,7 @@ function TeacherCbt() {
     {markingData && <section className="dk-cbt-marking" aria-label="Mark written answers">
       <div className="dk-cbt-marking-head"><div><h3>Mark written answers</h3><p>{markingData.studentName || "Student"} · Enter the marks awarded for each response.</p></div><button type="button" disabled={busy} onClick={() => setMarkingData(null)}>Close</button></div>
       {markingData.questions.map((q,i) => <article key={q.id} className="dk-cbt-marking-item">
-        <div><strong>Question {i+1} · {q.marks} mark(s)</strong><p><QuestionMath text={q.question}/></p></div>
+        <div><strong>Question {i+1} · {q.marks} mark(s)</strong><p><QuestionMath text={q.question}/></p>{q.marking_guide&&<p><strong>Marking guide:</strong> {q.marking_guide}</p>}</div>
         {q.passage_text && <div className="dk-cbt-marking-passage"><strong>Shared passage</strong><p>{q.passage_text}</p></div>}
         <div className="dk-cbt-marking-answer"><strong>Student's answer</strong><p>{q.answer}</p></div>
         <label>Marks awarded (0–{q.marks})<input type="number" min={0} max={q.marks} step={1} inputMode="numeric" value={markValues[q.id] ?? ""} disabled={busy} onChange={e => setMarkValues(p => ({...p,[q.id]:e.target.value}))}/></label>
@@ -707,6 +710,7 @@ function TeacherCbt() {
                       accepted_answers: editingQuestion.accepted_answers ?? [],
                       marks: editingQuestion.marks ?? 1,
                       passage_text: editingQuestion.passage_text,
+                      marking_guide: editingQuestion.marking_guide,
                     } : undefined}
                     onSave={saveStructuredQuestion}
                     onCancelEdit={() => setEditingQuestion(null)}
@@ -742,13 +746,15 @@ function TeacherCbt() {
                       const option = q[`option_${L.toLowerCase()}` as "option_a"];
                       return option ? <div key={L} className={"dk-qm-option" + (q.correct===L?" is-correct":"")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={option}/></span>{q.correct===L && <span className="dk-qm-correct">Correct</span>}</div> : null;
                     }) : q.question_type === "essay" ? <p className="dk-qw-preview-answer">Teacher marks this written response.</p> : <p className="dk-qw-preview-answer">Accepted answers: {(q.accepted_answers ?? []).join(" · ")}</p>}
+                    {q.marking_guide && <p className="dk-qw-meta">Marking guide: {q.marking_guide}</p>}
                     {q.passage_text && <p className="dk-qw-meta">Shared comprehension passage attached</p>}
                     {q.image_path && <p className="dk-qw-meta">Diagram attached</p>}
                     <div className="adm-row dk-qm-actions">
+{!q.pulled&&!cur?.is_published&&<><button type="button" disabled={busy||!qlist.slice(0,i).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,-1)}>Move up</button><button type="button" disabled={busy||!qlist.slice(i+1).some(x=>!x.pulled)} onClick={()=>void moveQuestion(q.id,1)}>Move down</button></>}
                       {!q.pulled && <button disabled={busy || !!cur?.is_published} onClick={() => { setWorkspaceOpen(true); setQuestionEntry("single"); setEditingQuestion(q); document.getElementById("dk-question-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}); }}>Edit</button>}
                       {q.pulled
-                        ? <button style={{background:"#9e1824"}} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
-                        : <button style={{background:"#9e1824"}} disabled={busy} onClick={() => deleteQuestion(q.id)}>Delete</button>}
+                        ? <button style={{background:"#9e1824"}} disabled={busy||!!cur?.is_published} onClick={() => removePulled(q.id)}>Remove from exam</button>
+                        : <button style={{background:"#9e1824"}} disabled={busy||!!cur?.is_published} onClick={() => deleteQuestion(q.id)}>Delete</button>}
                     </div>
                   </details>)}
 
