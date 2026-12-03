@@ -7,7 +7,7 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
   let current: string[] = [], number = 1, inKey = false, blank = false;
   const flush = () => { if(current.length) { blocks.push({number,lines:current}); current=[]; number=blocks.length+1; } };
   for(const raw of lines) {
-    const line=raw.trim();
+    const line=raw.trim().replace(/^\(([a-d])\)\s*/i,"$1) ").replace(/^(?:ans\.?|correct answer)\s*[:=-]\s*/i,"Answer: ");
     if(!line){blank=true;continue;}
     if(/^(?:answer\s*key|answers|correct answers)\s*:?\s*$/i.test(line)){flush();inKey=true;continue;}
     if(inKey){
@@ -24,12 +24,13 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
     const numbered=line.match(/^(\d+)[.)]\s+(.+)$/);
     const hasOptions=current.some(x=>/^[a-d][).:]\s*/i.test(x));
     if(numbered && (!current.length || hasOptions)){flush();number=Number(numbered[1]);current.push(numbered[2]);}
-    else if(blank && hasOptions && !/^(?:[a-d][).:]|answer\s*[:=-])/i.test(line)){flush();current.push(line);}
+    else if((blank || current.some(x=>/^answer\s*[:=-]\s*[a-d][.)]?$/i.test(x))) && hasOptions && !/^(?:[a-d][).:]|answer\s*[:=-])/i.test(line)){flush();current.push(line);}
     else current.push(line);
     blank=false;
   }
   flush();
   const seen=new Set<number>();
+  const seenText=new Set<string>();
   for(const block of blocks){
     const n=block.number;
     const q:ParsedQuestion={question:"",a:"",b:"",c:"",d:"",correct:""};
@@ -54,13 +55,18 @@ export function parseQuestions(text: string): { qs: ParsedQuestion[]; errors: st
     if(keyed && q.correct && keyed!==q.correct)issues.push("inline answer conflicts with answer key");
     q.correct=q.correct||keyed||"";
     if(!q.question)issues.push("missing question text");
-    if(!q.a.trim()||!q.b.trim())issues.push("options A and B are required");
+    if(!q.a.trim()||!q.b.trim()||!q.c.trim()||!q.d.trim())issues.push("all four options A–D are required");
+    if(q.question.length>1500 || [q.a,q.b,q.c,q.d].some(x=>x.length>300))issues.push("question or option exceeds length limit");
+    const signature=q.question.toLowerCase().replace(/\s+/g," ").trim();
+    if(seenText.has(signature))issues.push("duplicate question text");
+    seenText.add(signature);
     if(!q.correct)issues.push("missing correct answer");
     else if(!q[q.correct.toLowerCase() as "a"|"b"|"c"|"d"]?.trim())issues.push("correct answer points to an empty option");
     if(issues.length)errors.push("Question "+n+": "+issues.join(", "));
     else qs.push(q);
   }
   for(const n of key.keys())if(!seen.has(n))errors.push("Answer key references missing question "+n);
+  if(blocks.length>200)errors.push("Add no more than 200 questions per batch");
   if(!blocks.length)errors.push("No questions detected");
   return {qs,errors};
 }
