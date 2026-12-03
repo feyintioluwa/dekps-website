@@ -375,6 +375,7 @@ function TeacherCbt() {
         }
       }
       saved = true;
+      setWorkspaceOpen(false); setShowQs(true);
       setEditingQuestion(null);
       await Promise.all([loadQuestions(), loadResults(), previewContent(sel)]);
       setMsg(imageFailures.length
@@ -696,13 +697,13 @@ function TeacherCbt() {
 
                   {showQs && <input aria-label="Search questions" placeholder="Search question number or text" value={questionSearch} onChange={e=>setQuestionSearch(e.target.value)} />}
                   {showQs && qlist.length === 0 && <p>No questions yet.</p>}
-                  {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => <div key={q.id} className="dk-qm-question">
-                    <div className="dk-qm-question-head">
+                  {showQs && qlist.map((q,i) => ({q,i})).filter(({q,i})=>!questionSearch.trim() || String(i+1)===questionSearch.trim() || q.question.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({q,i}) => <details key={q.id} className="dk-qm-question">
+                    <summary className="dk-qm-question-head">
                       <span className="dk-qm-number">{i+1}</span>
                       <p><QuestionMath text={q.question}/></p>
                       <span className="dk-qm-source">{q.question_type==="obj"?"OBJ":q.question_type==="fill_blank"?"Fill gap":q.question_type==="short_answer"?"Short answer":"Essay"} · {q.marks ?? 1} mark(s)</span>
                       {q.pulled && <span className="dk-qm-source">Question bank</span>}
-                    </div>
+                    </summary>
                     {q.question_type === "obj" ? (["A","B","C","D"] as const).map(L => {
                       const option = q[`option_${L.toLowerCase()}` as "option_a"];
                       return option ? <div key={L} className={"dk-qm-option" + (q.correct===L?" is-correct":"")}><span className="dk-qm-letter">{L}</span><span className="dk-qm-option-text"><QuestionMath text={option}/></span>{q.correct===L && <span className="dk-qm-correct">Correct</span>}</div> : null;
@@ -715,7 +716,7 @@ function TeacherCbt() {
                         ? <button style={{background:"#9e1824"}} disabled={busy} onClick={() => removePulled(q.id)}>Remove from exam</button>
                         : <button style={{background:"#9e1824"}} disabled={busy} onClick={() => deleteQuestion(q.id)}>Delete</button>}
                     </div>
-                  </div>)}
+                  </details>)}
 
                   <details className="dk-qw-import">
                     <summary>Import or reuse existing questions</summary>
