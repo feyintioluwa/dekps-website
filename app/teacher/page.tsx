@@ -26,6 +26,9 @@ import "./teacher-quick-actions.css";
 
 import "./teacher-dashboard-overview.css";
 
+import { fetchTeacherMe, announceTeacherAuth } from "./teacher-client";
+import { TeacherHomeExamCompletionTracker } from "./cbt/ExamCompletionTracker";
+
 import ClassCompletionTracker, {
 
   type CompletionItem,
@@ -91,43 +94,26 @@ export default function TeacherPage() {
   const [statsError, setStatsError] = useState(false);
 
   async function loadMe(): Promise<boolean> {
-
     try {
-
-      const res = await fetch("/api/teacher/me");
-
-      const d = await res.json();
-
-      if (res.ok) {
-
+      const result = await fetchTeacherMe();
+      const d = result.data;
+      if (result.ok && d.teacher && Array.isArray(d.classes)) {
         setDashboardStats(null);
-
         setStatsError(false);
-
-        setMe(d);
-
+        setMe(d as Me);
+        announceTeacherAuth(d.teacher.email ?? null);
         return true;
-
       }
-
       setDashboardStats(null);
-
       setStatsError(false);
-
       setMe(null);
-
-      // 401 just means "not signed in yet": no message needed
-
-      if (res.status !== 401) setMsg(d.error || "Something went wrong.");
-
+      announceTeacherAuth(null);
+      if (result.status !== 401) setMsg(d.error || "Something went wrong.");
     } catch {
-
+      announceTeacherAuth(null);
       setMsg(NETWORK);
-
     }
-
     return false;
-
   }
 
   useEffect(() => {
@@ -412,12 +398,12 @@ export default function TeacherPage() {
 
       const d = await res.json();
 
-      if (res.ok) {
-
+      if (res.ok && d.teacher && Array.isArray(d.classes)) {
         setPassword("");
-
-        await loadMe();
-
+        setDashboardStats(null);
+        setStatsError(false);
+        setMe({ teacher: d.teacher, classes: d.classes });
+        announceTeacherAuth(d.teacher.email ?? null);
       } else {
 
         setMsg(d.error || "Could not sign in.");
@@ -441,6 +427,8 @@ export default function TeacherPage() {
     await fetch("/api/teacher/session", { method: "DELETE" }).catch(() => {});
 
     setMe(null);
+
+    announceTeacherAuth(null);
 
     setNotes([]);
 
@@ -478,7 +466,7 @@ export default function TeacherPage() {
 
       if (res.ok) setStudents(d.students);
 
-      else if (res.status === 401) { setMe(null); setOpenClass(null); setMsg("Your session ended. Please sign in again."); }
+      else if (res.status === 401) { setMe(null); announceTeacherAuth(null); setOpenClass(null); setMsg("Your session ended. Please sign in again."); }
 
       else setMsg(d.error || "Could not load the students.");
 
@@ -807,6 +795,8 @@ export default function TeacherPage() {
                 error={statsError}
                 noActiveTerm={dashboardStats?.noActiveTerm}
               />
+
+              <TeacherHomeExamCompletionTracker />
 
             <ContinueWorking email={me.teacher.email} />
 
