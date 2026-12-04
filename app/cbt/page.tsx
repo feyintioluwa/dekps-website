@@ -35,6 +35,7 @@ type Question = {
   id: string;
   passage_text?: string | null;
   image_url?: string | null;
+  image_unavailable?: boolean;
   question: string;
   option_a: string;
   option_b: string;
@@ -194,6 +195,29 @@ function CbtPageInner() {
   const submitRetryAt=useRef(0);
   const activeRef = useRef<Active | null>(null);
   activeRef.current = active;
+  // Preload only nearby diagrams, never delay the exam timer or answer saves.
+  const imageCache=useRef(new Map<string,HTMLImageElement>());
+  const attemptForImages=active?.attemptId;
+  const questionsForImages=active?.questions;
+  useEffect(()=>{imageCache.current.clear();return()=>{imageCache.current.clear();};},[attemptForImages]);
+  useEffect(()=>{
+    if(!attemptForImages||!questionsForImages)return;
+    const cache=imageCache.current;
+    const urls=[...new Set(questionsForImages.slice(idx+1,idx+7).map(q=>q.image_url).filter((u):u is string=>!!u))].slice(0,3);
+    let stopped=false;
+    const timer=window.setTimeout(()=>{
+      for(const url of urls){
+        if(stopped||cache.has(url))continue;
+        const img=new Image();
+        img.decoding="async";img.fetchPriority="low";
+        img.onerror=()=>{if(cache.get(url)===img)cache.delete(url);};
+        cache.set(url,img);img.src=url;
+      }
+      while(cache.size>12){const oldest=cache.keys().next().value;if(oldest===undefined)break;cache.delete(oldest);}
+    },250);
+    return()=>{stopped=true;window.clearTimeout(timer);};
+  },[attemptForImages,questionsForImages,idx]);
+
   const call = useCallback(
     async (
       c: Credentials,
