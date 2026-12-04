@@ -708,3 +708,100 @@
     width: 100%;
   }
 }
+
+/* Student Portal 2.0. Scoped to the signed-in dashboard; the examination workspace is unchanged. */
+.student-v2{min-width:0;min-height:100dvh;background:#f0f3f8}
+.student-v2 .dash-top-signed{gap:12px}
+.student-v2 .dash-brand,.student-v2 .dash-who{min-width:0}
+.student-v2 .dash-who-copy{min-width:0;overflow-wrap:anywhere}
+.student-v2 .stu-header-actions{display:flex;align-items:center;gap:10px;min-width:0}
+.stu-notice-btn{display:grid;place-items:center;position:relative;width:44px;height:44px;flex:0 0 44px;background:#ffffff15;color:#fff;border:1px solid #ffffff35;border-radius:10px;cursor:pointer}
+.stu-notice-btn svg{width:21px;height:21px}
+.stu-notice-btn small{position:absolute;top:-4px;right:-4px;background:#d4ad58;color:#071f3d;border-radius:10px;padding:2px 5px;font-size:.65rem;font-weight:800}
+.student-v2 .dt-body{display:grid;gap:14px;min-width:0}
+.student-v2 .dt-body>*{min-width:0;max-width:100%;box-sizing:border-box}
+.student-v2 .dt-body .cbt-card{margin:0;padding:18px;border:1px solid #dce4ed;border-radius:14px;background:#fff;box-shadow:0 3px 12px #071f3d06}
+.student-v2 .dt-welcome{margin:0;min-width:0;min-height:0;padding:20px;gap:12px;border-radius:16px;background:linear-gradient(125deg,#071f3d,#123f70)}
+.student-v2 .dt-welcome-copy{min-width:0}
+.student-v2 .dt-welcome h1{font-size:clamp(1.25rem,3vw,1.9rem);line-height:1.3;overflow-wrap:anywhere}
+.student-v2 .dt-welcome p{font-size:.8rem;line-height:1.5}
+.student-v2 .dt-welcome-avatar{flex-shrink:0;width:56px;height:56px;font-size:1.2rem}
+.student-v2 .dt-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.student-v2 .dt-overview-card{display:grid;align-content:start;justify-items:start;gap:7px;min-width:0;min-height:118px;padding:14px;box-sizing:border-box;text-align:left;border:1px solid #dce4ed;border-radius:13px;background:#fff;box-shadow:none;white-space:normal}
+.student-v2 .dt-overview-card>strong{font-size:1.6rem;line-height:1.1}
+.student-v2 .dt-overview-card>small,.student-v2 .dt-overview-label{font-size:.74rem;line-height:1.45;overflow-wrap:anywhere}
+.stu-metric-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#f5ecd8;color:#98752d}
+.stu-metric-icon svg{width:19px;height:19px}
+.student-v2 .dt-h{margin:0;font-size:1.04rem;color:#071f3d}
+.student-v2 .dt-todo{margin:0;display:grid;gap:8px}
+.student-v2 .dt-item{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;border-radius:11px}
+.student-v2 .dt-item-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.student-v2 .dt-item-main strong{font-size:.83rem;line-height:1.4}
+.student-v2 .dt-act{width:auto;min-width:70px;min-height:44px;flex:0 0 auto;padding:8px 11px;font-size:.75rem}
+.stu-progress-card{display:grid;gap:12px;background:white;border:1px solid #dce4ed;border-top:4px solid #d4ad58;border-radius:14px;padding:14px}
+.stu-progress-top{display:flex;align-items:center;gap:14px;min-width:0}
+.stu-progress-ring{position:relative;display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px}
+.stu-progress-ring svg{position:absolute;inset:0;width:100%;height:100%}
+.stu-progress-ring strong{position:relative;font-size:1.1rem;color:#071f3d}
+.stu-progress-copy{min-width:0;display:grid;gap:5px}
+.stu-progress-copy strong{color:#071f3d;font-size:.91rem;overflow-wrap:anywhere}
+.stu-progress-copy small{font-size:.75rem;color:#64748b;line-height:1.4}
+.stu-primary,.stu-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 13px;border-radius:9px;box-sizing:border-box;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;text-decoration:none;line-height:1.4}
+.stu-primary{background:#071f3d;border:1px solid #071f3d;color:white}
+.stu-secondary{background:white;border:1px solid #cbd5e1;color:#071f3d}
+.stu-primary:disabled,.stu-secondary:disabled{opacity:.5;cursor:wait}
+.stu-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;min-width:0}
+.stu-heading h2{font-size:1.1rem;margin:0;color:#071f3d}
+.stu-heading p{margin:4px 0 0;color:#64748b;font-size:.78rem}
+.stu-filter{display:flex;flex-wrap:wrap;gap:6px;padding:5px;background:#e8edf4;border-radius:10px}
+.stu-filter button{flex:1 1 auto;min-width:0;min-height:40px;border:0;border-radius:8px;padding:7px 9px;background:transparent;color:#536579;font:inherit;font-size:.73rem;font-weight:700;cursor:pointer}
+.stu-filter button[aria-pressed=true]{background:#071f3d;color:#fff}
+.stu-record-list{display:grid;gap:8px}
+.stu-record{display:grid;gap:8px;min-width:0;border:1px solid #dce4ed;border-radius:11px;background:#fff;padding:12px}
+.stu-record-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.stu-record-top>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.stu-record-top strong{font-size:.89rem;color:#071f3d}
+.stu-record-top small,.stu-record>small{color:#64748b;font-size:.75rem;line-height:1.45}
+.stu-state{flex:0 0 auto;max-width:45%;padding:5px 7px;border-radius:7px;font-size:.67rem;font-weight:700;background:#eef2f7;color:#536579;text-align:center}
+.stu-state[data-state=available],.stu-state[data-state=marked],.stu-state[data-state=submitted]{background:#e4f3eb;color:#176448}
+.stu-state[data-state=pending],.stu-state[data-state=in_progress]{background:#fff2d6;color:#946319}
+.stu-state[data-state=expired],.stu-state[data-state=closed]{background:#f4eeee;color:#8a4343}
+.stu-history{display:grid;gap:8px}
+.stu-history article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #dce4ed;border-radius:10px}
+.stu-history article>div{min-width:0;display:grid;gap:4px}
+.stu-history article strong{font-size:.83rem}
+.stu-history article small{font-size:.75rem;color:#64748b}
+.stu-notices{display:grid;gap:10px}.stu-notices article{padding:12px;border:1px solid #dce4ed;border-radius:10px;overflow-wrap:anywhere}.stu-notices h3{margin:0 0 5px;font-size:.95rem;color:#071f3d}.stu-notices small{color:#64748b;font-size:.75rem}.stu-notices p{white-space:pre-wrap;font-size:.85rem;line-height:1.6}
+.stu-nav-account{display:none}
+.student-v2 :is(button,a):focus-visible{outline:3px solid #d4ad58;outline-offset:2px}
+@media(min-width:900px){
+.student-v2>.cbt-wrap.dt-wrap{width:100%;max-width:none;margin:0;padding:0;grid-template-columns:226px minmax(0,1fr);gap:0;align-items:start}
+.student-v2 .dt-tabs{position:sticky;top:0;height:calc(100dvh - 82px);min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#a58b57 transparent;border:0;border-radius:0;background:#071f3d;padding:16px 10px;box-shadow:none;gap:6px}
+.student-v2 .dt-nav-title{color:#a9bed4;padding:8px 10px 12px;font-size:.67rem}
+.student-v2 .dt-tab{color:#dce7f5;min-height:46px;padding:10px;gap:10px;font-size:.8rem}
+.student-v2 .dt-tab.on{background:#d4ad58;color:#071f3d;border-color:#d4ad58;box-shadow:none}
+.student-v2 .dt-tab:hover:not(.on){background:#ffffff15;color:white}
+.student-v2 .dt-tab.on .dt-badge{border-color:#d4ad58}
+.student-v2 .dt-body{width:100%;max-width:1280px;justify-self:center;padding:24px clamp(18px,2.2vw,32px) 44px;box-sizing:border-box}
+.stu-nav-account{display:grid;gap:6px;margin-top:auto;padding-top:12px;border-top:1px solid #ffffff20}
+.stu-nav-account :is(a,button){color:#dce7f5;background:transparent;border:0;text-align:left;text-decoration:none;font:inherit;font-size:.78rem;padding:10px;min-height:44px;cursor:pointer}
+.student-v2 .dt-account-actions{display:none}
+}
+@media(max-width:899px){
+.student-v2>.cbt-wrap.dt-wrap{display:block;width:calc(100% - 28px);padding:14px 0 calc(96px + env(safe-area-inset-bottom,0px));margin:0 auto}
+.student-v2 .dt-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;z-index:50;gap:3px;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px));background:#fff;border:0;border-top:1px solid #dce4ed;border-radius:0;box-shadow:0 -4px 20px #071f3d12}
+.student-v2 .dt-nav-title{display:none}
+.student-v2 .dt-tab{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;min-width:0;min-height:57px;padding:5px 1px;font-size:clamp(8px,2.55vw,12px);text-align:center}
+.student-v2 .dt-lb{white-space:nowrap;font-size:inherit;letter-spacing:-.02em}
+.student-v2 .dt-tab.on .dt-ic{color:#d4ad58}
+.student-v2 .dt-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+.student-v2 .dt-overview-card{min-height:108px;padding:11px}
+.student-v2 .dt-item{flex-wrap:nowrap}
+.student-v2 .dt-body .cbt-card{padding:14px}
+.student-v2 .dt-welcome{padding:16px}
+.student-v2 .dash-top-signed .dash-who-copy{display:none}
+.student-v2 .dash-top-signed .dash-brand-copy small{font-size:.65rem}
+.student-v2 .dash-top-signed .dash-header-avatar{width:32px;height:32px}
+.student-v2 .dash-top-signed .dash-brand-copy strong{font-size:.9rem}
+}
+@media(max-width:360px){.student-v2 .dash-top-signed .dash-brand-copy small{display:none}.student-v2 .dt-welcome-avatar{width:42px;height:42px}.student-v2 .dt-act{min-width:60px;padding:8px}.student-v2 .dt-tab{font-size:8px}}
