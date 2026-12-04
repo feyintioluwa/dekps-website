@@ -1,0 +1,39 @@
+
+/* Natural-height assessment cards, shared by the teacher and admin portals. */
+.cbt6-page .dkps-bulk .dkps-bulk-list .dkps-bulk-item {
+  display:grid!important; grid-template-columns:24px minmax(0,1fr) auto;
+  grid-template-rows:auto auto; align-items:center; align-content:center;
+  column-gap:10px; row-gap:8px; min-height:104px!important; height:auto!important; max-height:none!important;
+  padding:14px 12px!important; overflow:visible!important; line-height:1.45!important;
+}
+.cbt6-page .dkps-bulk .dkps-bulk-item input[type=checkbox] {
+  grid-column:1;grid-row:1; width:22px!important;height:22px!important;min-height:22px!important;
+  align-self:center;margin:0!important;
+}
+.cbt6-page .dkps-bulk .dkps-bulk-copy{grid-column:2;grid-row:1;display:grid;gap:3px;min-width:0;line-height:1.4}
+.cbt6-page .dkps-bulk .dkps-bulk-copy strong{font-size:.9rem!important;line-height:1.4!important;white-space:normal!important;overflow-wrap:anywhere}
+.cbt6-page .dkps-bulk .dkps-bulk-copy .dkps-bulk-subject-name{font-size:.75rem!important;line-height:1.4!important;white-space:normal!important;color:#536579}
+.cbt6-page .dkps-bulk .dkps-bulk-state{grid-column:3;grid-row:1;font-size:.7rem!important;padding:6px 8px!important;align-self:center}
+.cbt6-page .dkps-bulk .dkps-bulk-meta{grid-column:2/4;grid-row:2;display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;border-top:1px solid #e1e7ef;padding-top:8px;color:#536579;font-size:.75rem;font-weight:500;line-height:1.5;overflow-wrap:anywhere}
+.cbt6-page .dkps-bulk .dkps-bulk-meta strong{font-size:inherit;font-weight:700;color:#071f3d}
+.cbt6-page .dkps-bulk .dkps-bulk-item:has(input:checked){border-color:#b9964d;background:#fffbf1}
+.cbt6-page .dkps-bulk .dkps-bulk-action-launch{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px}
+.cbt6-page .dkps-bulk .dkps-bulk-action-launch button{background:#071f3d;color:white;border-color:#071f3d;min-height:46px}
+.cbt6-page .dkps-bulk .dkps-bulk-select label{min-height:44px}
+.dkps-bulk-dialog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dkps-bulk-dialog-actions button{box-sizing:border-box;width:100%;min-height:46px;height:auto;margin:0;padding:10px 8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#071f3d;font:inherit;font-size:.82rem;font-weight:700;line-height:1.4;white-space:normal;cursor:pointer}
+.dkps-bulk-dialog-actions button:disabled{opacity:.45;cursor:not-allowed}
+.dkps-bulk-dialog-actions .is-lock{background:#8a5218;color:#fff;border-color:#8a5218}
+.dkps-bulk-dialog-actions .is-unlock{background:#176448;color:#fff;border-color:#176448}
+.dkps-bulk-dialog-actions .is-publish{background:#071f3d;color:#fff;border-color:#071f3d}
+.dkps-bulk-dialog-actions .is-delete,.dkps-bulk-dialog-actions .is-unpublish{color:#9e1824;border-color:#dfb7ba}
+.dkps-bulk-dialog-actions .is-finalDelete{grid-column:1/-1;background:#68121b;color:white;border-color:#68121b}
+.dkps-bulk-dialog-note{color:#536579;font-size:.8rem;line-height:1.5;margin:12px 0 0}
+@media(max-width:767px){
+  .cbt6-page .dkps-bulk .dkps-bulk-list{display:grid;grid-auto-rows:auto;max-height:none!important;height:auto!important;overflow:visible!important;overscroll-behavior:auto;padding:0;gap:10px}
+  .cbt6-page .dkps-bulk .dkps-bulk-item{min-height:112px!important;padding:14px 10px!important}
+  .cbt6-page .dkps-bulk .dkps-bulk-action-launch{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:3;background:#fff;padding:10px 0;border-top:1px solid #e1e7ef}
+  .cbt6-page .dkps-bulk .dkps-bulk-action-launch button{flex:1 1 auto}
+  .cbt6-page .dkps-bulk-subject{padding:0}
+}
+@media(max-width:360px){.cbt6-page .dkps-bulk .dkps-bulk-list .dkps-bulk-item{grid-template-columns:22px minmax(0,1fr);gap:8px}.cbt6-page .dkps-bulk .dkps-bulk-state{grid-column:2;grid-row:2;justify-self:start}.cbt6-page .dkps-bulk .dkps-bulk-meta{grid-column:2;grid-row:3}}
