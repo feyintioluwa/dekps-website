@@ -1,4 +1,5 @@
 "use client";
+import { optimizeQuestionImage } from "@/app/components/optimizeQuestionImage";
 import {useState} from "react";
 import ContentDialog from "@/lib/ContentDialog";
 import {useConfirm,useToast} from "@/lib/dialog";
@@ -36,7 +37,7 @@ export default function QuestionContentEditor({assessmentId,questions,endpoint,a
   setLoading(true);setMsg("");
   try{
    const form=new FormData();form.set("action","save");form.set("questionIds",JSON.stringify(selected));
-   if(questionId){if(file)form.set("image",file);if(remove)form.set("removeImage","true");}else form.set("passage",passage);
+   if(questionId){if(file)form.set("image",await optimizeQuestionImage(file));if(remove)form.set("removeImage","true");}else form.set("passage",passage);
    await call(form);setFile(null);setRemove(false);setSelected([]);setOpen(false);toast("Question content saved.","ok");
    try{await load();await onSaved?.();}catch{toast("Content saved, but the preview could not refresh. Reopen the assessment.","info");}
   }catch(e){setMsg((e as Error).message);toast((e as Error).message,"err");}finally{setLoading(false);}
