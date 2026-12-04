@@ -1,0 +1,15 @@
+/* Admin Portal 2.0 — scoped to admin shell and dashboard. */
+.shell .adm2-nav-group{display:grid;gap:3px;margin-bottom:13px}
+.shell .adm2-nav-group h2{margin:8px 10px 4px;color:#a9bed4;font-size:.64rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
+.shell .shell-nav a{padding:9px 10px;font-size:.79rem;min-height:40px}
+.adm2-nav-count{margin-left:auto;min-width:20px;padding:2px 5px;border-radius:7px;background:#d4ad58;color:#071f3d;font-size:.72rem;text-align:center}
+.shell .shell-top{position:sticky;top:0;z-index:10;background:#fff}
+.shell .shell-body{max-width:1440px}
+.adm2-mobile-nav{display:none}
+.adm2-menu-dialog .adm2-nav-group{display:grid;gap:6px;margin-bottom:15px}
+.adm2-menu-dialog h2{font-size:.7rem;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin:0 0 5px}
+.adm2-menu-dialog a{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px;border:1px solid #dce4ed;border-radius:9px;color:#071f3d;text-decoration:none;font-size:.85rem;font-weight:650}
+.adm2-menu-dialog a.on{background:#fff5dc;border-color:#d4ad58}
+.adm2-menu-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px}.adm2-menu-foot button{border:1px solid #dce4ed;background:#fff;border-radius:9px;color:#9e1824;font-weight:700}
+@media(max-width:820px){.shell .shell-side{position:relative}.shell .shell-top{position:static;padding:12px 14px}.shell .shell-nav,.shell .shell-foot{display:none!important}.shell .shell-body{padding:16px 12px calc(94px + env(safe-area-inset-bottom,0px))}.adm2-mobile-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:fixed;bottom:0;left:0;right:0;z-index:50;background:white;border-top:1px solid #dce4ed;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 20px #071f3d12}.adm2-mobile-nav :is(a,button){display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:56px;margin:0;padding:5px 2px;text-decoration:none;color:#071f3d;background:white;border:0;border-radius:11px;font:inherit}.adm2-mobile-nav span{font-size:20px;line-height:1.1}.adm2-mobile-nav small{font-size:.68rem;font-weight:650}.adm2-mobile-nav .on{background:#071f3d;color:white}.adm2-mobile-nav .on span{color:#d4ad58}}
+@media print{.adm2-mobile-nav{display:none!important}.shell .shell-body{padding:0;max-width:none}}
