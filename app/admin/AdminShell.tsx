@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import "./shell.css";
 import { DialogProvider } from "./Dialog";
+import ContentDialog from "@/lib/ContentDialog";
+import "./admin-v2.css";
 
 const Ctx = createContext("");
 export const useAdminKey = () => useContext(Ctx);
@@ -29,7 +31,7 @@ const NAV = [
 const STORE = "dkpsAdminKey";
 
 async function verify(k: string) {
-  const r = await fetch("/api/admin/students", { headers: { "x-admin-key": k } });
+  const r = await fetch("/api/admin/session", { headers: { "x-admin-key": k } });
   return r.ok;
 }
 
@@ -49,41 +51,25 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     verify(saved).then((ok) => {
       if (ok) setKey(saved);
       else { sessionStorage.removeItem(STORE); setKey(""); }
-    });
+    }).catch(()=>{setErr("Could not verify your session. Please sign in again.");setKey("");});
   }, []);
 
-  // Show the current term in the top bar (re-checked each time you open a page)
-  useEffect(() => {
-    if (!key) return;
-    fetch("/api/admin/terms", { headers: { "x-admin-key": key } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const t = d?.terms?.find((x: { is_active: boolean | null }) => x.is_active);
-        setCurrent(t ? `${t.term} — ${t.session}` : "No current term set");
-      })
-      .catch(() => {});
-  }, [key, path]);
-
-  // Poll the existing, admin-authorized Stage 12 endpoint; no extra table or keys.
-  useEffect(() => {
-    if (!key) { setPendingCorrections(null); return; }
-    let active = true;
-    const controller = new AbortController();
-    async function refresh() {
-      try {
-        const r = await fetch("/api/admin/published-corrections", {
-          headers: { "x-admin-key": key! }, cache: "no-store", signal: controller.signal,
-        });
-        if (!r.ok) throw new Error("Could not load correction notifications");
-        const data = await r.json();
-        if (active) setPendingCorrections((Array.isArray(data.items) ? data.items : []).filter((x: { status: string }) => x.status === "pending").length);
-      } catch { if (active) setPendingCorrections(null); }
+  useEffect(()=>{
+    if(!key){setPendingCorrections(null);return;}
+    let active=true;
+    const controller=new AbortController();
+    async function refresh(){
+      try{
+        const r=await fetch("/api/admin/dashboard-notices",{headers:{"x-admin-key":key!},cache:"no-store",signal:controller.signal});
+        if(!r.ok)throw Error("Could not load status");
+        const d=await r.json();if(!active)return;
+        setCurrent(d.termError?"Term unavailable":d.current?`${d.current.term} — ${d.current.session}`:"No current term set");
+        setPendingCorrections(typeof d.corrections==="number"?d.corrections:null);
+      }catch{if(active)setPendingCorrections(null);}
     }
-    void refresh();
-    const interval = setInterval(() => void refresh(), 30000);
-    return () => { active = false; clearInterval(interval); controller.abort(); };
-  }, [key, path]);
-
+    void refresh();const interval=setInterval(()=>void refresh(),60000);
+    return()=>{active=false;clearInterval(interval);controller.abort();};
+  },[key,path]);
   async function login(e: FormEvent) {
     e.preventDefault();
     setErr(""); setBusy(true);
@@ -95,7 +81,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     } catch { setErr("Could not reach the server."); }
     setBusy(false);
   }
-  function logout() { sessionStorage.removeItem(STORE); setKey(""); setInput(""); setCurrent(""); }
+  function logout() { setMenu(false); sessionStorage.removeItem(STORE); setKey(""); setInput(""); setCurrent(""); }
 
   if (key === null) return <div className="gate"><p style={{ color: "#fff" }}>Loading…</p></div>;
 
@@ -114,6 +100,17 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       </div>
     );
 
+  const groups=[
+    {name:"Overview",links:["/admin"]},
+    {name:"Student & staff management",links:["/admin/students","/admin/electives","/admin/prefects","/admin/teachers"]},
+    {name:"Academics",links:["/admin/subjects","/admin/broadsheet","/admin/score-submissions","/admin/published-corrections"]},
+    {name:"Examinations",links:["/admin/cbt","/admin/test-access"]},
+    {name:"Administration",links:["/admin/assignments","/admin/notices","/admin/terms"]}
+  ];
+  const menuGroups=groups.map(group=><section key={group.name} className="adm2-nav-group"><h2>{group.name}</h2>{group.links.map(url=>{
+    const item=NAV.find(([href])=>href===url)!;const [href,icon,label]=item;
+    return <Link key={href} href={href} className={path===href?"on":""} aria-current={path===href?"page":undefined} onClick={()=>setMenu(false)}><span aria-hidden="true">{icon}</span><span>{label}</span>{href==="/admin/published-corrections"&&!!pendingCorrections&&<b className="adm2-nav-count">{pendingCorrections}</b>}</Link>;
+  })}</section>);
   const title = NAV.find(([href]) => href === path)?.[2] ?? "Admin";
 
   return (
@@ -127,16 +124,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               <b>De Kings Perfection<small>ADMIN PORTAL</small></b>
               <button className="shell-burger" aria-label="Menu" onClick={() => setMenu((m) => !m)}>{menu ? "✕" : "☰"}</button>
             </div>
-            <nav className={"shell-nav" + (menu ? " open" : "")}>
-              {NAV.map(([href, icon, label]) => (
-                <Link key={href} href={href} className={path === href ? "on" : ""} onClick={() => setMenu(false)}>
-                  <span>{icon}</span>{label}{href === "/admin/published-corrections" && pendingCorrections !== null && pendingCorrections > 0 && (
-                    <span aria-label={`${pendingCorrections} pending corrections`} style={{marginLeft:"auto",background:"#d4ad58",color:"#071f3d",borderRadius:999,padding:"1px 8px",fontSize:12,fontWeight:800}}>{pendingCorrections}</span>
-                  )}
-                </Link>
-              ))}
-            </nav>
-            <div className={"shell-foot" + (menu ? " open" : "")}>
+            <nav className="shell-nav" aria-label="Admin navigation">{menuGroups}</nav>
+            <div className="shell-foot">
               <Link href="/">View website</Link>
               <button onClick={logout}>Sign out</button>
             </div>
@@ -145,6 +134,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             <div className="shell-top"><h1>{title}</h1><span>{current}</span></div>
             <div className="shell-body">{children}</div>
           </div>
+          <nav className="adm2-mobile-nav" aria-label="Quick admin navigation">
+            {([["/admin","⌂","Home"],["/admin/students","♙","People"],["/admin/broadsheet","▤","Scores"],["/admin/cbt","✎","CBT"]] as const).map(([href,icon,label])=><Link key={href} href={href} className={path===href?"on":""} aria-current={path===href?"page":undefined}><span aria-hidden="true">{icon}</span><small>{label}</small></Link>)}
+            <button type="button" className={menu?"on":""} onClick={()=>setMenu(true)} aria-expanded={menu}><span aria-hidden="true">•••</span><small>More</small></button>
+          </nav>
+          {menu&&<ContentDialog title="Admin tools" description="Choose a management area." onClose={()=>setMenu(false)} wide><div className="adm2-menu-dialog">{menuGroups}<div className="adm2-menu-foot"><Link href="/" onClick={()=>setMenu(false)}>View website</Link><button type="button" onClick={logout}>Sign out</button></div></div></ContentDialog>}
         </div>
       </DialogProvider>
     </Ctx.Provider>
