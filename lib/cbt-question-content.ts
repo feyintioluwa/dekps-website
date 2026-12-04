@@ -11,6 +11,23 @@ export async function signQuestionImage(db: SupabaseClient, path: string | null,
   if (error || !data?.signedUrl) throw new Error("Could not load question image");
   return data.signedUrl;
 }
+/** Batch signing keeps image-heavy assessment startup to one storage request per batch. */
+export async function signQuestionImages(db:SupabaseClient,paths:(string|null|undefined)[],seconds:number){
+  const valid=[...new Set(paths.filter((p):p is string=>typeof p==="string"&&/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(p)))];
+  const urls=new Map<string,string>();
+  for(let i=0;i<valid.length;i+=100){
+    const batch=valid.slice(i,i+100);
+    try{
+      const {data,error}=await db.storage.from("cbt-images").createSignedUrls(batch,Math.max(1,Math.min(36000,Math.ceil(seconds))));
+      if(!error)for(const row of data??[])if(row.path&&row.signedUrl&&!row.error)urls.set(row.path,row.signedUrl);
+    }catch{/* fall back to individual signing */}
+    const missing=batch.filter(path=>!urls.has(path));
+    for(let j=0;j<missing.length;j+=4)await Promise.all(missing.slice(j,j+4).map(async path=>{
+      try{const url=await signQuestionImage(db,path,seconds);if(url)urls.set(path,url);}catch{/* a missing diagram must not block the entire exam */}
+    }));
+  }
+  return urls;
+}
 const fail = (error:string,status=400) => NextResponse.json({error},{status});
 export async function handleQuestionContent(db: SupabaseClient, form: FormData, id: string) {
   const action = form.get("action");
