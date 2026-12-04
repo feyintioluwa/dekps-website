@@ -18,7 +18,7 @@ import TeacherAvatar from "./TeacherAvatar";
 
 import ContentDialog from "@/lib/ContentDialog";
 
-import AcademicTermIndicator from "./AcademicTermIndicator";
+import Link from "next/link";
 
 import "./teacher-academic-term.css";
 
@@ -58,7 +58,7 @@ type ClassCard = {
 
 type Me = { teacher: { name: string; email: string }; classes: ClassCard[] };
 
-type DashboardStats = { pendingTasks: number | null; missingScores: number | null; drafts?: number; unmarked?: number; noActiveTerm?: boolean; completion?: CompletionItem[] };
+type DashboardStats = { term?: {id:string;label:string;locked:boolean}|null; pendingTasks: number | null; missingScores: number | null; drafts?: number; unmarked?: number; noActiveTerm?: boolean; completion?: CompletionItem[] };
 
 type Student = { id: string; login_id: string; name: string };
 
@@ -95,6 +95,8 @@ export default function TeacherPage() {
   const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
 
   const [statsError, setStatsError] = useState(false);
+  const [dashboardRefresh,setDashboardRefresh]=useState(0);
+  const refreshDashboard=()=>{setStatsError(false);setDashboardStats(null);setDashboardRefresh(v=>v+1);};
 
   async function loadMe(): Promise<boolean> {
     try {
@@ -159,7 +161,7 @@ export default function TeacherPage() {
 
     return () => controller.abort();
 
-  }, [me]);
+  }, [me,dashboardRefresh]);
 
   useEffect(() => {
 
@@ -183,7 +185,7 @@ export default function TeacherPage() {
 
     return () => controller.abort();
 
-  }, [me]);
+  }, [me,dashboardRefresh]);
 
   function readNote(id: string) {
 
@@ -229,9 +231,6 @@ export default function TeacherPage() {
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  const [notificationMenuOpen, setNotificationMenuOpen] = useState(false);
-
-  const notificationMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
 
@@ -266,36 +265,6 @@ export default function TeacherPage() {
     };
 
   }, [profileMenuOpen]);
-
-  useEffect(() => {
-
-    if (!notificationMenuOpen) return;
-
-    const closeOutside = (event: PointerEvent) => {
-
-      if (!notificationMenuRef.current?.contains(event.target as Node)) setNotificationMenuOpen(false);
-
-    };
-
-    const closeOnEscape = (event: KeyboardEvent) => {
-
-      if (event.key === "Escape") setNotificationMenuOpen(false);
-
-    };
-
-    document.addEventListener("pointerdown", closeOutside);
-
-    document.addEventListener("keydown", closeOnEscape);
-
-    return () => {
-
-      document.removeEventListener("pointerdown", closeOutside);
-
-      document.removeEventListener("keydown", closeOnEscape);
-
-    };
-
-  }, [notificationMenuOpen]);
 
   const totalStudents = me?.classes.reduce((total, c) => total + c.studentCount, 0) ?? 0;
 
@@ -336,18 +305,6 @@ export default function TeacherPage() {
     ? "You are all caught up. Nothing new is waiting."
 
     : notificationTab === "read" ? "No read notifications yet." : "No notifications yet.";
-
-  useEffect(() => {
-
-    if (!showAll) return;
-
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowAll(false); };
-
-    window.addEventListener("keydown", onKey);
-
-    return () => window.removeEventListener("keydown", onKey);
-
-  }, [showAll]);
 
   const noteRow = (n: Note) => (
 
@@ -529,7 +486,7 @@ export default function TeacherPage() {
 
               </span>
 
-              <div className="tch-notification-menu-wrap" ref={notificationMenuRef}>
+              <div className="tch-notification-menu-wrap">
 
                 <button
 
@@ -539,11 +496,11 @@ export default function TeacherPage() {
 
                   aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications, none unread"}
 
-                  aria-expanded={notificationMenuOpen}
+                  aria-expanded={showAll}
 
-                  aria-controls="tch-notification-dropdown"
+                  aria-haspopup="dialog"
 
-                  onClick={() => { setProfileMenuOpen(false); setNotificationMenuOpen((open) => !open); }}
+                  onClick={() => { setProfileMenuOpen(false); setShowAll(true); }}
 
                 >
 
@@ -552,48 +509,6 @@ export default function TeacherPage() {
                   {unread > 0 && <span className="tch-notification-badge">{unread}</span>}
 
                 </button>
-
-                {notificationMenuOpen && (
-
-                  <div id="tch-notification-dropdown" className="tch-notification-dropdown">
-
-                    <div className="tch-notification-dropdown-head">
-
-                      <strong>Notifications</strong>
-
-                      {unread > 0 && <button type="button" onClick={() => void readAllNotes()}>Mark all as read</button>}
-
-                    </div>
-
-                    {notificationTabs}
-
-                    <div className="tch-notification-dropdown-list">
-
-                      {filteredNotes.length === 0 ? (
-
-                        <p className="tch-muted">{emptyNotificationMessage}</p>
-
-                      ) : (
-
-                        filteredNotes.slice(0, 5).map(noteRow)
-
-                      )}
-
-                    </div>
-
-                    {notes.length > 0 && (
-
-                      <button type="button" className="tch-notification-view-all" onClick={() => { setNotificationMenuOpen(false); setShowAll(true); }}>
-
-                        View all notifications
-
-                      </button>
-
-                    )}
-
-                  </div>
-
-                )}
 
               </div>
 
@@ -613,7 +528,7 @@ export default function TeacherPage() {
 
                   aria-controls="tch-profile-menu"
 
-                  onClick={() => { setNotificationMenuOpen(false); setProfileMenuOpen((open) => !open); }}
+                  onClick={() => { setShowAll(false); setProfileMenuOpen((open) => !open); }}
 
                 >
 
@@ -729,20 +644,17 @@ export default function TeacherPage() {
 
         {!checking && me && !openClass && (
 
-          <section>
-
-            <h1>Welcome, {me.teacher.name}</h1>
-
-            <p className="tch-muted">Your classes and subjects</p>
-
-            {msg && <p className="tch-error" role="alert">{msg}</p>}
-
-            <AcademicTermIndicator />
+          <section className="tch2-dashboard">
+            <div className="tch2-hero"><div className="tch2-hero-head"><div><small className="tch2-eyebrow">DKPS · TEACHER WORKSPACE</small><h1>Welcome, {me.teacher.name}</h1><p>Your classes, assessments and academic records.</p></div><button type="button" className="tch2-refresh" onClick={refreshDashboard} disabled={!dashboardStats&&!statsError}>↻ Refresh</button></div>
+              <div className="tch2-hero-term" aria-live="polite"><span>{dashboardStats?.term?.label??(statsError?"Academic term unavailable":dashboardStats?"No active term set":"Loading academic term…")}</span>{dashboardStats?.term&&<span>{dashboardStats.term.locked?"Scores locked":"Scores open"}</span>}</div>
+            </div>
+            {msg&&<p className="tch-error" role="alert">{msg}</p>}
 
             <div className="tch-overview" aria-label="Teacher dashboard overview">
 
               <div className="tch-overview-item">
 
+                <span className="tch2-metric-icon" aria-hidden="true">♙</span>
                 <span className="tch-overview-label">My Classes</span>
 
                 <strong className="tch-overview-number">{me.classes.length}</strong>
@@ -753,6 +665,7 @@ export default function TeacherPage() {
 
               <div className="tch-overview-item">
 
+                <span className="tch2-metric-icon" aria-hidden="true">▦</span>
                 <span className="tch-overview-label">My Students</span>
 
                 <strong className="tch-overview-number">{totalStudents}</strong>
@@ -763,6 +676,7 @@ export default function TeacherPage() {
 
               <div className="tch-overview-item">
 
+                <span className="tch2-metric-icon" aria-hidden="true">☷</span>
                 <span className="tch-overview-label">Pending Tasks</span>
 
                 <strong className={dashboardStats?.pendingTasks != null ? "tch-overview-number" : "tch-overview-pending"}>
@@ -777,6 +691,7 @@ export default function TeacherPage() {
 
               <div className="tch-overview-item">
 
+                <span className="tch2-metric-icon" aria-hidden="true">▤</span>
                 <span className="tch-overview-label">Missing Scores</span>
 
                 <strong className={dashboardStats?.missingScores != null ? "tch-overview-number" : "tch-overview-pending"}>
@@ -791,47 +706,45 @@ export default function TeacherPage() {
 
             </div>
 
-              <details className="tch-home-group" open>
-              <summary><span className="tch-home-group-icon" aria-hidden="true">▤</span><span><strong>Academic Progress</strong><small>Score entry and examination completion</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
-              <div className="tch-home-group-body">
-              <ClassCompletionTracker
-                classes={me.classes}
-                completion={dashboardStats?.completion ?? []}
-                loading={!dashboardStats && !statsError}
-                error={statsError}
-                noActiveTerm={dashboardStats?.noActiveTerm}
-              />
-
-              <TeacherHomeExamCompletionTracker />
-
-            </div></details>
             <ContinueWorking email={me.teacher.email} />
-
+            <div className="tch2-section-heading"><h2>Academic progress</h2></div>
+            <div className="tch2-progress-grid">
+              <ClassCompletionTracker classes={me.classes} completion={dashboardStats?.completion??[]} loading={!dashboardStats&&!statsError} error={statsError} noActiveTerm={dashboardStats?.noActiveTerm} onRetry={refreshDashboard}/>
+              <TeacherHomeExamCompletionTracker enabled={!!dashboardStats||statsError} refreshKey={dashboardRefresh}/>
+            </div>
+            <div className="tch2-section-heading"><h2>Requires attention</h2></div>
+            <section className="tch2-attention" aria-label="Outstanding work">
+              <Link href="/teacher/assignments"><span>Unmarked assignment submissions</span><strong>{dashboardStats?.unmarked??"—"}</strong><span aria-hidden="true">›</span></Link>
+              <Link href="/teacher/broadsheet"><span>Missing score entries</span><strong>{dashboardStats?.missingScores??"—"}</strong><span aria-hidden="true">›</span></Link>
+              <button type="button" onClick={()=>{setNotificationTab("unread");setShowAll(true);}}><span>Unread notifications</span><strong>{unread}</strong><span aria-hidden="true">›</span></button>
+            </section>
+            <div className="tch2-section-heading"><h2>Teaching tools</h2></div>
             {showAll && <ContentDialog title={`Notifications (${notes.length})`} onClose={()=>setShowAll(false)}>{unread>0&&<button type="button" className="dk-btn cancel" onClick={()=>void readAllNotes()}>Mark all as read</button>}{notificationTabs}<div>{filteredNotes.length?filteredNotes.map(noteRow):<p className="tch-muted">{emptyNotificationMessage}</p>}</div></ContentDialog>}
             {me.classes.length===0&&<div className="tch-card tch-empty"><h2>No classes yet</h2><p className="tch-muted">The school has not given you any class or subject yet. Please see the admin.</p></div>}
             <details className="tch-home-group" open>
               <summary><span className="tch-home-group-icon" aria-hidden="true">✎</span><span><strong>Teaching &amp; Assessment</strong><small>Teaching tools and student scores</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
               <div className="tch-home-group-grid">
-                <a href="/teacher/cbt"><span aria-hidden="true">✓</span><strong>Tests &amp; Exams</strong><small>Create and manage CBT</small></a>
-                <a href="/teacher/assignments"><span aria-hidden="true">☷</span><strong>Assignments</strong><small>Tasks and submissions</small></a>
-                <a href="/teacher/broadsheet"><span aria-hidden="true">▤</span><strong>Online Broadsheet</strong><small>Enter student scores</small></a>
-                <button type="button" onClick={()=>setShowScoreOptions(true)}><span aria-hidden="true">↗</span><strong>Score Management</strong><small>Online or Excel broadsheet</small></button>
+                <Link href="/teacher/cbt"><span aria-hidden="true">✓</span><strong>Tests &amp; Exams</strong><small>Create and manage CBT</small></Link>
+                <Link href="/teacher/assignments"><span aria-hidden="true">☷</span><strong>Assignments</strong><small>Tasks and submissions</small></Link>
+                <Link href="/teacher/broadsheet"><span aria-hidden="true">▤</span><strong>Online Broadsheet</strong><small>Enter student scores</small></Link>
+                <Link href="/teacher/scores"><span aria-hidden="true">▥</span><strong>Excel Broadsheet</strong><small>Download or upload marks</small></Link>
+                <button type="button" onClick={()=>setShowScoreOptions(true)}><span aria-hidden="true">↗</span><strong>Score Management</strong><small>Choose online or Excel</small></button>
               </div>
             </details>
             <details className="tch-home-group">
               <summary><span className="tch-home-group-icon" aria-hidden="true">♙</span><span><strong>Class Management</strong><small>{me.classes.length} assigned classes</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
               <div className="tch-home-group-grid">
-                <a href="/teacher/classes"><span aria-hidden="true">♙</span><strong>My Classes</strong><small>Classes, students and subjects</small></a>
-                <a href="/teacher/classes"><span aria-hidden="true">↕</span><strong>Names Arrangement</strong><small>Open class arrangement tools</small></a>
-                <a href="/teacher/subject-arrangement"><span aria-hidden="true">☷</span><strong>Subject Arrangement</strong><small>Organize assigned subjects</small></a>
+                <Link href="/teacher/classes"><span aria-hidden="true">♙</span><strong>My Classes</strong><small>Classes, students and subjects</small></Link>
+                <Link href="/teacher/classes"><span aria-hidden="true">↕</span><strong>Names Arrangement</strong><small>Open class arrangement tools</small></Link>
+                <Link href="/teacher/subject-arrangement"><span aria-hidden="true">☷</span><strong>Subject Arrangement</strong><small>Organize assigned subjects</small></Link>
               </div>
             </details>
             <details className="tch-home-group">
               <summary><span className="tch-home-group-icon" aria-hidden="true">↺</span><span><strong>Records &amp; History</strong><small>Reviews, approval and corrections</small></span><span className="tch-home-chevron" aria-hidden="true">⌄</span></summary>
               <div className="tch-home-group-grid">
-                <a href="/teacher/score-history"><span aria-hidden="true">↺</span><strong>Score Editing History</strong><small>Review score changes</small></a>
-                <a href="/teacher/score-submissions"><span aria-hidden="true">✓</span><strong>Score Submissions</strong><small>Track admin approval</small></a>
-                <a href="/teacher/published-corrections"><span aria-hidden="true">✎</span><strong>Published Result Corrections</strong><small>Request corrections</small></a>
+                <Link href="/teacher/score-history"><span aria-hidden="true">↺</span><strong>Score Editing History</strong><small>Review score changes</small></Link>
+                <Link href="/teacher/score-submissions"><span aria-hidden="true">✓</span><strong>Score Submissions</strong><small>Track admin approval</small></Link>
+                <Link href="/teacher/published-corrections"><span aria-hidden="true">✎</span><strong>Published Result Corrections</strong><small>Request corrections</small></Link>
                 <button type="button" onClick={()=>setShowReviewOptions(true)}><span aria-hidden="true">▤</span><strong>Score Review</strong><small>Review and correction options</small></button>
               </div>
             </details>
