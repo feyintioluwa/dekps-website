@@ -1,6 +1,7 @@
 "use client";
 
 import ContentDialog from "@/lib/ContentDialog";
+import TeacherProgressCard from "../TeacherProgressCard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { assessmentLabel, termLabel, type Assessment, type Option, type Term } from "./AssessmentLanding";
 
@@ -22,7 +23,12 @@ type TrackerContext = {
   termName?: string;
   load: (id: string) => Promise<Rows>;
 };
+type ExamSummary={required:number;completed:number;pendingStudents:number;noActiveTerm?:boolean};
 type Props = {
+  homeSummary?: ExamSummary|null;
+  homeLoading?: boolean;
+  homeError?: string;
+  onSummaryRefresh?:()=>void;
   variant?: "admin" | "teacher";
   assessments?: Assessment[];
   classes?: Option[];
@@ -38,6 +44,7 @@ const csvCell = (value: string) => '"' + (/^[=+@\-\t\r]/.test(value) ? "'" : "")
 
 export default function ExamCompletionTracker({
   variant = "admin",
+  homeSummary,homeLoading,homeError,onSummaryRefresh,
   assessments = [],
   classes = [],
   subjects = [],
@@ -198,6 +205,7 @@ export default function ExamCompletionTracker({
 
   return (
     <>
+      {variant==="teacher"&&homeSummary!==undefined?<TeacherProgressCard title="Exam Completion Tracker" description="Published examinations · assigned classes and subjects" completed={homeSummary?.completed} required={homeSummary?.required} loading={homeLoading} error={homeError} detail={homeSummary&&homeSummary.required>0?`${homeSummary.pendingStudents} students with pending exams`:undefined} empty={homeSummary?.noActiveTerm?"No active academic term.":"No published examinations to track."} onOpen={()=>void openTracker()} onRetry={onSummaryRefresh}/>:(
       <section className={`dk-exam-card ${variant === "teacher" ? "is-teacher" : "is-admin"}`}>
         <div className="dk-exam-card-heading">
           <span className="dk-exam-card-icon" aria-hidden="true">
@@ -222,9 +230,10 @@ export default function ExamCompletionTracker({
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
         </div>
-      </section>
+      </se)}
+ction>
 
-      {open && <ContentDialog title="Exam Completion Tracker" description={currentTermName} wide onClose={()=>setOpen(false)} footer={<><span className="dk-exam-updated">{updated ? `Updated ${updated}` : "Refreshes every minute while open."}</span><button className="dk-btn cancel" type="button" disabled={loading||contextLoading} onClick={()=>void reloadContext()}>Refresh</button><button className="dk-btn cancel" type="button" onClick={()=>setOpen(false)}>Close</button><button className="dk-btn go" type="button" disabled={loading||contextLoading||!!contextError||!filtered.length} onClick={download}>Export CSV</button></>}>
+      {open && <ContentDialog title="Exam Completion Tracker" description={currentTermName} wide onClose={()=>{setOpen(false);onSummaryRefresh?.();}} footer={<><span className="dk-exam-updated">{updated ? `Updated ${updated}` : "Refreshes every minute while open."}</span><button className="dk-btn cancel" type="button" disabled={loading||contextLoading} onClick={()=>void reloadContext()}>Refresh</button><button className="dk-btn cancel" type="button" onClick={()=>{setOpen(false);onSummaryRefresh?.();}}>Close</button><button className="dk-btn go" type="button" disabled={loading||contextLoading||!!contextError||!filtered.length} onClick={download}>Export CSV</button></>}>
             <div className="dk-exam-modal-body">
               {contextLoading ? (
                 <p className="dk-exam-state" role="status">Preparing your assigned examinations…</p>
@@ -339,7 +348,17 @@ export default function ExamCompletionTracker({
   );
 }
 
-export function TeacherHomeExamCompletionTracker() {
+export function TeacherHomeExamCompletionTracker({enabled=true,refreshKey=0}:{enabled?:boolean;refreshKey?:number}) {
+  const [summary,setSummary]=useState<ExamSummary|null>(null);
+  const [summaryLoading,setSummaryLoading]=useState(true);
+  const [summaryError,setSummaryError]=useState("");
+  const [summaryRefresh,setSummaryRefresh]=useState(0);
+  useEffect(()=>{
+    if(!enabled)return;
+    const controller=new AbortController();setSummaryLoading(true);setSummaryError("");
+    fetch("/api/teacher/exam-summary",{cache:"no-store",credentials:"same-origin",signal:controller.signal}).then(async res=>{const d=await res.json();if(!res.ok)throw Error(d.error??"Could not load exam progress.");if(!controller.signal.aborted)setSummary(d);}).catch(e=>{if(!controller.signal.aborted){setSummary(null);setSummaryError(e instanceof Error?e.message:"Could not load exam progress.");}}).finally(()=>{if(!controller.signal.aborted)setSummaryLoading(false);});
+    return()=>controller.abort();
+  },[enabled,summaryRefresh,refreshKey]);
   const loadContext = async (): Promise<TrackerContext> => {
     const response = await fetch("/api/teacher/cbt", {
       credentials: "same-origin",
@@ -372,5 +391,5 @@ export function TeacherHomeExamCompletionTracker() {
     };
   };
 
-  return <ExamCompletionTracker variant="teacher" loadContext={loadContext} />;
+  return <ExamCompletionTracker variant="teacher" loadContext={loadContext} homeSummary={summary} homeLoading={!enabled||summaryLoading} homeError={summaryError} onSummaryRefresh={()=>setSummaryRefresh(n=>n+1)} />;
 }
