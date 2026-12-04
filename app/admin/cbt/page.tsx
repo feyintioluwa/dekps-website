@@ -1,4 +1,5 @@
 "use client";
+import { optimizeQuestionImage } from "@/app/components/optimizeQuestionImage";
 
 import ExamCompletionTracker from "../../teacher/cbt/ExamCompletionTracker";
 
@@ -360,7 +361,7 @@ export default function AdminCbt() {
       if(image)for(const [assessmentId,ids] of Object.entries(mapping)){
         if(!ids.length)continue;
         try{
-          const form=new FormData();form.set("assessmentId",assessmentId);form.set("action","save");form.set("questionIds",JSON.stringify(ids));form.set("image",image);
+          const form=new FormData();form.set("assessmentId",assessmentId);form.set("action","save");form.set("questionIds",JSON.stringify(ids));form.set("image",await optimizeQuestionImage(image));
           const response=await fetch("/api/admin/cbt/content",{method:"POST",headers:{"x-admin-key":key},body:form});
           if(!response.ok)failed++;
         }catch{failed++;}
