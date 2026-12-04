@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import Link from "next/link";
+import ContentDialog from "@/lib/ContentDialog";
 import { useNotice } from "@/lib/dialog";
 import { fetchTeacherMe } from "./teacher-client";
 
@@ -23,7 +25,6 @@ const items = [
 
 export default function TeacherMobileNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const notice = useNotice();
 
   const [authenticated, setAuthenticated] = useState(false);
@@ -108,8 +109,7 @@ export default function TeacherMobileNav() {
       setAuthenticated(false);
       setAccount(null);
 
-      router.replace("/teacher");
-      router.refresh();
+      window.location.replace("/teacher");
     } catch (error) {
       await notice({
         title: "Logout unsuccessful",
@@ -135,18 +135,15 @@ export default function TeacherMobileNav() {
       : pathname === href ||
         pathname.startsWith(href + "/");
 
-  const moreActive = [
-    "/teacher/cbt",
-    "/teacher/broadsheet",
-    "/teacher/score-history",
-    "/teacher/published-corrections",
-    "/teacher/profile",
-  ].some(
-    (href) =>
-      pathname === href ||
-      pathname.startsWith(href + "/")
-  );
-
+  const groups=[
+    {title:"Overview",links:[["/teacher","⌂","Dashboard"]]},
+    {title:"Teaching",links:[["/teacher/assignments","☷","Assignments"],["/teacher/cbt","✎","Tests & Exams"]]},
+    {title:"Academic records",links:[["/teacher/broadsheet","▤","Online Broadsheet"],["/teacher/scores","▥","Excel Broadsheet"],["/teacher/score-submissions","✓","Score Submissions"],["/teacher/score-history","↺","Score History"],["/teacher/published-corrections","✎","Result Corrections"]]},
+    {title:"Class management",links:[["/teacher/classes","♙","My Classes & Names"],["/teacher/subject-arrangement","↕","Subject Arrangement"]]},
+    {title:"Account",links:[["/teacher/profile","○","Profile & Settings"]]}
+  ];
+  const moreActive=groups.flatMap(g=>g.links).some(([href])=>!items.some(i=>i.href===href)&&isActive(href));
+  const menuGroups=groups.map(g=><section className="tch2-menu-group" key={g.title}><h3>{g.title}</h3>{g.links.map(([href,icon,label])=><Link href={href} key={href} className={isActive(href)?"active":""} aria-current={isActive(href)?"page":undefined} onClick={()=>setMoreOpen(false)}><span aria-hidden="true">{icon}</span>{label}</Link>)}</section>);
   return (
     <>
       <div
@@ -154,46 +151,18 @@ export default function TeacherMobileNav() {
         aria-hidden="true"
       />
 
-      {moreOpen && (
-        <div
-          className="teacher-mobile-more"
-          id="teacher-mobile-more"
-        >
-          <a href="/teacher/cbt">Tests &amp; Exams</a>
-
-          <a href="/teacher/broadsheet">Broadsheet</a>
-
-          <a href="/teacher/score-history">
-            Score History
-          </a>
-
-          <a href="/teacher/published-corrections">
-            Result Corrections
-          </a>
-
-          <a href="/teacher/classes">My Classes</a>
-
-          <a href="/teacher/profile">
-            Profile &amp; Settings
-          </a>
-
-          <button
-            type="button"
-            className="teacher-mobile-more-logout"
-            disabled={signingOut}
-            onClick={() => void signOut()}
-          >
-            {signingOut ? "Logging out…" : "Log out"}
-          </button>
-        </div>
-      )}
-
+      <aside className="tch2-sidebar" aria-label="Teacher desktop navigation">
+        <Link href="/teacher" className="tch2-brand" style={{color:"inherit",textDecoration:"none"}}><img src="/assets/kps-logo.png" alt=""/><div><strong>DKPS</strong><small>TEACHER PORTAL</small></div></Link>
+        {menuGroups}
+        <button className="tch2-menu-logout" type="button" disabled={signingOut} onClick={()=>void signOut()}>{signingOut?"Signing out…":"Sign out"}</button>
+      </aside>
+      {moreOpen&&<ContentDialog title="Teacher tools" description="Choose a teaching or academic management area." wide onClose={()=>setMoreOpen(false)}><div className="tch2-menu-dialog" id="teacher-mobile-more">{menuGroups}<button className="tch2-menu-logout" type="button" disabled={signingOut} onClick={()=>void signOut()}>{signingOut?"Signing out…":"Sign out"}</button></div></ContentDialog>}
       <nav
         className="teacher-mobile-nav"
         aria-label="Teacher mobile navigation"
       >
         {items.map((item) => (
-          <a
+          <Link
             key={item.label}
             href={item.href}
             className={isActive(item.href) ? "active" : ""}
@@ -209,7 +178,7 @@ export default function TeacherMobileNav() {
             </span>
 
             <span>{item.label}</span>
-          </a>
+          </Link>
         ))}
 
         <button
