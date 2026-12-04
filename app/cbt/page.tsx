@@ -185,11 +185,13 @@ function CbtPageInner() {
     setCreds(null); setMe(null); setItems([]); setLocked(false);
     setActive(null); activeRef.current = null; setIdx(0); setLeft(0);
     setResult(null); setMsg(""); setBusy(false);
-    saving.current = []; submitting.current = false; confirming.current = false;
+    saving.current = []; submitting.current = false; confirming.current = false; savedAnswers.current={};submitRetryAt.current=0;
   }, []);
   const submitting = useRef(false);
   const confirming = useRef(false);
   const saving = useRef<Promise<unknown>[]>([]);
+  const savedAnswers=useRef<Record<string,string>>({});
+  const submitRetryAt=useRef(0);
   const activeRef = useRef<Active | null>(null);
   activeRef.current = active;
   const call = useCallback(
@@ -301,7 +303,7 @@ function CbtPageInner() {
       const d = await call(creds, { action: "start", assessmentId: id });
       if (!current(version, creds.loginId)) return;
       if (d.status !== "ok") { setMsg(errText(d.status)); await refresh(); return; }
-      submitting.current = false; confirming.current = false; saving.current = [];
+      submitting.current = false; confirming.current = false; saving.current = []; savedAnswers.current={...(d.answers??{})}; submitRetryAt.current=0;
       const item=items.find(i=>i.id===id);
       setActive({
         title:item?`${item.subject} · ${assessmentKind(item)}`:"Assessment",
@@ -321,19 +323,31 @@ function CbtPageInner() {
     const version = sessionVersion.current;
     submitting.current = true; setBusy(true); setMsg("");
     try {
-      const typedAnswers = active.questions
-        .filter(q => (q.question_type ?? "obj") !== "obj")
-        .map(q => call(creds, { action: "save", attemptId: active.attemptId, questionId: q.id, chosen: String(active.answers[q.id] ?? "").slice(0, 10000) }));
-      await Promise.allSettled([...saving.current, ...typedAnswers]);
+      await Promise.allSettled([...saving.current]);
+      if (!current(version, creds.loginId)) return;
+      const unsaved=active.questions.filter(q=>String(active.answers[q.id]??"")!==String(savedAnswers.current[q.id]??""));
+      const withinGrace=nowMs()+active.offset<=active.deadline+15000;
+      if(withinGrace&&unsaved.length){
+        for(let i=0;i<unsaved.length;i+=6){
+          const batch=unsaved.slice(i,i+6);
+          const results=await Promise.allSettled(batch.map(async q=>{
+            const chosen=String(active.answers[q.id]??"").slice(0,10000);
+            const res=await call(creds,{action:"save",attemptId:active.attemptId,questionId:q.id,chosen});
+            if(res.status!=="ok")throw Error(res.status);
+            savedAnswers.current[q.id]=chosen;
+          }));
+          if(results.some(result=>result.status==="rejected"))throw Error("Some answers have not synced yet.");
+        }
+      }
       if (!current(version, creds.loginId)) return;
       const d = await call(creds, { action: "submit", attemptId: active.attemptId });
       if (!current(version, creds.loginId)) return;
       if (d.status === "ok") { setResult(d); setActive(null); void refresh(); }
-      else { submitting.current = false; setMsg(errText(d.status)); }
+      else { submitting.current = false; submitRetryAt.current=nowMs()+3000; setMsg(errText(d.status)); }
     } catch {
       if (current(version, creds.loginId)) {
-        submitting.current = false;
-        setMsg("Could not submit. Check your connection and press Submit again.");
+        submitting.current = false; submitRetryAt.current=nowMs()+3000;
+        setMsg("Submission not confirmed. Check your connection. The system will retry after time expires.");
       }
     } finally { if (current(version, creds.loginId)) setBusy(false); }
   }, [creds, active, call, refresh, current]);
@@ -343,7 +357,7 @@ function CbtPageInner() {
       const remaining =
         active.deadline - (nowMs() + active.offset);
       setLeft(remaining);
-      if (remaining <= 0) {
+      if (remaining <= 0 && nowMs()>=submitRetryAt.current) {
         void submit();
       }
     };
@@ -388,6 +402,7 @@ function CbtPageInner() {
               "Your answer could not be saved. Check your connection."
             );
           } else {
+            savedAnswers.current[q.id]=letter;
             setMsg("");
           }
         })
@@ -418,7 +433,7 @@ function CbtPageInner() {
     }).then(d => {
       if (!current(version, creds.loginId)) return;
       if (d.status !== "ok") setMsg("Your typed answer could not be saved. Check your connection.");
-      else setMsg("");
+      else {savedAnswers.current[q.id]=value.slice(0,10000);setMsg("");}
     }).catch(() => {
       if (current(version, creds.loginId)) setMsg("Answer not saved yet. Check your connection.");
     });
