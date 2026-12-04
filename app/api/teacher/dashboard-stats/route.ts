@@ -64,7 +64,7 @@ export async function GET() {
     const db = t.db;
 
     const [{ data: active, error: termError }, classSubjects] = await Promise.all([
-      db.from("terms").select("id").eq("is_active", true).limit(1),
+      db.from("terms").select("id,term,session,is_locked").eq("is_active", true).limit(1),
       t.classTeacherIds.length
         ? db.from("class_subjects").select("class_id, subject_id").in("class_id", t.classTeacherIds)
         : Promise.resolve({ data: [] as Pair[], error: null }),
@@ -73,9 +73,11 @@ export async function GET() {
     if (termError) throw termError;
 
     const termId = active?.[0]?.id;
+    const termInfo=active?.[0]?{id:active[0].id,label:`${active[0].term} · ${active[0].session}`,locked:!!active[0].is_locked}:null;
 
     if (!termId) {
       return NextResponse.json({
+        term: null,
         noActiveTerm: true,
         pendingTasks: null,
         missingScores: null,
@@ -105,6 +107,7 @@ export async function GET() {
 
     if (!classIds.length) {
       return NextResponse.json({
+        term:termInfo,
         pendingTasks: 0,
         missingScores: 0,
         drafts: 0,
@@ -442,6 +445,7 @@ export async function GET() {
     });
 
     return NextResponse.json({
+      term:termInfo,
       pendingTasks: drafts + unmarked,
       missingScores,
       drafts,
