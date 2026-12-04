@@ -1,21 +1,25 @@
 "use client";
 import { FormEvent, MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ContentDialog from "@/lib/ContentDialog";
 import "../cbt/cbt.css";
 import "./dashboard.css";
 import "./tabs.css";
 type Creds = { loginId: string; pin: string };
 type Soon = { kind: "test" | "exam" | "assignment"; subject: string; title: string; at: string; label: "opens" | "closes" | "due" };
+type ExamRecord={id:string;subject:string;kind:string;state:string;maxScore:number;duration:number;end:string|null};
+type AssignmentRecord={id:string;subject:string;title:string;dueAt:string|null;state:string;score:number|null;maxScore:number};
 type Data = {
+  access?:{locked:boolean;classOpen:boolean};
   student: { name: string; className: string; loginId?: string };
   prefect?: { role: string; session: string } | null;
   term?: { term: string; session: string } | null;
   subjects?: string[];
   soon?: Soon[];
   notices?: { id: string; title: string; body: string; postedAt: string }[];
-  tests: { count: number; items: { subject: string; kind: string; end: string | null }[] };
-  assignments: { todoCount: number; markedCount: number; items: { title: string; subject: string; dueAt: string | null }[] };
-  results: { count: number; latest: string | null; grade?: string | null; average?: number | null; teacherRemark?: string | null };
+  tests: { details?:ExamRecord[]; count: number; items: { subject: string; kind: string; end: string | null }[] };
+  assignments: { details?:AssignmentRecord[]; submittedCount?:number; todoCount: number; markedCount: number; items: { title: string; subject: string; dueAt: string | null }[] };
+  results: { history?:{term:string;session:string;grade:string|null;average:number|null}[]; count: number; latest: string | null; grade?: string | null; average?: number | null; teacherRemark?: string | null };
 };
 type SubScore = { subject: string; ca: number | null; exam: number | null; total: number; grade: string };
 type Progress = {
@@ -81,6 +85,11 @@ export default function Dashboard() {
   const [code, setCode] = useState("");
   const [codeMsg, setCodeMsg] = useState("");
   const [tab, setTab] = useState<Tab>("home");
+  const [noticeOpen,setNoticeOpen]=useState(false);
+  const [assignmentFilter,setAssignmentFilter]=useState("pending");
+  const [examFilter,setExamFilter]=useState("all");
+  const [refreshing,setRefreshing]=useState(false);
+  const [refreshError,setRefreshError]=useState("");
   const [progress, setProgress] = useState<Progress | null>(null);
   const [pLoading, setPLoading] = useState(false);
   const [pErr, setPErr] = useState("");
@@ -91,7 +100,7 @@ export default function Dashboard() {
     (() => { try { return JSON.parse(sessionStorage.getItem(STORE) || "null")?.loginId === id; } catch { return false; } })(), []);
   const reset = useCallback(() => {
     setData(null); setAccess(null); setProgress(null); setPLoading(false);
-    setPErr(""); setCode(""); setCodeMsg(""); setTab("home");
+    setPErr(""); setCode(""); setCodeMsg(""); setTab("home");setNoticeOpen(false);setAssignmentFilter("pending");setExamFilter("all");setRefreshing(false);setRefreshError("");
   }, []);
   const load = useCallback(async (c: Creds) => {
     const res = await fetch("/api/dashboard", {
@@ -132,6 +141,17 @@ export default function Dashboard() {
     } catch { if (current(version, c.loginId)) setPErr("Could not reach the server."); }
     finally { if (current(version, c.loginId)) setPLoading(false); }
   }, [current]);
+  async function refreshHome(){
+    let c:Creds|null=null;try{c=JSON.parse(sessionStorage.getItem(STORE)||"null");}catch{}
+    if(!c||activeStudent.current!==c.loginId)return;
+    const version=sessionVersion.current;
+    setRefreshing(true);setRefreshError("");
+    try{const d=await load(c);if(!current(version,c.loginId))return;if(d.status!=="ok")throw Error("Could not refresh. Please try again.");
+      setData(d);if(d.access)setAccess(d.access);else void loadAccess(c);setProgress(null);
+      if(tab==="progress")void loadProgress();
+    }catch{if(current(version,c.loginId))setRefreshError("Could not refresh your dashboard. Try again.");}
+    finally{if(current(version,c.loginId))setRefreshing(false);}
+  }
   function go(t: Tab) {
     setTab(t);
     window.scrollTo({ top: 0 });
@@ -184,7 +204,7 @@ export default function Dashboard() {
           if (cancelled || sessionVersion.current !== version) return;
           if (d.status === "ok" && JSON.parse(sessionStorage.getItem(STORE) || "null")?.loginId === c.loginId) {
             activeStudent.current = c.loginId;
-            reset(); setData(d); setChecking(false); void loadAccess(c);
+            reset(); setData(d); setChecking(false); if(d.access)setAccess(d.access);else void loadAccess(c);
             return;
           }
         } catch { if (cancelled || sessionVersion.current !== version) return; }
@@ -209,7 +229,7 @@ export default function Dashboard() {
       if (d.status !== "ok") { setMsg(errText(d.status)); return; }
       sessionStorage.setItem(STORE, JSON.stringify(c));
       activeStudent.current = c.loginId;
-      setData(d); setTab("home"); setChecking(false); void loadAccess(c);
+      setData(d); setTab("home"); setChecking(false); if(d.access)setAccess(d.access);else void loadAccess(c);
     } catch { if (sessionVersion.current === version) setMsg("Could not reach the server."); }
     finally { if (sessionVersion.current === version) setBusy(false); }
   }
@@ -242,13 +262,13 @@ export default function Dashboard() {
           <small>De Kings Perfection Private School</small>
         </div>
       </div>
-      <div className="dash-who">
+      <div className="stu-header-actions"><button className="stu-notice-btn" type="button" aria-label="School notices" aria-haspopup="dialog" onClick={()=>setNoticeOpen(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{!!data.notices?.length&&<small>{data.notices.length}</small>}</button><div className="dash-who">
         <span className="dash-header-avatar">{initials(data.student.name)}</span>
         <span className="dash-who-copy">
           <strong>{data.student.name}</strong>
           <small>{data.student.className}</small>
         </span>
-      </div>
+      </div></div>
     </div>
   ) : (
     <div className="cbt-top dash-top">
@@ -324,6 +344,11 @@ export default function Dashboard() {
   }
   const r = data.results;
   const testsOpen = access && !access.locked;
+  const examDetails=data.tests.details??[];
+  const assignmentDetails=data.assignments.details??[];
+  const stateLabel:Record<string,string>={available:"Available",locked:"Locked",upcoming:"Upcoming",in_progress:"In progress",submitted:"Submitted",expired:"Expired",closed:"Closed",pending:"Pending",marked:"Marked"};
+  const visibleExams=examDetails.filter(e=>examFilter==="all"||e.state===examFilter);
+  const visibleAssignments=assignmentDetails.filter(a=>assignmentFilter==="all"||a.state===assignmentFilter);
   const todo = [...data.assignments.items].sort(byDue);
   const tabs: { id: Tab; label: string; badge?: number }[] = [
     { id: "home", label: "Home" },
@@ -356,7 +381,7 @@ export default function Dashboard() {
     attention.push({ key: "r", tone: "good", title: "Your results are ready", sub: r.latest ?? "", label: "View", to: "results" });
   }
   return (
-    <div className="cbt">
+    <div className="cbt student-v2">
       {header}
       <div className="cbt-wrap dt-wrap">
         <nav className="dt-tabs" aria-label="Dashboard sections">
@@ -370,8 +395,10 @@ export default function Dashboard() {
               <span className="dt-lb">{t.label}</span>
             </button>
           ))}
+          <div className="stu-nav-account"><Link href="/">School website</Link><button type="button" onClick={logout}>Sign out</button></div>
         </nav>
         <div className="dt-body">
+          <div className="stu-heading"><div><h2>{tab==="home"?"My dashboard":tab==="tests"?"Tests & exams":tab==="progress"?"Academic progress":tab==="results"?"My results":"Assignments"}</h2><p>{data.term?data.term.term+" · "+data.term.session:"Student learning space"}</p></div><button type="button" className="stu-secondary" disabled={refreshing} onClick={()=>void refreshHome()}>{refreshing?"Refreshing…":"↻ Refresh"}</button></div>{refreshError&&<p className="cbt-err" role="alert">{refreshError}</p>}
           {/* ---------------- HOME ---------------- */}
           {tab === "home" && (
             <>
@@ -397,22 +424,22 @@ export default function Dashboard() {
               </section>
               <div className="dt-overview" aria-label="Learning overview">
                 <button className="dt-overview-card" onClick={() => go("assignments")}>
-                  <span className="dt-overview-label">Assignments</span>
+                  <span className="stu-metric-icon"><Icon name="assignments"/></span><span className="dt-overview-label">Assignments</span>
                   <strong>{data.assignments.todoCount}</strong>
                   <small>To complete · {data.assignments.markedCount} marked</small>
                 </button>
                 <button className="dt-overview-card" onClick={() => go("tests")}>
-                  <span className="dt-overview-label">Tests &amp; exams</span>
+                  <span className="stu-metric-icon"><Icon name="tests"/></span><span className="dt-overview-label">Tests &amp; exams</span>
                   <strong>{testsOpen ? data.tests.count : "—"}</strong>
                   <small>{testsOpen ? "Available now" : "Check access"}</small>
                 </button>
                 <button className="dt-overview-card" onClick={() => go("results")}>
-                  <span className="dt-overview-label">Results</span>
+                  <span className="stu-metric-icon"><Icon name="results"/></span><span className="dt-overview-label">Results</span>
                   <strong>{r.count}</strong>
                   <small>Published results</small>
                 </button>
                 <button className="dt-overview-card" onClick={() => go("progress")}>
-                  <span className="dt-overview-label">Progress</span>
+                  <span className="stu-metric-icon"><Icon name="progress"/></span><span className="dt-overview-label">Progress</span>
                   <strong>{r.average != null && r.count > 0 ? `${r.average.toFixed(1)}%` : "View"}</strong>
                   <small>{r.average != null && r.count > 0 ? "Latest average" : "Learning history"}</small>
                 </button>
@@ -436,18 +463,9 @@ export default function Dashboard() {
                   <div className="dt-clear">You&apos;re all caught up</div>
                 )}
               </div>
-              {data.notices && data.notices.length > 0 && (
-                <div className="cbt-card">
-                  <span className="cbt-tag">Notices</span>
-                  {data.notices.map((n) => (
-                    <div key={n.id} style={{ marginTop: 10 }}>
-                      <h3 style={{ margin: 0 }}>{n.title}</h3>
-                      <p style={{ color: "#687385", fontSize: ".8rem", margin: "2px 0 6px" }}>{new Date(n.postedAt).toLocaleDateString()}</p>
-                      <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{n.body}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <h3 className="dt-h">Academic progress</h3>
+              <section className="stu-progress-card"><div className="stu-progress-top"><div className="stu-progress-ring"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" stroke="#e8edf4" strokeWidth="7" fill="none"/>{r.count>0&&r.average!=null&&<circle cx="42" cy="42" r="34" stroke="#d4ad58" strokeWidth="7" fill="none" strokeLinecap="round" strokeDasharray={2*Math.PI*34} strokeDashoffset={2*Math.PI*34*(1-Math.max(0,Math.min(100,r.average))/100)} transform="rotate(-90 42 42)"/>}</svg><strong>{r.count>0&&r.average!=null?r.average.toFixed(1)+"%":"—"}</strong></div><div className="stu-progress-copy"><strong>Latest academic average</strong><small>{r.latest??"No published results yet"}</small>{r.grade&&<small>Grade {r.grade}</small>}</div></div><button type="button" className="stu-secondary" onClick={()=>go("progress")}>View my performance →</button></section>
+              <h3 className="dt-h">School notices</h3><section className="cbt-card"><div className="stu-heading"><div><h2>{data.notices?.[0]?.title??"No new notices"}</h2><p>{data.notices?.length?data.notices.length+" school notice(s)":"School announcements will appear here."}</p></div><button className="stu-secondary" type="button" onClick={()=>setNoticeOpen(true)}>Read notices</button></div></section>
               {data.soon && data.soon.filter((s) => s.kind !== "assignment").length > 0 && (
                 <div className="cbt-card">
                   <span className="cbt-tag">Coming up</span>
@@ -485,19 +503,8 @@ export default function Dashboard() {
                 {data.assignments.todoCount > 0 ? `${data.assignments.todoCount} to do` : "Nothing to do right now"}
                 {data.assignments.markedCount > 0 ? ` · ${data.assignments.markedCount} marked` : ""}
               </h3>
-              {todo.length > 0 && <p style={{ color: "#687385", fontSize: ".85rem", margin: "2px 0 8px" }}>Nearest deadline first</p>}
-              {todo.map((a, i) => {
-                const c = a.dueAt ? countdown(a.dueAt) : null;
-                return (
-                  <div className="dt-row" key={i}>
-                    <span><strong style={{ color: "#071f3d" }}>{a.subject}</strong><br /><span style={{ color: "#687385", fontSize: ".9rem" }}>{a.title}</span></span>
-                    <span style={{ textAlign: "right", fontSize: ".85rem", color: "#687385" }}>
-                      {c ? <span className={c.soon ? "dt-soon" : undefined}>due {c.text}</span> : "No deadline"}
-                      {a.dueAt && <><br />{fmt(a.dueAt)}</>}
-                    </span>
-                  </div>
-                );
-              })}
+              <div className="stu-filter" role="group" aria-label="Assignment status">{[["pending","Pending"],["submitted","Submitted"],["marked","Marked"],["closed","Closed"],["all","All"]].map(([value,label])=><button key={value} type="button" aria-pressed={assignmentFilter===value} onClick={()=>setAssignmentFilter(value)}>{label} ({value==="all"?assignmentDetails.length:assignmentDetails.filter(a=>a.state===value).length})</button>)}</div>
+              <div className="stu-record-list">{visibleAssignments.map(a=><article className="stu-record" key={a.id}><div className="stu-record-top"><div><strong>{a.subject}</strong><small>{a.title}</small></div><span className="stu-state" data-state={a.state}>{stateLabel[a.state]}</span></div><small>{a.dueAt?"Due "+fmt(a.dueAt):"No deadline"}{a.score!=null?" · Score "+a.score+"/"+a.maxScore:""}</small></article>)}{!visibleAssignments.length&&<p className="dt-clear">No assignments in this category.</p>}</div>
               <Link href="/assignments" className="cbt-btn" style={linkBtn} onClick={(e) => openPage(e, "/assignments")}>Open assignments</Link>
             </div>
           )}
@@ -510,12 +517,6 @@ export default function Dashboard() {
                     <h3 className="dt-exam-title">
                       {data.tests.count > 0 ? `${data.tests.count} open now` : "Nothing open right now"}
                     </h3>
-                    {data.tests.items.map((t, i) => (
-                      <p key={i} className="dt-exam-description">
-                        {t.subject} ({t.kind === "exam" ? "Exam" : "Test"})
-                        {t.end ? ` · closes ${fmt(t.end)}` : ""}
-                      </p>
-                    ))}
                     <Link href="/cbt" className="cbt-btn dt-exam-open" onClick={(e) => openPage(e, "/cbt")}>
                       Go to tests &amp; exams
                     </Link>
@@ -567,6 +568,9 @@ export default function Dashboard() {
                     </div>
                   </>
                 )}
+                <h3 className="dt-h" style={{marginTop:18}}>My assessments</h3>
+                <div className="stu-filter" role="group" aria-label="Assessment status">{[["all","All"],["available","Available"],["locked","Locked"],["in_progress","In progress"],["submitted","Completed"],["upcoming","Upcoming"],["expired","Expired"],["closed","Closed"]].map(([value,label])=><button key={value} type="button" aria-pressed={examFilter===value} onClick={()=>setExamFilter(value)}>{label} ({value==="all"?examDetails.length:examDetails.filter(a=>a.state===value).length})</button>)}</div>
+                <div className="stu-record-list">{visibleExams.map(a=><article className="stu-record" key={a.id}><div className="stu-record-top"><div><strong>{a.subject||"Assessment"}</strong><small>{a.kind==="exam"?"Examination":a.kind==="combined"?"Combined assessment":"CA test"}</small></div><span className="stu-state" data-state={a.state}>{stateLabel[a.state]??a.state}</span></div><small>{a.maxScore} marks · {a.duration} minutes{a.end?" · Closes "+fmt(a.end):""}</small>{(a.state==="available"||a.state==="in_progress")&&<Link className="stu-primary" href="/cbt" onClick={e=>openPage(e,"/cbt")}>{a.state==="in_progress"?"Resume through CBT":"Open CBT"}</Link>}</article>)}{!visibleExams.length&&<p className="dt-clear">No assessments in this category.</p>}</div>
               </section>
             )}
           {/* ---------------- RESULTS ---------------- */}
@@ -583,6 +587,7 @@ export default function Dashboard() {
               {r.count > 0 && r.teacherRemark && (
                 <p style={{ color: "#687385", fontSize: ".9rem", margin: "6px 0" }}>Teacher&apos;s remark: {r.teacherRemark}</p>
               )}
+              {!!r.history?.length&&<div className="stu-history"><h3 className="dt-h">Published result history</h3>{r.history.map((item,i)=><article key={item.session+item.term+i}><div><strong>{item.term} · {item.session}</strong><small>{item.grade?"Grade "+item.grade:"Published result"}</small></div><strong>{item.average!=null?item.average.toFixed(1)+"%":"—"}</strong></article>)}</div>}
               {r.count > 0 && <Link href="/results" className="cbt-btn" style={linkBtn}>View results</Link>}
             </div>
           )}
@@ -590,7 +595,7 @@ export default function Dashboard() {
           {tab === "progress" && (
             <>
               {pLoading && <div className="cbt-card">Loading your progress…</div>}
-              {pErr && <div className="cbt-err">{pErr}</div>}
+              {pErr && <div className="cbt-err">{pErr} <button type="button" className="stu-secondary" onClick={()=>void loadProgress()}>Retry</button></div>}
               {progress && progress.terms.length === 0 && (
                 <div className="cbt-card">
                   <h3 style={{ margin: 0 }}>Your progress will appear here</h3>
@@ -679,6 +684,7 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      {noticeOpen&&<ContentDialog title="School notices" description="Announcements from the school administration." wide onClose={()=>setNoticeOpen(false)}><div className="stu-notices">{(data.notices??[]).map(n=><article key={n.id}><h3>{n.title}</h3><small>{new Date(n.postedAt).toLocaleDateString()}</small><p>{n.body}</p></article>)}{!data.notices?.length&&<p>No school notices at the moment.</p>}</div></ContentDialog>}
     </div>
   );
 }
