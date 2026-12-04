@@ -1,5 +1,7 @@
 "use client";
 
+import ContentDialog from "@/lib/ContentDialog";
+import TeacherProgressCard from "./TeacherProgressCard";
 import {
   useMemo,
   useState,
@@ -32,6 +34,7 @@ type Props = {
   loading?: boolean;
   error?: boolean;
   noActiveTerm?: boolean;
+  onRetry?:()=>void;
 };
 
 type Filter = "pending" | "completed" | "all";
@@ -82,10 +85,12 @@ export default function ClassCompletionTracker({
   loading = false,
   error = false,
   noActiveTerm = false,
+  onRetry,
 }: Props) {
   const [filter, setFilter] = useState<Filter>("pending");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [detailsOpen,setDetailsOpen]=useState(false);
 
   const isDesktop = useSyncExternalStore(
     subscribeDesktop,
@@ -195,9 +200,11 @@ export default function ClassCompletionTracker({
     setExpanded(false);
   }
 
-  return (
+  return (<>
+    <TeacherProgressCard title="Score Entry Progress" description="Saved marks for your assigned subjects" completed={totalCompleted} required={totalRequired} loading={loading} error={error?"Could not load progress.":""} empty={noActiveTerm?"No active academic term.":"No required scores yet."} detail={totalRequired>0?`${completedCount} of ${items.length} class-subject groups completed`:undefined} onRetry={onRetry} onOpen={()=>{setExpanded(false);setDetailsOpen(true);}}/>
+    {detailsOpen&&<ContentDialog title="Score Entry Progress" description="Saved assessment marks by assigned class and subject." wide onClose={()=>setDetailsOpen(false)}>
     <section
-      className="tch-completion"
+      className="tch-completion tch2-score-dialog"
       aria-labelledby="tch-completion-title"
     >
       <div className="tch-completion-header">
@@ -518,6 +525,6 @@ export default function ClassCompletionTracker({
           )}
         </>
       )}
-    </section>
-  );
+    </section></ContentDialog>}
+  </>);
 }
