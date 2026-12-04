@@ -22,7 +22,7 @@ export default function Dashboard(){
  const key=useAdminKey();
  const [stats,setStats]=useState<Stats|null>(null),[notices,setNotices]=useState<Notices|null>(null),[progress,setProgress]=useState<Progress|null>(null);
  const [termId,setTermId]=useState(""),[refresh,setRefresh]=useState(0),[err,setErr]=useState(""),[progressErr,setProgressErr]=useState(""),[loading,setLoading]=useState(true);
- const [view,setView]=useState(false),[teacher,setTeacher]=useState(""),[query,setQuery]=useState(""),[onlyPending,setOnlyPending]=useState(true);
+ const [view,setView]=useState(false),[examTeacher,setExamTeacher]=useState(""),[teacher,setTeacher]=useState(""),[query,setQuery]=useState(""),[onlyPending,setOnlyPending]=useState(true);
  const headers={"x-admin-key":key};
  useEffect(()=>{
   const ctl=new AbortController();setLoading(true);setErr("");setStats(null);setProgress(null);setProgressErr("");
@@ -40,7 +40,9 @@ export default function Dashboard(){
  async function examContext(){
   const response=await fetch("/api/admin/cbt",{headers,cache:"no-store"});const d=await response.json();if(!response.ok)throw Error(d.error??"Could not load exams");
   const term=(d.terms??[]).find((t:Term)=>termId?t.id===termId:t.is_active);
-  return {assessments:d.assessments??[],classes:d.classes??[],subjects:d.subjects??[],termId:term?.id??"",termName:term?term.term+" · "+term.session:"No active term",load:async(id:string)=>{const r=await fetch("/api/admin/cbt",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({action:"completion",assessmentId:id})});const body=await r.json();if(!r.ok)throw Error(body.error??"Could not load completion");return body.rows??[];}};
+  const assigned=new Set((progress?.items??[]).filter(p=>p.teacherIds.includes(examTeacher)).map(p=>p.classId+"|"+p.subjectId));
+  const assessments=(d.assessments??[]).filter((a:{class_id:string;subject_id:string})=>!examTeacher||assigned.has(a.class_id+"|"+a.subject_id));
+  return {assessments,classes:d.classes??[],subjects:d.subjects??[],termId:term?.id??"",termName:term?term.term+" · "+term.session:"No active term",load:async(id:string)=>{const r=await fetch("/api/admin/cbt",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({action:"completion",assessmentId:id})});const body=await r.json();if(!r.ok)throw Error(body.error??"Could not load completion");return body.rows??[];}};
  }
  const display=(v:number|null|undefined)=>v==null?"—":v.toLocaleString();
  return <div className="adm2-dashboard">
@@ -48,13 +50,13 @@ export default function Dashboard(){
    {err&&<div className="adm2-error" role="alert">{err} <button type="button" onClick={()=>setRefresh(v=>v+1)}>Retry</button></div>}
    <div className="adm2-section-head"><div><h2>School overview</h2><p>Current active student and staff records</p></div></div>
    <div className="adm2-metrics">{[["♙","Active students",stats?.students,"/admin/students"],["♧","Active teachers",stats?.teachers,"/admin/teachers"],["▦","Classes",stats?.classes,"/admin/subjects"],["✓","Submitted CBT attempts",stats?.currentStats?.attempts,"/admin/cbt"]].map(([icon,label,value,href])=><Link href={String(href)} key={String(label)} className="adm2-metric"><span aria-hidden="true">{icon}</span><strong>{display(value as number|undefined)}</strong><small>{label}</small></Link>)}</div>
-   <div className="adm2-section-head"><div><h2>Academic monitoring</h2><p>Choose a term to inspect assessment and score records.</p></div><label className="adm2-term">Academic term<select value={termId} onChange={e=>{setTermId(e.target.value);setTeacher("");setView(false);}}><option value="">Current term</option>{stats?.terms.map(t=><option key={t.id} value={t.id}>{t.term} · {t.session}</option>)}</select></label></div>
+   <div className="adm2-section-head"><div><h2>Academic monitoring</h2><p>Choose a term to inspect assessment and score records.</p></div><label className="adm2-term">Academic term<select value={termId} onChange={e=>{setTermId(e.target.value);setTeacher("");setExamTeacher("");setView(false);}}><option value="">Current term</option>{stats?.terms.map(t=><option key={t.id} value={t.id}>{t.term} · {t.session}</option>)}</select></label></div>
    <div className="adm2-term-metrics"><div>Assessments<strong>{display(stats?.currentStats?.assessments)}</strong></div><div>Published assessments<strong>{display(stats?.currentStats?.published)}</strong></div><div>Result records<strong>{display(stats?.currentStats?.results)}</strong></div></div>
    <div className="adm2-monitor">
     <section className="adm2-panel"><small className="adm2-eyebrow">SCORE ENTRY</small><h3>Score Entry Progress</h3><p>Saved marks for explicitly assigned subjects. Not the admin approval rate.</p><div className="adm2-percent"><strong>{scorePercent===null?"—":scorePercent+"%"}</strong><span>{progress?display(progress.completed)+" / "+display(progress.required)+" marks entered":progressErr||"Loading progress…"}</span></div><progress max={100} value={scorePercent??0} aria-label="Score entry progress"/><button type="button" className="adm2-primary" disabled={!progress} onClick={()=>setView(true)}>View teacher & subject details →</button>{progressErr&&<button type="button" onClick={()=>setRefresh(v=>v+1)}>Retry progress</button>}</section>
-    <ExamCompletionTracker key={termId+":"+refresh} variant="admin" loadContext={examContext}/>
+    <div className="adm2-exam-monitor"><label className="adm2-term">Examination scope<select value={examTeacher} onChange={e=>setExamTeacher(e.target.value)} disabled={!progress}><option value="">All school examinations</option>{counts.filter(t=>t.required>0).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><ExamCompletionTracker key={termId+":"+refresh+":"+examTeacher} variant="admin" loadContext={examContext}/></div>
    </div>
-   <div className="adm2-section-head"><div><h2>Requires attention</h2><p>Current workflow and outstanding records</p></div></div>
+   <div className="adm2-section-head"><div><h2>Requires attention</h2><p>Current-term approvals and all pending correction requests</p></div></div>
    <section className="adm2-attention">{[["Score approvals",notices?.approvals,"/admin/score-submissions"],["Correction requests",notices?.corrections,"/admin/published-corrections"],["Outstanding score entries",progress?progress.required-progress.completed:null,"/admin/broadsheet"]].map(([label,n,href])=><Link href={String(href)} key={String(label)}><span>{label}</span><strong>{display(n as number|null)}</strong><span aria-hidden="true">›</span></Link>)}</section>
    <div className="adm2-section-head"><div><h2>Management tools</h2><p>All existing school administration features</p></div></div>
    {groups.map((g,i)=><details className="adm2-tool-group" key={g.name} open={i===0||i===1}><summary><span><strong>{g.name}</strong><small>{g.description}</small></span><span aria-hidden="true">⌄</span></summary><div className="adm2-tools">{g.tools.map(([href,label,icon])=><Link key={href} href={href}><span aria-hidden="true">{icon}</span><strong>{label}</strong><small>Open tool →</small></Link>)}</div></details>)}
