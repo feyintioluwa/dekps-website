@@ -1,0 +1,61 @@
+/* Teacher Portal 2.0 — isolated dashboard, desktop navigation and shared progress cards. */
+.tch2-shell{min-width:0;min-height:100vh;background:#f4f6f9}
+.tch2-shell-content{min-width:0}
+.tch2-sidebar{display:none}
+.tch2-menu-dialog{display:grid;gap:14px}
+.tch2-menu-group{display:grid;gap:6px;min-width:0}
+.tch2-menu-group h3{margin:0 0 3px;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:#64748b}
+.tch2-menu-group a,.tch2-menu-logout{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;border:1px solid #dce4ed;border-radius:9px;color:#071f3d;text-decoration:none;font:inherit;font-size:.83rem;font-weight:650;background:#fff;cursor:pointer}
+.tch2-menu-group a.active{background:#fff7e5;border-color:#d4ad58}
+.tch2-menu-logout{color:#9e1824;justify-content:center}
+.tch2-dashboard{display:grid;gap:16px;min-width:0}
+.tch2-dashboard .tch-overview{margin:0;gap:10px}
+.tch2-dashboard .tch-overview-item{padding:14px;box-shadow:0 3px 12px #071f3d08;border:1px solid #dce4ed;border-radius:13px}
+.tch2-metric-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#f6eedb;color:#98752d;font-size:20px}
+.tch2-hero{display:grid;gap:13px;padding:22px;border-radius:18px;background:linear-gradient(125deg,#071f3d,#123f70);color:white;min-width:0}
+.tch2-hero .tch2-eyebrow{color:#d4ad58;font-size:.7rem;font-weight:750;letter-spacing:.09em}
+.tch2-hero h1{color:white!important;font-size:clamp(1.25rem,3vw,1.8rem);line-height:1.3;margin:4px 0!important;overflow-wrap:anywhere}
+.tch2-hero p{color:#d6e3f2;font-size:.85rem}
+.tch2-hero-term{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.tch2-hero-term span{border:1px solid #ffffff35;background:#ffffff12;border-radius:8px;padding:5px 9px;font-size:.72rem}
+.tch2-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tch2-section-heading h2{font-size:1.05rem;color:#071f3d;margin:0!important}
+.tch2-progress-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.tch2-progress-card{box-sizing:border-box;display:grid;align-content:start;gap:12px;background:#fff;border:1px solid #dce4ed;border-top:4px solid #d4ad58;border-radius:14px;padding:14px;min-width:0;color:#071f3d}
+.tch2-progress-top{display:flex;align-items:center;gap:12px;min-width:0}
+.tch2-progress-ring{position:relative;flex:0 0 76px;width:76px;height:76px;display:grid;place-items:center}
+.tch2-progress-ring svg{position:absolute;inset:0;width:100%;height:100%}
+.tch2-progress-ring strong{position:relative;font-size:1.1rem;line-height:1}
+.tch2-progress-copy{display:grid;gap:4px;min-width:0}
+.tch2-progress-copy h2{font-size:.94rem;line-height:1.4;margin:0!important;color:#071f3d}
+.tch2-progress-copy p,.tch2-progress-detail{font-size:.73rem;color:#64748b;line-height:1.45;margin:0!important}
+.tch2-progress-copy small{font-size:.76rem;color:#33465f;font-weight:650}
+.tch2-progress-copy>span{font-size:.71rem;color:#98752d}
+.tch2-progress-actions{display:flex;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #e5ebf1}
+.tch2-progress-actions button{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-height:44px;min-width:0;padding:8px 12px;border:0;border-radius:9px;color:#fff;background:#071f3d;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}
+.tch2-progress-actions .tch2-retry{flex:0 0 auto;background:#fff;border:1px solid #cbd5e1;color:#071f3d}
+.tch2-score-dialog .tch-completion-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.tch2-dashboard .tch-home-group{margin:0}
+.tch2-dashboard .tch-continue{margin:0}
+.tch2-attention{display:grid;background:#fff;border:1px solid #dce4ed;border-radius:13px;overflow:hidden}
+.tch2-attention a{display:flex;align-items:center;gap:10px;min-height:48px;padding:12px;color:#071f3d;text-decoration:none;font-size:.82rem;border-bottom:1px solid #edf1f5}
+.tch2-attention a:last-child{border:0}.tch2-attention a>span:first-child{flex:1}.tch2-attention strong{color:#98752d}
+.tch2-dashboard :is(button,a,summary):focus-visible,.tch2-sidebar :is(button,a):focus-visible,.tch2-menu-dialog :is(button,a):focus-visible{outline:3px solid #d4ad58;outline-offset:2px}
+@media(min-width:701px){.tch2-progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){
+ .tch2-shell:has(>.tch2-sidebar){display:grid;grid-template-columns:226px minmax(0,1fr);align-items:start}
+ .tch2-shell>.tch2-sidebar{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh;min-height:0;overflow:auto;background:#071f3d;color:white;padding:18px 12px;gap:14px;grid-column:1;grid-row:1}
+ .tch2-shell>.tch2-shell-content{grid-column:2;grid-row:1;min-width:0}
+ .tch2-sidebar .tch2-brand{display:flex;align-items:center;gap:9px;padding:0 7px 15px;border-bottom:1px solid #ffffff20}
+ .tch2-brand img{width:38px;height:38px;object-fit:contain}.tch2-brand div{display:grid;gap:3px}.tch2-brand strong{font-size:.94rem}.tch2-brand small{color:#d4ad58;font-size:.65rem;letter-spacing:.07em}
+ .tch2-sidebar .tch2-menu-group{gap:3px}.tch2-sidebar .tch2-menu-group h3{color:#aabdd2;font-size:.62rem;margin:4px 8px}
+ .tch2-sidebar .tch2-menu-group a{background:transparent;border:0;color:#dce7f5;min-height:39px;padding:8px;font-size:.77rem}
+ .tch2-sidebar .tch2-menu-group a.active{background:#d4ad58;color:#071f3d}.tch2-sidebar .tch2-menu-group a:hover:not(.active){background:#ffffff12}
+ .tch2-sidebar .tch2-menu-logout{margin-top:auto;color:white;background:#ffffff12;border-color:#ffffff25}
+ .tch2-dashboard .tch-overview{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tch2-dashboard .tch-home-group-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tch2-shell:has(>.tch2-sidebar) .tch-main{max-width:1280px}
+ .tch2-score-dialog .tch-completion-list{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:600px){.tch2-dashboard{gap:12px}.tch2-hero{padding:16px;border-radius:14px}.tch2-dashboard .tch-overview-item{padding:11px;gap:5px}.tch2-progress-card{padding:12px}.tch2-progress-ring{flex-basis:68px;width:68px;height:68px}.tch2-dashboard .tch-home-group-grid>a,.tch2-dashboard .tch-home-group-grid>button{min-height:90px}}
+@media print{.tch2-sidebar,.teacher-mobile-nav,.teacher-mobile-nav-spacer{display:none!important}.tch2-shell{display:block!important}.tch2-shell-content{width:100%!important}}
