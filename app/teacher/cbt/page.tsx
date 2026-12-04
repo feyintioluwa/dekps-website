@@ -290,14 +290,14 @@ function TeacherCbt() {
     await guard(async () => {
       if (!(await ask({
         title: "Finalize overdue attempts?",
-        message: `${label}: only unsubmitted attempts whose time has expired will be finalized using saved answers. Attempts with time remaining are not targeted. Finalization cannot be undone here.`,
+        message: `${label}: only expired attempts with saved answers and no conflicting score will be finalized. Empty attempts, protected results and attempts with time remaining are skipped. Finalization cannot be undone here.`,
         confirmText: "Finalize",
         cancelText: "Cancel",
         danger: true,
       }))) return;
       const d = await post({ action: "finalize", assessmentId });
-      const message = `${d.finalized} overdue attempts finalized.`;
-      toast(message, "ok");
+      const message = `${d.finalized} overdue attempt(s) finalized. ${d.skipped??0} skipped; ${d.failed??0} failed.`;
+      toast(message, d.failed ? "err" : "ok");
       setMsg(message);
       await loadResults();
     });
