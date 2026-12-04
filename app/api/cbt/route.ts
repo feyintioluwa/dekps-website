@@ -1,6 +1,6 @@
 import { submitAssessment, componentScoringEnabled, componentConfigurationEnabled } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
-import { signQuestionImage } from "@/lib/cbt-question-content";
+import { signQuestionImages } from "@/lib/cbt-question-content";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 type Body = {
@@ -42,10 +42,11 @@ async function loadQuestions(sb: SupabaseClient, assessmentId: string, deadline:
   if(metadata.error)throw new Error("Could not load supporting content");
   const byId=new Map((metadata.data??[]).map(q=>[q.id,q]));
   const seconds=Math.max(1,(new Date(deadline).getTime()-Date.now())/1000);
-  return Promise.all(rows.map(async q=>{
+  const urls=await signQuestionImages(sb,(metadata.data??[]).map(q=>q.image_path),seconds);
+  return rows.map(q=>{
     const extra=byId.get(q.id);
-    return {...q,passage_text:extra?.passage_text??null,image_url:await signQuestionImage(sb,extra?.image_path??null,seconds)};
-  }));
+    return {...q,passage_text:extra?.passage_text??null,image_url:extra?.image_path?urls.get(extra.image_path)??null:null,image_unavailable:!!extra?.image_path&&!urls.has(extra.image_path)};
+  });
 }
 
 // Is the class open, and has this student entered the current code?
