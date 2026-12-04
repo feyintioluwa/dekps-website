@@ -35,7 +35,8 @@ export default function TeacherMobileNav() {
 
   useEffect(() => {
     let active = true;
-    fetchTeacherMe()
+    const request=pathname==="/teacher"?fetchTeacherMe():fetch("/api/teacher/navigation-session",{cache:"no-store",credentials:"same-origin"}).then(async response=>({ok:response.ok,status:response.status,data:await response.json()}));
+    request
       .then(({ ok, data }) => {
         if (!active) return;
         const email = ok ? data.teacher?.email?.trim().toLowerCase() || null : null;
@@ -125,7 +126,7 @@ export default function TeacherMobileNav() {
     }
   }
 
-  if (!authenticated || checkedPath !== pathname) {
+  if (!authenticated || checkedPath === null) {
     return null;
   }
 
