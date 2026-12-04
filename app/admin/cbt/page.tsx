@@ -463,7 +463,7 @@ export default function AdminCbt() {
       {!loaded ? <section className="adm" aria-busy="true"><p>Loading assessments…</p></section> : view === "landing" ? (
         <>
           <>
-<ExamCompletionTracker variant="admin" assessments={asms} classes={classes} subjects={subjects} termId={termId} load={async id=>(await post({action:"completion",assessmentId:id})).rows} onOpen={openAssessment}/>
+<ExamCompletionTracker key={termId} variant="admin" loadContext={async()=>{const response=await fetch("/api/admin/cbt",{headers:h,cache:"no-store"});const d=await response.json();if(!response.ok)throw Error(d.error||"Could not refresh assessments.");return {assessments:d.assessments??[],classes:d.classes??[],subjects:d.subjects??[],termId,load:async id=>(await post({action:"completion",assessmentId:id})).rows};}} assessments={asms} classes={classes} subjects={subjects} termId={termId} load={async id=>(await post({action:"completion",assessmentId:id})).rows} onOpen={openAssessment}/>
 <AssessmentLanding role="admin" classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk} finalDeleteReady={finalDeleteReady} />
 </>
           {asms.some(a => !a.is_published) && <section className="adm cbt6-admin-tools"><h2>Admin tools</h2><p>Clear unpublished drafts across all terms and classes. Assessments with student attempts are kept.</p><button style={{ background: "#9e1824" }} disabled={busy || !!loadError} onClick={clearDrafts}>Clear all drafts</button></section>}
