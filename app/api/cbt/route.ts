@@ -178,9 +178,21 @@ export async function POST(request: Request) {
     const { data: subs } = subjIds.length
       ? await sb.from("subjects").select("id, name").in("id", subjIds)
       : { data: [] as { id: string; name: string }[] };
-    const { data: atts } = ids.length
+    const readAttempts=async()=>ids.length
       ? await sb.from("attempts").select("id, assessment_id, submitted_at, score, deadline").eq("student_id", studentId).in("assessment_id", ids)
-      : { data: [] as { id: string; assessment_id: string; submitted_at: string | null; score: number | null; deadline: string | null }[] };
+      : {data:[] as {id:string;assessment_id:string;submitted_at:string|null;score:number|null;deadline:string|null}[],error:null};
+    let attemptResult=await readAttempts();
+    if(attemptResult.error)return bad("error",500);
+    // Reconnecting after a timed-out or closed browser can recover saved work.
+    const overdue=(attemptResult.data??[]).filter(t=>!t.submitted_at&&t.deadline&&new Date(t.deadline).getTime()+15000<now).slice(0,10);
+    let recovered=false;
+    for(const t of overdue){
+      const result=await sb.rpc("dkps_recover_overdue_attempt",{p_attempt:t.id,p_student:studentId,p_component_aware:componentScoringEnabled()});
+      if(result.error)console.error("Student overdue recovery failed",result.error.code);
+      else if(result.data===true)recovered=true;
+    }
+    if(recovered){attemptResult=await readAttempts();if(attemptResult.error)return bad("error",500);}
+    const atts=attemptResult.data;
 
     let visible=list;
     if(componentAware){try{const checks=await Promise.all(list.map(a=>canUseConfiguredAssessment(a,!!(atts??[]).find(t=>t.assessment_id===a.id))));visible=list.filter((_,i)=>checks[i]);}catch{return bad("error",500);}}
