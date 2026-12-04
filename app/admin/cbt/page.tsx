@@ -168,15 +168,16 @@ export default function AdminCbt() {
     if (busy || creating || loadError || !termId) return;
     const picked = new Set(ids);
     const targets = Array.from(new Map(asms.filter(a => picked.has(a.id) && a.term_id === termId && eligibleFor(a, action)).map(a => [a.id, a])).values());
-    if (!targets.length) return;
+    if (!targets.length || (action==="finalDelete"&&!finalDeleteReady)) return;
+    if ((action==="delete"||action==="finalDelete")&&(qtext.trim()||singleDirty)){toast("Save or clear unsaved questions first.","err");return;}
     if (action === "publish" && (qtext.trim()||singleDirty)) {
       toast("Save or clear your unsaved question draft before publishing.", "err"); return;
     }
-    const verb = action[0].toUpperCase() + action.slice(1);
+    const verb = action==="finalDelete"?"Final Delete":action==="finalize"?"Finalize overdue":action[0].toUpperCase() + action.slice(1);
     const describe = (a: Asm) => `${name(subjects,a.subject_id)} · ${name(classes,a.class_id)} · ${assessmentLabel(a)} (${a.max_score} marks)`;
-    const scope = targets.slice(0, 8).map(describe).join("; ") + (targets.length > 8 ? `; and ${targets.length - 8} more` : "");
+    const scope = targets.map(describe).join("; ");
     await guard(async () => {
-      if (!(await ask({ title: `${verb} ${targets.length} assessment(s)?`, message: `${scope}. ${action === "lock" ? "New attempts will be blocked; existing attempts may continue." : action === "unlock" ? "Class access codes and scheduled windows still apply." : action === "unpublish" ? "Students will no longer be able to start these assessments; this may affect existing attempts." : "Saved questions and scoring configuration must be ready. Existing access settings remain in effect."} Each assessment is updated separately; any failures will be reported.`, confirmText: `${verb} (${targets.length})`, danger: action === "lock" || action === "unpublish" }))) return;
+      if (!(await ask({ title: `${verb} ${targets.length} assessment(s)?`, message: `${scope}. ${action==="finalDelete"?"PERMANENTLY removes student attempts, answers and matching CBT/component scores. Cannot be undone.":action==="delete"?"Only unused drafts are deleted; assessments with attempts or linked scores are rejected.":action==="finalize"?"Only expired, unsubmitted attempts with saved answers and no existing conflicting score will be finalized.":action === "lock" ? "New attempts will be blocked; existing attempts may continue." : action === "unlock" ? "Class access codes and scheduled windows still apply." : action === "unpublish" ? "Students will no longer be able to start these assessments; this may affect existing attempts." : "Saved questions and scoring configuration must be ready. Existing access settings remain in effect."} Each assessment is updated separately; any failures will be reported.`, confirmText: `${verb} (${targets.length})`, danger: ["lock","unpublish","delete","finalDelete","finalize"].includes(action), ...(action==="finalDelete"?{typeToConfirm:"DELETE"}:{}) }))) return;
       if (action === "publish") {
         const invalid: string[] = [];
         for (const a of targets) {
@@ -188,12 +189,13 @@ export default function AdminCbt() {
       const succeeded: string[] = [], failures: string[] = [];
       for (const a of targets) {
         try {
-          await post({ action: action === "lock" || action === "unlock" ? "assessmentLock" : "publish", assessmentId: a.id, value: action === "lock" || action === "publish" });
+          const result=await post({ action: action==="delete"?"deleteAssessment":action==="finalDelete"?"deleteAll":action==="finalize"?"finalize":action === "lock" || action === "unlock" ? "assessmentLock" : "publish", assessmentId: a.id, value: action === "lock" || action === "publish", ...(action==="finalDelete"?{confirm:"DELETE"}:{}) });
+          if(action==="finalize"&&result.failed)failures.push(`${describe(a)}: ${result.failed} attempts could not be finalized.`);
           succeeded.push(a.id);
         } catch (e) { failures.push(`${describe(a)}: ${e instanceof Error ? e.message : "Request failed"}`); }
       }
       const done = new Set(succeeded);
-      setAsms(prev => prev.map(a => !done.has(a.id) ? a : action === "lock" || action === "unlock" ? { ...a, is_start_locked: action === "lock" } : { ...a, is_published: action === "publish" }));
+      if(action==="delete"||action==="finalDelete"){setAsms(prev=>prev.filter(a=>!done.has(a.id)));if(done.has(sel)){selectAsm("");setQtext("");setView("landing");}}else if(action!=="finalize")setAsms(prev => prev.map(a => !done.has(a.id) ? a : action === "lock" || action === "unlock" ? { ...a, is_start_locked: action === "lock" } : { ...a, is_published: action === "publish" }));
       await load();
       const message = `${verb}: ${succeeded.length} successful, ${failures.length} failed.${failures.length ? " " + failures.join("; ") : ""}`;
       setMsg(message); toast(message, failures.length ? "err" : "ok");
@@ -462,7 +464,7 @@ export default function AdminCbt() {
         <>
           <>
 <ExamCompletionTracker variant="admin" assessments={asms} classes={classes} subjects={subjects} termId={termId} load={async id=>(await post({action:"completion",assessmentId:id})).rows} onOpen={openAssessment}/>
-<AssessmentLanding role="admin" classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk} />
+<AssessmentLanding role="admin" classes={classes} subjects={subjects} links={links} terms={terms} assessments={asms} termId={termId} onTerm={setTermId} onOpen={openAssessment} onCreate={startCreate} lastDraft={lastDraft} bulkBusy={busy || creating || !!loadError} onBulkApply={applyBulk} finalDeleteReady={finalDeleteReady} />
 </>
           {asms.some(a => !a.is_published) && <section className="adm cbt6-admin-tools"><h2>Admin tools</h2><p>Clear unpublished drafts across all terms and classes. Assessments with student attempts are kept.</p><button style={{ background: "#9e1824" }} disabled={busy || !!loadError} onClick={clearDrafts}>Clear all drafts</button></section>}
         </>
@@ -555,7 +557,7 @@ export default function AdminCbt() {
                     title="Publish or manage newly created classes"
                     label={assessmentLabel} items={asms.filter(a => createdBatch.includes(a.id) && a.term_id === cur.term_id && a.subject_id === cur.subject_id)}
                     classes={classes} subjects={subjects} busy={busy || creating || !!loadError}
-                    onApply={applyBulk} initiallyOpen initiallySelected />}
+                    onApply={applyBulk} finalDeleteReady={finalDeleteReady} initiallyOpen initiallySelected />}
                   {resultsFirst && resultsPanel}
               <h3>Test details</h3>
               <div className="adm-row">
