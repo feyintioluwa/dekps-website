@@ -230,8 +230,7 @@ export default function ExamCompletionTracker({
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
         </div>
-      </se)}
-ction>
+      </section>)}
 
       {open && <ContentDialog title="Exam Completion Tracker" description={currentTermName} wide onClose={()=>{setOpen(false);onSummaryRefresh?.();}} footer={<><span className="dk-exam-updated">{updated ? `Updated ${updated}` : "Refreshes every minute while open."}</span><button className="dk-btn cancel" type="button" disabled={loading||contextLoading} onClick={()=>void reloadContext()}>Refresh</button><button className="dk-btn cancel" type="button" onClick={()=>{setOpen(false);onSummaryRefresh?.();}}>Close</button><button className="dk-btn go" type="button" disabled={loading||contextLoading||!!contextError||!filtered.length} onClick={download}>Export CSV</button></>}>
             <div className="dk-exam-modal-body">
