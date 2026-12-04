@@ -1,4 +1,5 @@
 "use client";
+import { optimizeQuestionImage } from "@/app/components/optimizeQuestionImage";
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import QuestionFormatGuide from "../../components/QuestionFormatGuide";
@@ -372,7 +373,7 @@ function TeacherCbt() {
           form.set("assessmentId", sel);
           form.set("action", "save");
           form.set("questionIds", JSON.stringify([id]));
-          form.set("image", imageFile);
+          form.set("image",await optimizeQuestionImage(imageFile));
           const response = await fetch("/api/teacher/cbt/content", { method: "POST", body: form });
           const data = await response.json().catch(() => ({}));
           if (!response.ok) imageFailures.push(data.error || "Image upload failed");
@@ -389,7 +390,7 @@ function TeacherCbt() {
             form.set("assessmentId", assessmentId);
             form.set("action", "save");
             form.set("questionIds", JSON.stringify([ids[0]]));
-            form.set("image", imageFile);
+            form.set("image",await optimizeQuestionImage(imageFile));
             const response = await fetch("/api/teacher/cbt/content", { method: "POST", body: form });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) imageFailures.push(data.error || "Image upload failed");
