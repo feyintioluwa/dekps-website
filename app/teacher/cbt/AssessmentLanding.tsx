@@ -15,7 +15,7 @@ type Props = {
   classes: Option[]; subjects: Option[]; links: Pair[]; terms: Term[] | null; assessments: Assessment[];
   role?: "teacher" | "admin"; termId: string; onTerm: (id: string) => void; onCreate: (classId?: string, subjectId?: string) => void;
   onOpen: (id: string, showResults?: boolean) => void; lastDraft: string;
-  bulkBusy: boolean; onBulkApply: (action: BulkAction, ids: string[]) => Promise<void>;
+  finalDeleteReady?: boolean; bulkBusy: boolean; onBulkApply: (action: BulkAction, ids: string[]) => Promise<void>;
 };
 
 const normalize = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
@@ -36,7 +36,7 @@ function Icon({ name }: { name: "book" | "calendar" | "plus" | "total" | "check"
   return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
 
-export default function AssessmentLanding({ classes, subjects, links, terms, assessments, termId, onTerm, onCreate, onOpen, lastDraft, bulkBusy, onBulkApply, role = "teacher" }: Props) {
+export default function AssessmentLanding({ classes, subjects, links, terms, assessments, termId, onTerm, onCreate, onOpen, lastDraft, bulkBusy, onBulkApply, finalDeleteReady=false, role = "teacher" }: Props) {
   const storeKey = role === "admin" ? "dkps.cbt.v2.admin.subject" : "dkps.cbt.v2.subject";
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -88,7 +88,7 @@ export default function AssessmentLanding({ classes, subjects, links, terms, ass
       <div className="tch-overview-item"><span className="tch-overview-label">Drafts</span><strong className="tch-overview-number">{drafts.length}</strong></div>
     </div>
     <button type="button" className="tch-btn cbt6-primary" onClick={() => onCreate()}><Icon name="plus" /> Create assessment</button>
-    {termId ? <BulkAssessmentControls key={"all-"+termId} title={role === "admin" ? "School-wide assessment access" : "All my subjects · assessment access"} label={assessmentLabel} items={termAssessments} classes={classes} subjects={subjects} busy={bulkBusy} onApply={onBulkApply} accessOnly /> : <p className="cbt6-empty-inline">Choose an academic term to use bulk assessment controls.</p>}
+    {termId ? <BulkAssessmentControls key={"all-"+termId} title={role === "admin" ? "School-wide assessment access" : "All my subjects · assessment access"} label={assessmentLabel} items={termAssessments} classes={classes} subjects={subjects} busy={bulkBusy} onApply={onBulkApply} finalDeleteReady={finalDeleteReady} accessOnly /> : <p className="cbt6-empty-inline">Choose an academic term to use bulk assessment controls.</p>}
     {resume && <section className="cbt6-resume" aria-label="Continue working">
       <h2>Continue working</h2>
       <button type="button" className="tch-card cbt6-resume-card" onClick={() => onOpen(resume.id)}>
@@ -106,7 +106,7 @@ export default function AssessmentLanding({ classes, subjects, links, terms, ass
         const selectedClass = subject.classes.find(c => c.key === desktopClasses[subject.id]) ?? subject.classes[0];
         return <article key={subject.id} className={`tch-card cbt6-group${isOpen ? " cbt6-group-expanded" : ""}`}>
           <button type="button" className="cbt6-group-toggle" aria-expanded={isOpen} onClick={() => toggleSubject(subject.id)}><span className="cbt6-book"><Icon name="book" /></span><span className="cbt6-group-copy"><strong>{subject.name}</strong><small>{subject.classes.length} {subject.classes.length === 1 ? "class" : "classes"} · {subject.total} {subject.total === 1 ? "assessment" : "assessments"}</small></span><span className={isOpen ? "cbt6-chevron open" : "cbt6-chevron"}><Icon name="chevron" /></span></button>
-          {isOpen && termId && <div className="dkps-bulk-subject"><BulkAssessmentControls key={termId+":"+subject.id} title={subject.name + " · bulk management"} label={assessmentLabel} items={termAssessments.filter(a=>a.subject_id===subject.id)} classes={classes} subjects={subjects} busy={bulkBusy} onApply={onBulkApply} showSubject={false} /></div>}
+          {isOpen && termId && <div className="dkps-bulk-subject"><BulkAssessmentControls key={termId+":"+subject.id} title={subject.name + " · bulk management"} label={assessmentLabel} items={termAssessments.filter(a=>a.subject_id===subject.id)} classes={classes} subjects={subjects} busy={bulkBusy} onApply={onBulkApply} finalDeleteReady={finalDeleteReady} showSubject={false} /></div>}
           {isOpen && <div className="cbt6-class-list">{subject.classes.map(c => {
             const classOpen = openClass === c.key || !!needle;
             return <div className="cbt6-class" key={c.key}>
