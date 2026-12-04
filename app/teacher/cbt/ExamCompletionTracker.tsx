@@ -54,6 +54,7 @@ export default function ExamCompletionTracker({
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [status, setStatus] = useState("pending");
+  const [kind,setKind]=useState<"exam"|"test1"|"all">("exam");
   const [query, setQuery] = useState("");
   const [data, setData] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -75,28 +76,23 @@ export default function ExamCompletionTracker({
     () => currentAssessments.filter((a) =>
       a.is_published &&
       a.term_id === currentTermId &&
+      (kind==="all"||(kind==="exam"?(a.kind==="exam"||a.kind==="combined"):a.kind==="test1")) &&
       (!classId || a.class_id === classId) &&
       (!subjectId || a.subject_id === subjectId)
     ),
-    [currentAssessments, currentTermId, classId, subjectId],
+    [currentAssessments, currentTermId, classId, subjectId,kind],
   );
   const targetKey = targets.map((a) => a.id).sort().join(",");
 
+  async function reloadContext() {
+    if(!contextLoadRef.current){setRefresh(v=>v+1);return;}
+    setContextLoading(true);setContextError("");
+    try{setContext(await contextLoadRef.current());setRefresh(v=>v+1);}
+    catch(reason){setContextError(reason instanceof Error?reason.message:"Could not refresh assessments.");}
+    finally{setContextLoading(false);}
+  }
   async function openTracker() {
-    setOpen(true);
-    setError("");
-    setContextError("");
-    if (contextLoadRef.current && !context) {
-      setContextLoading(true);
-      try {
-        const next = await contextLoadRef.current();
-        setContext(next);
-      } catch (reason) {
-        setContextError(reason instanceof Error ? reason.message : "Could not prepare the completion tracker.");
-      } finally {
-        setContextLoading(false);
-      }
-    }
+    setOpen(true);setError("");await reloadContext();
   }
 
   useEffect(() => {
@@ -150,7 +146,7 @@ export default function ExamCompletionTracker({
 
   useEffect(() => {
     if (!open || !currentTermId || loading || contextLoading || contextError) return;
-    const timer = window.setTimeout(() => setRefresh((value) => value + 1), 60000);
+    const timer = window.setTimeout(() => void reloadContext(), 60000);
     return () => window.clearTimeout(timer);
   }, [open, currentTermId, loading, contextLoading, contextError, refresh]);
 
@@ -228,7 +224,7 @@ export default function ExamCompletionTracker({
         </div>
       </section>
 
-      {open && <ContentDialog title="Exam Completion Tracker" description={currentTermName} wide onClose={()=>setOpen(false)} footer={<><span className="dk-exam-updated">{updated ? `Updated ${updated}` : "Refreshes every minute while open."}</span><button className="dk-btn cancel" type="button" onClick={()=>setOpen(false)}>Close</button><button className="dk-btn go" type="button" disabled={loading||contextLoading||!!contextError||!filtered.length} onClick={download}>Export CSV</button></>}>
+      {open && <ContentDialog title="Exam Completion Tracker" description={currentTermName} wide onClose={()=>setOpen(false)} footer={<><span className="dk-exam-updated">{updated ? `Updated ${updated}` : "Refreshes every minute while open."}</span><button className="dk-btn cancel" type="button" disabled={loading||contextLoading} onClick={()=>void reloadContext()}>Refresh</button><button className="dk-btn cancel" type="button" onClick={()=>setOpen(false)}>Close</button><button className="dk-btn go" type="button" disabled={loading||contextLoading||!!contextError||!filtered.length} onClick={download}>Export CSV</button></>}>
             <div className="dk-exam-modal-body">
               {contextLoading ? (
                 <p className="dk-exam-state" role="status">Preparing your assigned examinations…</p>
@@ -242,6 +238,7 @@ export default function ExamCompletionTracker({
               ) : (
                 <>
                   <div className="dk-exam-filter-grid">
+                    <label>Assessment type<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="exam">Examinations</option><option value="test1">CA tests</option><option value="all">All assessments</option></select></label>
                     <label>Class
                       <select value={classId} onChange={(event) => setClassId(event.target.value)}>
                         <option value="">All classes</option>
@@ -271,7 +268,7 @@ export default function ExamCompletionTracker({
                         <div><span>Pending</span><strong className="is-pending">{pending}</strong></div>
                       </div>
                       <div className="dk-exam-progress">
-                        <div><strong>{percentage}%</strong><span>completion</span><span className="dk-exam-pending-people">{pendingStudents} students with pending exams</span></div>
+                        <div><strong>{percentage}%</strong><span>completion</span><span className="dk-exam-pending-people">{pendingStudents} students with pending {kind==="exam"?"exams":kind==="test1"?"CA tests":"assessments"}</span></div>
                         <div className="dk-exam-progress-track"><span style={{ width: `${percentage}%` }} /></div>
                       </div>
 
@@ -283,7 +280,7 @@ export default function ExamCompletionTracker({
                         <label>Status
                           <select value={status} onChange={(event) => setStatus(event.target.value)}>
                             {[
-                              ["pending", "Pending exams"],
+                              ["pending", "Pending assessments"],
                               ["all", "All statuses"],
                               ["submitted", "Submitted"],
                               ["Not started", "Not started"],
