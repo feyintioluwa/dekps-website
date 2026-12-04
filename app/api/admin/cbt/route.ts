@@ -1,6 +1,7 @@
+import { finalizeOverdue } from "@/lib/cbt-overdue";
 import { validQuestion, questionFields, type QIn } from "@/lib/cbt-question-validation";
 import { completionRows } from "@/lib/cbt-completion";
-import { submitAssessment, componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
+import { componentConfigurationEnabled, componentScoringEnabled, boundCbtFormat } from "@/lib/component-scoring-server";
 import { NextResponse } from "next/server";
 import { assessmentMarks, EXTENDED_CBT_MARKS_READY } from "@/lib/cbt-marks";
 import { adminClient } from "@/lib/admin";
@@ -308,15 +309,9 @@ export async function POST(request: Request) {
 
   // Finalize attempts whose time is up but were never submitted (e.g. closed browser)
   if (b.action === "finalize") {
-    const { data: atts } = await sb.from("attempts").select("id, deadline, student_id").eq("assessment_id", b.assessmentId).is("submitted_at", null);
-    let n = 0;
-    for (const a of atts ?? []) {
-      if (a.deadline && new Date(a.deadline).getTime() < Date.now()) {
-        const { error } = await submitAssessment(sb, a.id, a.student_id);
-        if (!error) n++;
-      }
-    }
-    return NextResponse.json({ ok: true, finalized: n });
+    const a=await sb.from("assessments").select("id").eq("id",b.assessmentId).maybeSingle();if(a.error||!a.data)return fail("Assessment not found",404);
+    try { return NextResponse.json({ok:true,...await finalizeOverdue(sb,a.data.id)}); }
+    catch(e){return fail(e instanceof Error?e.message:"Could not finalize overdue attempts.",500);}
   }
 
   // ---- Edit / delete (admin) ----
