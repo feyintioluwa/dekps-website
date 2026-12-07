@@ -805,3 +805,9 @@
 .student-v2 .dash-top-signed .dash-brand-copy strong{font-size:.9rem}
 }
 @media(max-width:360px){.student-v2 .dash-top-signed .dash-brand-copy small{display:none}.student-v2 .dt-welcome-avatar{width:42px;height:42px}.student-v2 .dt-act{min-width:60px;padding:8px}.student-v2 .dt-tab{font-size:8px}}
+
+/* Desktop: the header stays on top and the sidebar fills the rest of the screen */
+@media (min-width: 900px) {
+  .student-v2 > .cbt-top.dash-top-signed { position: sticky; top: 0; z-index: 40; }
+  .student-v2 .dt-tabs { top: 82px; height: calc(100dvh - 82px); }
+}
