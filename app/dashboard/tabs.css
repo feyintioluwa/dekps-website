@@ -1,4 +1,3 @@
-
 /*
  * DKPS Student Dashboard
  * Complete navigation and layout redesign
@@ -810,4 +809,15 @@
 @media (min-width: 900px) {
   .student-v2 > .cbt-top.dash-top-signed { position: sticky; top: 0; z-index: 40; }
   .student-v2 .dt-tabs { top: 82px; height: calc(100dvh - 82px); }
+}
+
+/* Desktop: header lines up with the sidebar; account links match the nav items */
+@media (min-width: 900px) {
+  .student-v2 > .cbt-top.dash-top-signed { padding-left: 20px; padding-right: 24px; }
+  .stu-heading-home { justify-content: flex-end; }
+  .stu-nav-account :is(a, button) { display: flex; align-items: center; gap: 10px; border-radius: 10px; }
+  .stu-nav-account > button { border: 1px solid #ffffff35; }
+  .stu-nav-account :is(a, button):hover { background: #ffffff15; color: #fff; }
+  .stu-nav-ic { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
+  .stu-nav-ic svg { display: block; width: 20px; height: 20px; }
 }

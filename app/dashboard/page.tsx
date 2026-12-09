@@ -395,10 +395,10 @@ export default function Dashboard() {
               <span className="dt-lb">{t.label}</span>
             </button>
           ))}
-          <div className="stu-nav-account"><Link href="/">School website</Link><button type="button" onClick={logout}>Sign out</button></div>
+          <div className="stu-nav-account"><Link href="/"><span className="stu-nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>School website</Link><button type="button" onClick={logout}><span className="stu-nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></span>Sign out</button></div>
         </nav>
         <div className="dt-body">
-          <div className="stu-heading"><div><h2>{tab==="home"?"My dashboard":tab==="tests"?"Tests & exams":tab==="progress"?"Academic progress":tab==="results"?"My results":"Assignments"}</h2><p>{data.term?data.term.term+" · "+data.term.session:"Student learning space"}</p></div><button type="button" className="stu-secondary" disabled={refreshing} onClick={()=>void refreshHome()}>{refreshing?"Refreshing…":"↻ Refresh"}</button></div>{refreshError&&<p className="cbt-err" role="alert">{refreshError}</p>}
+          <div className={"stu-heading"+(tab==="home"?" stu-heading-home":"")}>{tab!=="home"&&<div><h2>{tab==="tests"?"Tests & exams":tab==="progress"?"Academic progress":tab==="results"?"My results":"Assignments"}</h2><p>{data.term?data.term.term+" · "+data.term.session:"Student learning space"}</p></div>}<button type="button" className="stu-secondary" disabled={refreshing} onClick={()=>void refreshHome()}>{refreshing?"Refreshing…":"↻ Refresh"}</button></div>{refreshError&&<p className="cbt-err" role="alert">{refreshError}</p>}
           {/* ---------------- HOME ---------------- */}
           {tab === "home" && (
             <>
@@ -430,8 +430,8 @@ export default function Dashboard() {
                 </button>
                 <button className="dt-overview-card" onClick={() => go("tests")}>
                   <span className="stu-metric-icon"><Icon name="tests"/></span><span className="dt-overview-label">Tests &amp; exams</span>
-                  <strong>{testsOpen ? data.tests.count : "—"}</strong>
-                  <small>{testsOpen ? "Available now" : "Check access"}</small>
+                  <strong>{testsOpen ? data.tests.count : access ? "Locked" : "—"}</strong>
+                  <small>{testsOpen ? "Available now" : access ? "Enter code to unlock" : "Checking…"}</small>
                 </button>
                 <button className="dt-overview-card" onClick={() => go("results")}>
                   <span className="stu-metric-icon"><Icon name="results"/></span><span className="dt-overview-label">Results</span>
